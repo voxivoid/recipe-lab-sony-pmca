@@ -271,7 +271,12 @@ code in `MainActivity`.
 keeps `RECIPLAB/PROFILES.TXT` (8.3, next to `LOGS/`): a head with `format: 1`, then one line per change: the time,
 `after=` the newest photo on the card then (`Dcf.newest`, folder-file, `none` for an empty card) and format 3's
 profile keys, e.g. `2026-11-26 14:03:27  after=100-8117 gamma=s-log3 color-mode=s-gamut3-cine ... s-curve=0`, or
-`gamma=off`. A photo numbered after a line's `after` was taken under it. The time is only for a person: `CardLog.now`
+`gamma=off`. A photo numbered after a line's `after` was taken under it. Since protocol 7 a line also says
+`clip=` the newest XAVC S clip then (`PRIVATE/M4ROOT/CLIP/C0004.MP4` → `0004`, `none`; `ProfileLog.newestClip`): a
+clip numbered above it was filmed under the line. Clips are placed by number, never by file time: an A6000 that lost
+its date files clips years back. `clip` joined format 1 as a key older Studio builds pass over; a line without it
+places no clip, so a last line without it gets a new line (same profile, now placed), and so does a newest clip below
+the last line's (the clips started over). The time is only for a person: `CardLog.now`
 is not always the clock Exif uses (an A6000 on summer time logged an hour ahead of its photos), so nothing matches on
 it. A line goes in on leaving the app (`onPause`: the stored profile, or off on a body that cannot run one) and at
 power-on (`BootReceiver`: what it sent, else off), only when the profile differs from the last line's, or when the
