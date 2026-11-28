@@ -20,14 +20,15 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 
 /**
- * The protocol 4 HTTP server: blocking sockets, one thread per connection (at most {@link #MAX_CONNECTIONS}), one
+ * The protocol 7 HTTP server: blocking sockets, one thread per connection (at most {@link #MAX_CONNECTIONS}), one
  * response per connection, files streamed in {@link Protocol#BUFFER_SIZE} chunks and never held in memory.
  *
  * <pre>
  * GET  /api/info                               camera identity (JSON)
- * GET  /api/files                              every ARW and JPEG on the card, newest first (JSON)
+ * GET  /api/files                              every ARW, JPEG and MP4 clip on the card, newest first (JSON)
  * GET  /api/preview?path=REL&amp;size=small|large  ARW: the embedded JPEG; JPEG: its Exif thumbnail (small) or
- *                                              the file itself (large); X-Orientation header
+ *                                              the file itself (large); XAVC S clip: its THMBNL JPEG;
+ *                                              X-Orientation header
  * GET  /api/recipes                            the custom recipe files in RECIPES (JSON)
  * GET  /files/REL  (and HEAD, Range)           the file itself
  * PUT  /files/RECIPES/NAME.YML                 writes a custom recipe file (new or replaced), nothing else
@@ -222,7 +223,8 @@ public final class LinkServer {
         File f = root.resolve(rel);
         String leaf = rel.substring(rel.lastIndexOf('/') + 1);
         String type = FileIndex.type(leaf);
-        if (type == null || !f.isFile()) throw new HttpException(404, "no such ARW or JPEG");
+        if (type == null || !f.isFile()) throw new HttpException(404, "no such photo or clip");
+        if (type.equals(FileIndex.TYPE_MP4)) return clipPreview(rel, out, head);
         boolean small = size.equals("small");
         if (type.equals(FileIndex.TYPE_JPG)) return jpegPreview(f, small, out, head);
         ArwPreview.Previews previews = ArwPreview.locate(f);
@@ -230,6 +232,17 @@ public final class LinkServer {
         if (jpeg == null) throw new HttpException(404, "no embedded preview");
         writeHead(out, 200, "image/jpeg", jpeg.length, "X-Orientation", String.valueOf(previews.orientation));
         if (!head) copy(f, jpeg.offset, jpeg.length, out);
+        return 200;
+    }
+
+    /** A clip's preview, both sizes: the thumbnail the camera wrote for an XAVC S clip. Other clips have none. */
+    private int clipPreview(String rel, OutputStream out, boolean head) throws IOException, HttpException {
+        String thumb = FileIndex.thumbnail(rel);
+        File f = thumb == null ? null : root.resolve(thumb);
+        if (f == null || !f.isFile()) throw new HttpException(404, "no preview");
+        long total = f.length();
+        writeHead(out, 200, "image/jpeg", total, "X-Orientation", "1");
+        if (!head) copy(f, 0, total, out);
         return 200;
     }
 

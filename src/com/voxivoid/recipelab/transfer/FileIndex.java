@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Every photo on the card, ARW and JPEG, for {@code GET /api/files}, and the custom recipe files in RECIPES for
+ * Every photo and clip on the card, ARW, JPEG and MP4, for {@code GET /api/files}, and the custom recipe files in RECIPES for
  * {@code GET /api/recipes}. The card is scanned afresh on each call.
  */
 public final class FileIndex {
@@ -19,8 +19,12 @@ public final class FileIndex {
     private static final int MAX_DEPTH = 8;
     /** Recipe Lab's custom recipe folder at the card root (CustomRecipes.DIR); never listed as photos. */
     public static final String RECIPES = "RECIPES";
-    /** The two kinds of photo, as {@code type} says them. */
-    public static final String TYPE_ARW = "arw", TYPE_JPG = "jpg";
+    /** The two kinds of photo and the one kind of clip, as {@code type} says them. */
+    public static final String TYPE_ARW = "arw", TYPE_JPG = "jpg", TYPE_MP4 = "mp4";
+    /** Where XAVC S clips live; the one place under PRIVATE that is listed, and only its clips. */
+    public static final String CLIPS = "PRIVATE/M4ROOT/CLIP";
+    /** The thumbnails of {@link #CLIPS}: {@code C0001T01.JPG} for {@code C0001.MP4}. */
+    public static final String THUMBNAILS = "PRIVATE/M4ROOT/THMBNL";
 
     public static final class Entry {
         /** Relative to the storage root, '/' separated. */
@@ -28,7 +32,7 @@ public final class FileIndex {
         public final long size;
         /** Epoch milliseconds. */
         public final long modified;
-        /** {@link #TYPE_ARW} or {@link #TYPE_JPG}; null for a recipe file. */
+        /** {@link #TYPE_ARW}, {@link #TYPE_JPG} or {@link #TYPE_MP4}; null for a recipe file. */
         public final String type;
 
         public Entry(String path, long size, long modified, String type) {
@@ -58,6 +62,11 @@ public final class FileIndex {
         return hasExtension(name, ".jpg") || hasExtension(name, ".jpeg");
     }
 
+    /** An MP4 clip, any case. AVCHD ({@code .MTS}) is not listed: the phone cannot read it. */
+    public static boolean isVideo(String name) {
+        return hasExtension(name, ".mp4");
+    }
+
     /** A custom recipe file: {@code .YML}, any case. */
     public static boolean isRecipe(String name) {
         return hasExtension(name, ".yml");
@@ -68,21 +77,35 @@ public final class FileIndex {
         return name.length() > ext.length() && name.toLowerCase(Locale.US).endsWith(ext) && !name.startsWith(".");
     }
 
-    /** {@link #TYPE_ARW}, {@link #TYPE_JPG}, or null for anything that is not a photo. */
+    /** {@link #TYPE_ARW}, {@link #TYPE_JPG}, {@link #TYPE_MP4}, or null for anything else. */
     public static String type(String name) {
-        return isArw(name) ? TYPE_ARW : isJpeg(name) ? TYPE_JPG : null;
+        return isArw(name) ? TYPE_ARW : isJpeg(name) ? TYPE_JPG : isVideo(name) ? TYPE_MP4 : null;
+    }
+
+    /** The thumbnail of a clip in {@link #CLIPS}, relative to the card; null for a clip anywhere else. */
+    static String thumbnail(String rel) {
+        int slash = rel.lastIndexOf('/');
+        if (slash < 0 || !rel.substring(0, slash).equalsIgnoreCase(CLIPS) || !isVideo(rel.substring(slash + 1)))
+            return null;
+        return THUMBNAILS + "/" + rel.substring(slash + 1, rel.length() - 4) + "T01.JPG";
+    }
+
+    /** {@code rel} is a directory under PRIVATE that is not on the way to {@link #CLIPS}. */
+    private static boolean offTheClipPath(String rel) {
+        String r = rel.toUpperCase(Locale.US);
+        return (r.equals("PRIVATE") || r.startsWith("PRIVATE/")) && !(CLIPS + "/").startsWith(r + "/");
     }
 
     /**
-     * Sony's database and movie trees, dot-directories (.Trashes, .Spotlight-V100 ...), and Recipe Lab's RECIPES
-     * folder, whose files are not photos and have their own listing.
+     * Sony's database trees, dot-directories (.Trashes, .Spotlight-V100 ...), and Recipe Lab's RECIPES
+     * folder, whose files are not photos and have their own listing. PRIVATE is handled by path.
      */
     static boolean skipDir(String name) {
         String n = name.toUpperCase(Locale.US);
-        return n.equals("PRIVATE") || n.equals("AVF_INFO") || n.equals(RECIPES) || name.startsWith(".");
+        return n.equals("AVF_INFO") || n.equals(RECIPES) || name.startsWith(".");
     }
 
-    /** Every ARW and JPEG on the card, newest first. */
+    /** Every ARW, JPEG and MP4 clip on the card, newest first. Under PRIVATE, only the clips in {@link #CLIPS}. */
     public static List<Entry> scan(StorageRoot root) {
         List<Entry> out = new ArrayList<Entry>();
         Set<String> seen = new HashSet<String>();
@@ -100,16 +123,22 @@ public final class FileIndex {
             File f = new File(dir, name);
             String childRel = rel.length() == 0 ? name : rel + "/" + name;
             if (f.isDirectory()) {
-                if (depth + 1 >= MAX_DEPTH || skipDir(name)) continue;
+                if (depth + 1 >= MAX_DEPTH || skipDir(name) || offTheClipPath(childRel)) continue;
                 File canonical = canonical(f);
                 if (canonical == null || !root.contains(canonical) || !seen.add(canonical.getPath())) continue;
                 walk(root, f, childRel, depth + 1, out, seen);
-            } else if (type(name) != null && f.isFile()) {
+            } else if (type(name) != null && listedAt(childRel, name) && f.isFile()) {
                 File canonical = canonical(f);
                 if (canonical == null || !root.contains(canonical)) continue;
                 out.add(new Entry(childRel, f.length(), f.lastModified(), type(name)));
             }
         }
+    }
+
+    /** Under PRIVATE only a clip directly in {@link #CLIPS} is listed: never a photo, never a sidecar. */
+    private static boolean listedAt(String rel, String name) {
+        if (!rel.toUpperCase(Locale.US).startsWith("PRIVATE/")) return true;
+        return isVideo(name) && thumbnail(rel) != null;
     }
 
     private static File canonical(File f) {

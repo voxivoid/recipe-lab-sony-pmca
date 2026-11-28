@@ -94,6 +94,13 @@ class FileIndexTest {
         file("PRIVATE/SONY/X.ARW", 1, 1_000_000_000_000L);
         file("private/y.arw", 1, 1_000_000_000_000L);
         file("AVF_INFO/Z.ARW", 1, 1_000_000_000_000L);
+        file("PRIVATE/M4ROOT/CLIP/C0001.ARW", 1, 1_000_000_000_000L);
+        file("PRIVATE/M4ROOT/CLIP/C0001M01.XML", 1, 1_000_000_000_000L);
+        file("PRIVATE/M4ROOT/CLIP/DEEP/C0009.MP4", 1, 1_000_000_000_000L);
+        file("PRIVATE/M4ROOT/SUB/C0008.MP4", 1, 1_000_000_000_000L);
+        file("PRIVATE/M4ROOT/C0007.MP4", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/C0006.MP4", 1, 1_000_000_000_000L);
         file("DCIM/100MSDCF/._DSC00001.ARW", 1, 1_000_000_000_000L);    // macOS AppleDouble
         file(".Trashes/DSC00009.ARW", 1, 1_000_000_000_000L);
         List<String> expected = new ArrayList<String>();
@@ -142,7 +149,43 @@ class FileIndexTest {
         assertEquals("arw", FileIndex.type("DSC00001.ARW"));
         assertEquals("jpg", FileIndex.type("DSC00001.jpeg"));
         assertNull(FileIndex.type("GOLDENHO.YML"));
-        assertNull(FileIndex.type("C0001.MP4"));
+        assertEquals("mp4", FileIndex.type("C0001.MP4"));
+        assertEquals("mp4", FileIndex.type("mah00001.mp4"));
+        assertNull(FileIndex.type("00000.MTS"));
+        assertNull(FileIndex.type("._C0001.MP4"));
+        assertNull(FileIndex.type(".MP4"));
+    }
+
+    // ---- clips
+
+    @Test void listsXavcClipsAndMp4ModeClipsWithoutTheirSidecars() throws IOException {
+        file("PRIVATE/M4ROOT/CLIP/C0001.MP4", 7, 1_000_000_002_000L);
+        file("PRIVATE/M4ROOT/CLIP/C0001M01.XML", 1, 1_000_000_002_000L);
+        file("PRIVATE/M4ROOT/THMBNL/C0001T01.JPG", 1, 1_000_000_002_000L);
+        file("MP_ROOT/100ANV01/MAH00002.MP4", 5, 1_000_000_001_000L);
+        file("MP_ROOT/100ANV01/MAH00002.THM", 1, 1_000_000_001_000L);
+        file("PRIVATE/M4ROOT/GENERAL/C0003.BIM", 1, 1_000_000_001_000L);
+        List<String> expected = new ArrayList<String>();
+        expected.add("PRIVATE/M4ROOT/CLIP/C0001.MP4");
+        expected.add("MP_ROOT/100ANV01/MAH00002.MP4");
+        assertEquals(expected, paths());
+        FileIndex.Entry clip = FileIndex.scan(new StorageRoot(card)).get(0);
+        assertEquals("mp4", clip.type);
+        assertEquals(7, clip.size);
+    }
+
+    @Test void theClipFolderIsFoundInAnyCase() throws IOException {
+        file("private/m4root/clip/c0001.mp4", 1, 1_000_000_000_000L);
+        List<String> expected = new ArrayList<String>();
+        expected.add("private/m4root/clip/c0001.mp4");
+        assertEquals(expected, paths());
+    }
+
+    @Test void onlyAClipInTheClipFolderHasAThumbnail() {
+        assertEquals("PRIVATE/M4ROOT/THMBNL/C0001T01.JPG", FileIndex.thumbnail("PRIVATE/M4ROOT/CLIP/C0001.MP4"));
+        assertNull(FileIndex.thumbnail("MP_ROOT/100ANV01/MAH00002.MP4"));
+        assertNull(FileIndex.thumbnail("PRIVATE/M4ROOT/CLIP/C0001M01.XML"));
+        assertNull(FileIndex.thumbnail("C0001.MP4"));
     }
 
     // ---- the custom recipe files

@@ -1,7 +1,7 @@
 package com.voxivoid.recipelab.transfer;
 
 /**
- * Protocol 6 constants and the JSON document that identify the camera. The phone app (Recipe Lab Studio)
+ * Protocol 7 constants and the JSON document that identify the camera. The phone app (Recipe Lab Studio)
  * requires exactly this app name and version; change them only together with it.
  *
  * <p>Protocol 2 over Photo Studio Link's protocol 1: the app is "recipe-lab", JPEGs are listed and previewed beside
@@ -10,11 +10,12 @@ package com.voxivoid.recipelab.transfer;
  * Protocol 4 over 3: {@code DELETE} removes a custom recipe file. Protocol 5 over 4: the camera reads recipe files of
  * format 2 ({@code RecipeFormatV2}), which is what the phone sends; nothing on the wire changed. Protocol 6 over 5: the
  * camera reads format 3 ({@code RecipeFormatV3}), a recipe with a picture profile, which the phone sends only from 6 on;
- * nothing on the wire changed.
+ * nothing on the wire changed. Protocol 7 over 6: {@code /api/files} lists MP4 clips ({@code type} "mp4") and
+ * {@code /api/preview} serves their thumbnails; nothing else on the wire changed.
  */
 public final class Protocol {
     public static final String APP = "recipe-lab";
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     public static final int HTTP_PORT = 8080;
     /** The camera's own address when it runs the hotspot (Sony's Direct mode). */
     public static final String HOTSPOT_IP = "192.168.122.1";

@@ -193,7 +193,7 @@ final class TextZhHans {
         { "menu_new", "新建配方" },
         { "menu_new_detail", "将相机当前的设置保存为自定义配方" },
         { "menu_transfer", "传输到手机" },
-        { "menu_transfer_detail", "通过 Wi-Fi 将 RAW 和 JPEG 发送到 Recipe Lab Studio" },
+        { "menu_transfer_detail", "通过 Wi-Fi 将照片和视频发送到 Recipe Lab Studio" },
         { "menu_sync", "同步配方" },
         { "menu_sync_detail", "通过 Wi-Fi 与 Recipe Lab Studio 交换自定义配方" },
         { "menu_panel", "面板显示" },

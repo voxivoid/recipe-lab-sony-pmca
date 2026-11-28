@@ -289,7 +289,7 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 - **Browse recipes** · **New recipe** · **Transfer to phone** · **Sync recipes** · **Panel visibility** · **Language** · **Reset settings** ·
   **Save a bug report** · **About** · **Developer**.
 - **New recipe** saves the camera's current settings as a [custom recipe](#custom-recipes).
-- **Transfer to phone** sends your photos to the phone over Wi-Fi — see [Transfer to phone](#transfer-to-phone).
+- **Transfer to phone** sends your photos and videos to the phone over Wi-Fi — see [Transfer to phone](#transfer-to-phone).
 - **Sync recipes** opens the same Wi-Fi link for custom recipes: [Recipe Lab Studio](https://recipelab.io/studio) copies the ones the phone lacks
   and sends the ones the card lacks. Leave the page with MENU and they are under Custom.
 - Languages: *Auto*, English, 简体中文, 繁體中文, 日本語, 한국어, Tiếng Việt.
@@ -385,10 +385,10 @@ Full file format: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#custom-recipes).
 
 ## Transfer to phone
 
-Send RAWs and JPEGs from the memory card to your phone over Wi-Fi. No cable, no computer, no router: the camera
+Send RAWs, JPEGs and videos from the memory card to your phone over Wi-Fi. No cable, no computer, no router: the camera
 makes its own Wi-Fi network.
 
-You need **[Recipe Lab Studio](https://recipelab.io/studio)** on the phone: it lists the photos by their previews and
+You need **[Recipe Lab Studio](https://recipelab.io/studio)** on the phone: it lists the photos and videos by their previews and
 pulls the ones you want, then develops them with your Recipe Lab looks, film grain and mist. It also sees your custom
 recipes in `RECIPES`, and sends its own back: see **Sync recipes** in the [menu](#how-to-use).
 
@@ -403,6 +403,8 @@ other way stops it too.
 
 - **Speed:** about **1 MB/s** — roughly 25 s for a 24 MP RAW. Previews are small, so browsing is quick. Pull the full
   RAWs only for the photos you keep.
+- **Videos:** XAVC S and MP4 clips; AVCHD clips are not listed. They are big: about **6 minutes per minute** of
+  50 Mbps footage.
 - **If it says Error**, the line under the card says why. Check Airplane Mode is off, press MENU and open Transfer to
   phone again.
 - **Nothing is changed on the card.** The phone can only read.
