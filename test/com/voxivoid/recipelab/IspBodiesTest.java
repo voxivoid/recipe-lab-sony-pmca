@@ -81,6 +81,20 @@ class IspBodiesTest {
         return rows;
     }
 
+    @Test void theBuildsOfOneBodyAgreeOnEnabled() {
+        // the app reads the first row of a body; the helper picks any of its builds, so they must all say the same
+        for (Object[] a : IspBodies.ROWS)
+            for (Object[] b : IspBodies.ROWS)
+                if (a[0].equals(b[0]) && a[1].equals(b[1])) assertEquals(a[2], b[2], a[0] + " " + a[1]);
+    }
+
+    @Test void theA5100On310HasBothBuilds() throws IOException {
+        int n = 0;
+        for (Object[] r : helperRows()) if (r[0].equals("ILCE-5100") && r[1].equals("3.10")) n++;
+        assertEquals(2, n, "the owner-probed build and Sony's updater build (#186)");
+        assertEquals(IspBodies.SUPPORTED, IspBodies.status("ILCE-5100", "3.10"));
+    }
+
     @Test void theAppAndTheHelperKnowTheSameBodies() throws IOException {
         List<Object[]> helper = helperRows();
         assertFalse(helper.isEmpty(), "bodies.h parsed no row");

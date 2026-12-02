@@ -12,11 +12,16 @@ package com.voxivoid.recipelab;
 final class IspBodies {
     private IspBodies() {}
 
-    /** model, firmware, enabled: one row of bodies.h each */
+    /**
+     * model, firmware, enabled: one row of bodies.h each, in its order. A model and firmware with several av-cam builds
+     * has a row per build there, so it repeats here; the helper picks the build, and every row of one body must agree on
+     * enabled.
+     */
     static final Object[][] ROWS = {
         { "ILCE-6000", "3.21", true },
         { "ILCE-5000", "1.10", true },
         { "ILCE-5100", "3.10", true },
+        { "ILCE-5100", "3.10", true },                       // a second av-cam build on the same firmware (#186)
         { "ILCE-6300", "2.01", true },
         { "ILCE-6500", "1.06", true },
         { "ILCE-7", "3.20", true },

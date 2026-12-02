@@ -247,6 +247,7 @@ the app ramdisk, `/data` and the card, the biggest files the app keeps, and the 
 | `RAM a-b c-d …` | System RAM from `/proc/iomem`, adjacent ranges merged (the A6000 shows `80000000-97ffffff 9c000000-bfffffff`) |
 | `RAM incomplete dropped N [iomem cut]` | some RAM was not scanned. Raise `MAXRAM` or the iomem buffer in `rlisp.c` first, since every result below is incomplete without it |
 | `ROW none` / `ROW fw-differs want X` | no row for this body or firmware. A full scan follows |
+| `ROW variant N` | which row of this body and firmware matched, when it has several (one per av-cam build) |
 | `ROW enabled\|disabled`, `ROW off G M guess B` | the row in use: its image offsets and its base guess |
 | `BASE B row\|cache\|scan` | av-cam found at `B`. `SETTER …` and the tables follow, and the row works. Enable it if it is still off |
 | `BASE 00000000 none\|ambiguous` | the row's 32 bytes are at no page-aligned base. A full scan follows |
@@ -261,9 +262,11 @@ the app ramdisk, `/data` and the card, the biggest files the app keeps, and the 
 2. **They agree on an unaligned `B`**: av-cam is not page-aligned on this body. Set `base` to `B`, and `base_fits` takes
    it as is.
 3. **They imply different bases, or only one is found**: one offset is wrong. Fix `off[]` from the `P`s (`off = P - B`).
-4. **No `ROWSIG`, but a `LEAF … row no`**: this camera's code differs from the updater. Build the row from the `LEAF`
-   lines: `sig[0]` = `sig gamma`, `sig[1]` = `sig matrix` when `matrix+1cc yes`. Otherwise run `port_scan.py` on the
-   matching av-cam to find the matrix setter.
+4. **No `ROWSIG`, but a `LEAF … row no`**: this camera's code differs from the row. **Add a row** for this build, with
+   the same model and firmware; never edit the existing one, which another camera matched. Build it from the `LEAF`
+   lines: `sig[0]` = `sig gamma`, `sig[1]` = `sig matrix` when `matrix+1cc yes`, `base` = the leaf's `P - off[0]`.
+   Otherwise run `port_scan.py` on the matching av-cam to find the matrix setter. `rlisp` tries every row of a body
+   (their own and cached bases first, then a scan for each) and uses the first whose bytes the camera has.
 5. **No `LEAF` at all**: if `refused` is high, av-cam sits in RAM `/dev/mem` will not give. Otherwise it is not a
    CXD90014 av-cam that the gamma leaf fits, so leave the body without a row.
 
@@ -273,6 +276,10 @@ staged. That is the owner's camera state, not a row problem. `app files` shows w
 Why the scan exists: on the ILCE-5100 3.10, every apply answered `REFUSE sig`, and the old probe printed `BASE 00000000
 none` and nothing more. Its `/proc/iomem` lists RAM in 8 MB pieces, and the old `MAXRAM` of 8 kept only
 `80000000-937fffff`. That cap is the suspected cause (now fixed), but it is not confirmed until an A5100 report comes back.
+
+Two A5100s on 3.10 then turned out to run different av-cam builds. One owner's probe found av-cam at `0x8354100c` and a
+gamma leaf ending `18 f0 50 bc`; the row was changed to that, and a second owner's camera, which runs Sony's updater build
+(`18 f0 4e bc` at `0x83541000`, issue #186), refused from then on. So a body may have several rows, one per build.
 
 ### Building and installing
 
