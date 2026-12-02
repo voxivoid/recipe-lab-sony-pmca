@@ -191,10 +191,23 @@ class LinkServerTest {
         assertEquals(0, head.body.length);
     }
 
+    @Test void anMp4ModeClipsPreviewIsTheThmBesideIt() throws IOException {
+        byte[] still = Fixtures.fakeJpeg(160, 120, 300);
+        Fixtures.write(new File(card, "MP_ROOT/100ANV01/MAH00002.MP4"), new byte[] { 1, 2, 3 });
+        Fixtures.write(new File(card, "MP_ROOT/100ANV01/MAH00002.THM"), still);
+        for (String size : new String[] { "small", "large" }) {
+            Response r = get("/api/preview?path=MP_ROOT/100ANV01/MAH00002.MP4&size=" + size);
+            assertEquals(200, r.status);
+            assertEquals("image/jpeg", r.header("Content-Type"));
+            assertArrayEquals(still, r.body);
+        }
+    }
+
     @Test void aClipWithoutAThumbnailHasNoPreview() throws IOException {
         Fixtures.write(new File(card, CLIP), new byte[] { 1 });
         Fixtures.write(new File(card, "MP_ROOT/100ANV01/MAH00002.MP4"), new byte[] { 1 });
-        for (String clip : new String[] { CLIP, "MP_ROOT/100ANV01/MAH00002.MP4" }) {
+        Fixtures.write(new File(card, "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS"), new byte[] { 1 });
+        for (String clip : new String[] { CLIP, "MP_ROOT/100ANV01/MAH00002.MP4", "PRIVATE/AVCHD/BDMV/STREAM/00000.MTS" }) {
             Response r = get("/api/preview?path=" + clip);
             assertEquals(404, r.status);
             assertEquals("{\"error\":\"no preview\"}", r.text());

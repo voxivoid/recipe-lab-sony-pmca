@@ -407,7 +407,7 @@ other way stops it too.
 
 - **Speed:** about **1 MB/s** — roughly 25 s for a 24 MP RAW. Previews are small, so browsing is quick. Pull the full
   RAWs only for the photos you keep.
-- **Videos:** XAVC S and MP4 clips; AVCHD clips are not listed. They are big: about **6 minutes per minute** of
+- **Videos:** XAVC S, MP4 and AVCHD clips. AVCHD clips have no preview from the camera. They are big: about **6 minutes per minute** of
   50 Mbps footage.
 - **If it says Error**, the line under the card says why. Check Airplane Mode is off, press MENU and open Transfer to
   phone again.

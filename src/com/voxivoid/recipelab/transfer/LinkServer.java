@@ -224,7 +224,7 @@ public final class LinkServer {
         String leaf = rel.substring(rel.lastIndexOf('/') + 1);
         String type = FileIndex.type(leaf);
         if (type == null || !f.isFile()) throw new HttpException(404, "no such photo or clip");
-        if (type.equals(FileIndex.TYPE_MP4)) return clipPreview(rel, out, head);
+        if (type.equals(FileIndex.TYPE_MP4) || type.equals(FileIndex.TYPE_MTS)) return clipPreview(rel, out, head);
         boolean small = size.equals("small");
         if (type.equals(FileIndex.TYPE_JPG)) return jpegPreview(f, small, out, head);
         ArwPreview.Previews previews = ArwPreview.locate(f);
@@ -235,9 +235,12 @@ public final class LinkServer {
         return 200;
     }
 
-    /** A clip's preview, both sizes: the thumbnail the camera wrote for an XAVC S clip. Other clips have none. */
+    /**
+     * A clip's preview, both sizes: the JPEG the camera wrote for it ({@link FileIndex#preview}), an XAVC S clip's
+     * THMBNL or an MP4-mode clip's THM. AVCHD has none: Studio reads the clip's first frame instead.
+     */
     private int clipPreview(String rel, OutputStream out, boolean head) throws IOException, HttpException {
-        String thumb = FileIndex.thumbnail(rel);
+        String thumb = FileIndex.preview(rel);
         File f = thumb == null ? null : root.resolve(thumb);
         if (f == null || !f.isFile()) throw new HttpException(404, "no preview");
         long total = f.length();
