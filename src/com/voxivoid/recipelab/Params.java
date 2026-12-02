@@ -1,8 +1,13 @@
 package com.voxivoid.recipelab;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -677,10 +682,51 @@ final class Params {
         }
     }
 
-    /** up to the first four bytes as lower-case hex */
+    /*
+     * snapshot.bin. Format 1 (no header): per id, one length byte and the value. A body can answer with more bytes than
+     * ids.txt says (256 and up on a NEX-5T), which that byte cannot hold: everything after it was read shifted (#174).
+     * Format 2: "RLSNAP", the format byte, then per id a four-byte length and the value.
+     */
+    private static final byte[] SNAPSHOT_MAGIC = { 'R', 'L', 'S', 'N', 'A', 'P' };
+    static final int SNAPSHOT_FORMAT = 2;
+
+    static void writeSnapshotHeader(OutputStream o) throws IOException { o.write(SNAPSHOT_MAGIC); o.write(SNAPSHOT_FORMAT); }
+
+    static void writeSnapshotValue(OutputStream o, byte[] v) throws IOException {
+        for (int shift = 24; shift >= 0; shift -= 8) o.write(v.length >>> shift);
+        o.write(v);
+    }
+
+    /** the values of a snapshot of any format, in the order they were written */
+    static final class Snapshot {
+        private final DataInputStream in;
+        /** the file's format; above {@link #SNAPSHOT_FORMAT} a newer app wrote it, and it has no values for this one */
+        final int format;
+
+        Snapshot(InputStream raw) throws IOException {
+            in = new DataInputStream(new BufferedInputStream(raw));
+            byte[] head = new byte[SNAPSHOT_MAGIC.length];
+            in.mark(head.length);
+            int n = 0, r;
+            while (n < head.length && (r = in.read(head, n, head.length - n)) > 0) n += r;
+            if (n == head.length && Arrays.equals(head, SNAPSHOT_MAGIC)) format = in.readUnsignedByte();
+            else { in.reset(); format = 1; }
+        }
+
+        byte[] next() throws IOException {
+            byte[] v = new byte[format == 1 ? in.readUnsignedByte() : in.readInt()];
+            in.readFully(v);
+            return v;
+        }
+    }
+
+    /** bytes of a value the diff prints: enough for a table a menu keeps in one entry */
+    static final int DIFF_BYTES = 64;
+
+    /** up to the first {@link #DIFF_BYTES} bytes as lower-case hex */
     static String hex(byte[] b) {
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < Math.min(b.length, 4); i++) s.append(String.format("%02x", b[i]));
+        for (int i = 0; i < Math.min(b.length, DIFF_BYTES); i++) s.append(String.format("%02x", b[i]));
         return s.toString();
     }
 

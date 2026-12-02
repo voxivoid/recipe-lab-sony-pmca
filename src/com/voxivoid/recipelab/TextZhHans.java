@@ -187,6 +187,7 @@ final class TextZhHans {
         { "status_snapshot_taken", "已保存 %1$d 项设置的快照。更改一项菜单设置，重新打开应用，再运行“设置差异”。" },
         { "status_diff_changed", "%1$d 项有变化  %2$s" },
         { "status_snapshot_error", "快照错误：%1$s" },
+        { "status_snapshot_newer", "快照来自更新的版本：请更新应用" },
         { "status_file_failed", "写入 %1$s 失败：%2$s" },
         { "status_logger_stopped", "按键记录已停止——事件保存在 %1$s" },
         { "menu_browse", "浏览配方" },

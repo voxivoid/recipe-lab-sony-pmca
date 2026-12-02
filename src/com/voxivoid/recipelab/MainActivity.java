@@ -26,10 +26,12 @@ import com.voxivoid.recipelab.transfer.Logger;
 import com.voxivoid.recipelab.transfer.TransferMode;
 
 import java.io.BufferedReader;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -781,16 +783,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File f = snapFile();
         try {
             if (!f.exists()) {
-                FileOutputStream o = new FileOutputStream(f);
-                for (int[] e : ids) { byte[] v; try { v = NativeBackup.read(e[0]); } catch (Throwable t) { v = new byte[0]; } o.write(v.length); o.write(v); }
+                OutputStream o = new BufferedOutputStream(new FileOutputStream(f));
+                Params.writeSnapshotHeader(o);
+                for (int[] e : ids) { byte[] v; try { v = NativeBackup.read(e[0]); } catch (Throwable t) { v = new byte[0]; } Params.writeSnapshotValue(o, v); }
                 o.close();
                 showToast(Lang.t("status_snapshot_taken", ids.size()), 6000);
                 return;
             }
             FileInputStream in = new FileInputStream(f);
+            Params.Snapshot snapshot = new Params.Snapshot(in);
+            if (snapshot.format > Params.SNAPSHOT_FORMAT) { in.close(); showToast(Lang.t("status_snapshot_newer"), 0); return; }
             StringBuilder sb = new StringBuilder(), all = new StringBuilder(); int changed = 0;
             for (int[] e : ids) {
-                int len = in.read(); byte[] old = new byte[Math.max(0, len)]; if (len > 0) in.read(old);
+                byte[] old = snapshot.next();
                 byte[] now; try { now = NativeBackup.read(e[0]); } catch (Throwable t) { now = new byte[0]; }
                 if (!java.util.Arrays.equals(old, now)) {
                     changed++;

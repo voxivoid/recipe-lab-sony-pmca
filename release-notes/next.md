@@ -8,7 +8,8 @@ Changed
 
 Fixed
 - A5100 on firmware 3.10: picture profiles (S-Log2, S-Log3, HLG, ITU709…) were refused with "not supported yet" on some cameras. Both kinds of A5100 seen so far should now work; the new build has not been tried on a camera yet.
-- Recipe Lab Studio could match the wrong picture profile to MP4 videos, or to AVCHD videos: the camera app now notes where each of them falls.
+- Recipe Lab Studio could match the wrong picture profile to MP4 videos: the camera app now notes where each video falls.
+- Developer > Settings diff reported thousands of false changes on some cameras, such as the NEX-5T.
 
 Please try
 - Record an AVCHD and an MP4 video, open Transfer to phone, and import both in Recipe Lab Studio. Report on GitHub if one is missing or has the wrong picture profile.

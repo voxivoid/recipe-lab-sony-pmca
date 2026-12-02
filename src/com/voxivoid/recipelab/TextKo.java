@@ -188,6 +188,7 @@ final class TextKo {
         { "status_snapshot_taken", "설정 %1$d개의 스냅샷을 저장했습니다. 메뉴 설정을 바꾸고 다시 연 뒤 설정 차이를 실행하세요." },
         { "status_diff_changed", "%1$d개 변경  %2$s" },
         { "status_snapshot_error", "스냅샷 오류: %1$s" },
+        { "status_snapshot_newer", "새 버전의 스냅샷입니다: 앱을 업데이트하세요" },
         { "status_file_failed", "%1$s 실패: %2$s" },
         { "status_logger_stopped", "키 로거 중지됨 — 기록은 %1$s에 있습니다" },
         { "menu_browse", "레시피 보기" },

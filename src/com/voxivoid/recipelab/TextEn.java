@@ -207,6 +207,7 @@ final class TextEn {
         { "status_snapshot_taken", "Snapshot of %1$d settings taken. Change a menu setting, reopen, run Settings diff." },
         { "status_diff_changed", "%1$d changed  %2$s" },
         { "status_snapshot_error", "snapshot error: %1$s" },
+        { "status_snapshot_newer", "snapshot from a newer version: update the app" },
         { "status_file_failed", "%1$s failed: %2$s" },
         { "status_logger_stopped", "Key logger stopped — events are in %1$s" },
 

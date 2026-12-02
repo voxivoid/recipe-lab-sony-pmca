@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -57,15 +59,44 @@ class ParamsToolsTest {
         for (int id : written) assertTrue(seen.contains(id), String.format("slot %08x is written by the app but missing from ids.txt", id));
     }
 
-    @Test void hexShowsAtMostFourBytes() {
+    @Test void hexShowsAtMostSixtyFourBytes() {
         assertEquals("", hex(new byte[0]));
         assertEquals("01", hex(new byte[] { 1 }));
         assertEquals("ff7f", hex(new byte[] { (byte) 0xff, 0x7f }));
-        assertEquals("00010203", hex(new byte[] { 0, 1, 2, 3, 4, 5 }));
+        assertEquals("000102030405", hex(new byte[] { 0, 1, 2, 3, 4, 5 }));
+        assertEquals(128, hex(new byte[300]).length());
     }
 
     @Test void diffEntryIsIdColonOldGreaterThanNew() {
         assertEquals("01070175:01>02  ", diffEntry(ID_STYLE, new byte[] { 1 }, new byte[] { 2 }));
         assertEquals("ffff0000:>0a  ", diffEntry(0xffff0000, new byte[0], new byte[] { 10 }));
+    }
+
+    @Test void aSnapshotKeepsEntriesLargerThanOneLengthByteHolds() throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        writeSnapshotHeader(o);
+        byte[] big = new byte[256];
+        big[255] = 7;
+        writeSnapshotValue(o, big);
+        writeSnapshotValue(o, new byte[0]);
+        writeSnapshotValue(o, new byte[] { 3 });
+        Params.Snapshot s = new Params.Snapshot(new ByteArrayInputStream(o.toByteArray()));
+        assertEquals(SNAPSHOT_FORMAT, s.format);
+        assertArrayEquals(big, s.next());
+        assertArrayEquals(new byte[0], s.next());
+        assertArrayEquals(new byte[] { 3 }, s.next());
+    }
+
+    @Test void aSnapshotWithoutAHeaderIsTheFirstFormat() throws IOException {
+        Params.Snapshot s = new Params.Snapshot(new ByteArrayInputStream(new byte[] { 2, 5, 6, 0, 1, 9 }));
+        assertEquals(1, s.format);
+        assertArrayEquals(new byte[] { 5, 6 }, s.next());
+        assertArrayEquals(new byte[0], s.next());
+        assertArrayEquals(new byte[] { 9 }, s.next());
+    }
+
+    @Test void aNewerSnapshotSaysSo() throws IOException {
+        byte[] newer = { 'R', 'L', 'S', 'N', 'A', 'P', 3 };
+        assertEquals(3, new Params.Snapshot(new ByteArrayInputStream(newer)).format);
     }
 }
