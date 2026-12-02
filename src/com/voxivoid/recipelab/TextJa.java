@@ -188,6 +188,7 @@ final class TextJa {
         { "status_snapshot_taken", "%1$d 項目の設定をスナップショットに保存しました。メニュー設定を変えて開き直し、「設定の差分」を実行してください。" },
         { "status_diff_changed", "%1$d 項目変更  %2$s" },
         { "status_snapshot_error", "スナップショットのエラー：%1$s" },
+        { "status_snapshot_newer", "新しいバージョンのスナップショットです：アプリを更新してください" },
         { "status_file_failed", "%1$s 失敗：%2$s" },
         { "status_logger_stopped", "キーログを停止しました——記録は %1$s にあります" },
         { "menu_browse", "レシピを見る" },

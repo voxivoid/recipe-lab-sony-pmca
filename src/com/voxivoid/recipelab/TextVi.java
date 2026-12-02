@@ -188,6 +188,7 @@ final class TextVi {
         { "status_snapshot_taken", "Đã lưu ảnh chụp %1$d cài đặt. Đổi một cài đặt menu, mở lại, rồi chạy So sánh cài đặt." },
         { "status_diff_changed", "%1$d thay đổi  %2$s" },
         { "status_snapshot_error", "lỗi ảnh chụp: %1$s" },
+        { "status_snapshot_newer", "ảnh chụp từ phiên bản mới hơn: hãy cập nhật ứng dụng" },
         { "status_file_failed", "%1$s lỗi: %2$s" },
         { "status_logger_stopped", "Đã dừng ghi phím — sự kiện lưu trong %1$s" },
         { "menu_browse", "Duyệt công thức" },

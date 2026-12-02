@@ -187,6 +187,7 @@ final class TextZhHant {
         { "status_snapshot_taken", "已儲存 %1$d 項設定的快照。變更一項選單設定，重新開啟應用程式，再執行「設定差異」。" },
         { "status_diff_changed", "%1$d 項有變化  %2$s" },
         { "status_snapshot_error", "快照錯誤：%1$s" },
+        { "status_snapshot_newer", "快照來自更新的版本：請更新應用程式" },
         { "status_file_failed", "寫入 %1$s 失敗：%2$s" },
         { "status_logger_stopped", "按鍵記錄已停止——事件儲存在 %1$s" },
         { "menu_browse", "瀏覽配方" },

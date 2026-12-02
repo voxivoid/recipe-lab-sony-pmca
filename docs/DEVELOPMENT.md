@@ -167,10 +167,12 @@ New functions go in as app menu rows, not on new keys — see [Keys on every bod
 How the slots above were found, and how to find the next one. The row runs `snapshotOrDiff()`, over every
 id in `res/raw/ids.txt` (each settings entry of 16 bytes or less):
 
-1. **First press** writes `snapshot.bin` into `getFilesDir()` — the current value of every id.
+1. **First press** writes `snapshot.bin` into `getFilesDir()` — the current value of every id. The file is `RLSNAP`,
+   a format byte (2), then a four-byte length and the value per id; a file without that header is format 1 (one length
+   byte, which broke on bodies that answer with 256 bytes or more).
 2. Leave the app, change **one** thing in the camera menus, reopen.
 3. **Second press** re-reads every id, diffs it against the snapshot, shows the changed ones as
-   `id:old>new` (first 14 on screen), appends **every** change, timestamped, to `RECIPLAB/LOGS/DIFF.TXT` on the card
+   `id:old>new` (up to 64 bytes of each; first 14 on screen), appends **every** change, timestamped, to `RECIPLAB/LOGS/DIFF.TXT` on the card
    (`diff.txt` in `getFilesDir()` without a card), and deletes
    `snapshot.bin` — so the next press starts a fresh snapshot.
 
