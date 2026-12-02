@@ -243,15 +243,18 @@ static int base_fits(const struct body *r, ul base)
     }
     return 1;
 }
-/* where av-cam is loaded: the row's base, else the cached one, else the one page-aligned base where both setters match */
+/* where av-cam is loaded: the row's base, else the cached one, else (with scan) the one page-aligned base where both
+ * setters match */
 static const char *g_base_how;
-static ul find_base(const struct body *r)
+static ul find_base(const struct body *r, int scan)
 {
     ul cached = 0, found = 0; int n = 0;
     if (r->base && base_fits(r, r->base)) { g_base_how = "row"; return r->base; }
     if (read_file(path(g_dir, "base"), &cached, sizeof cached) == (long)sizeof cached && cached && base_fits(r, cached)) {
         g_base_how = "cache"; return cached;
     }
+    g_base_how = "none";
+    if (!scan) return 0;
     for (int k = 0; k < g_nram; k++) {
         u8 b[SIG];
         for (ul base = (g_ram[k][0] + PAGE - 1) & ~(PAGE - 1); base + r->off[0] + SIG - 1 <= g_ram[k][1]; base += PAGE) {
@@ -263,6 +266,34 @@ static ul find_base(const struct body *r)
     write_file(path(g_dir, "base"), &found, sizeof found);
     g_base_how = "scan";
     return found;
+}
+
+/*
+ * The row of this body and firmware whose setters this camera has, and its base. One model and firmware may have several
+ * rows: two A5100s on 3.10 run different av-cam builds (issue #186), so each build is a row of its own and the camera's
+ * bytes pick one. Every row's quick bases (its own, the cache) are tried before any full scan, so the boot loop's
+ * reapply never scans for a variant this camera is not. need_enabled skips rows that are off. 0 when none fits.
+ */
+static int g_variant;
+static const struct body *pick_row(int need_enabled, ul *base)
+{
+    for (int scan = 0; scan < 2; scan++) {
+        int v = 0;
+        for (ul i = 0; i < NBODIES; i++) {
+            const struct body *r = &BODIES[i];
+            if (!streq(r->model, g_model) || !streq(r->fw, g_fw)) continue;
+            v++;
+            if (need_enabled && !r->enabled) continue;
+            if ((*base = find_base(r, scan))) { g_variant = v; return r; }
+        }
+    }
+    *base = 0; return 0;
+}
+static int any_enabled(void)
+{
+    for (ul i = 0; i < NBODIES; i++)
+        if (streq(BODIES[i].model, g_model) && streq(BODIES[i].fw, g_fw) && BODIES[i].enabled) return 1;
+    return 0;
 }
 
 /* ---- the setters of the row in use ---- */
@@ -325,10 +356,11 @@ static void check_body(int st[2], int need_enabled)
         if (same) { char b[40] = "REFUSE fw "; ul i = 10; for (const char *p = same->fw; *p && i < 39; ) b[i++] = *p++; b[i] = 0; refuse_for_good(b); }
         refuse_for_good("REFUSE body");
     }
-    if (need_enabled && !g_row->enabled) refuse_for_good("REFUSE untested");
+    if (need_enabled && !any_enabled()) refuse_for_good("REFUSE untested");
     read_ram();
-    ul base = find_base(g_row);
-    if (!base) refuse_for_good("REFUSE sig");
+    ul base;
+    g_row = pick_row(need_enabled, &base);
+    if (!g_row) refuse_for_good("REFUSE sig");
     for (int i = 0; i < 2; i++) {
         g_set[i] = base + g_row->off[i];
         st[i] = setter_state(i);
@@ -535,9 +567,12 @@ static void cmd_probe(void)
         probe_scan(0);
         finish("PROBE fail", 0);
     }
+    ul base;
+    const struct body *fit = pick_row(0, &base);
+    if (fit) g_row = fit;                                 /* none fits: the scan compares against the first row */
+    if (fit) { out("ROW variant "); outd(g_variant); out("\n"); }
     out(g_row->enabled ? "ROW enabled\n" : "ROW disabled\n");
     out("ROW off "); outx(g_row->off[0], 6); out(" "); outx(g_row->off[1], 6); out(" guess "); outx(g_row->base, 8); out("\n");
-    ul base = find_base(g_row);
     out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
     if (!base) { probe_scan(g_row); finish("PROBE fail", 0); }
     if (base) {
