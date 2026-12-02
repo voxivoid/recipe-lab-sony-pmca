@@ -80,8 +80,10 @@ an on-screen keyboard; **hold MENU → New recipe** keeps whatever the camera ha
 are YAML files in a `RECIPES` folder on the memory card, so you can back them up, edit them on a computer and share
 them by copying the files. See [Custom recipes](../README.md#custom-recipes).
 
-They live on the card, not in the app: removing the app keeps them, **formatting the card deletes them**, and a
-different card has its own.
+They are kept twice: in the camera, and on the card. The camera's copy is the one that counts — after a format, on a new
+card, or when a file is deleted on a computer, the app puts the recipes back on the card the next time it opens. Only
+**Delete** in the app removes one. Removing the app removes the camera's copy, but the card's stay, and a reinstall
+copies them back in. A recipe file the camera does not have yet (from a computer, a phone or another card) is copied in.
 
 ## Can I shoot inside the app?
 

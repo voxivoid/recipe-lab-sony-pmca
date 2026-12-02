@@ -373,7 +373,7 @@ class CustomRecipesTest {
         assertEquals("Cancel", CustomRecipes.discardOptions()[CustomRecipes.DISCARD_DEFAULT], "leaving by accident keeps the edits");
         assertEquals("Discard", CustomRecipes.discardOptions()[CustomRecipes.DISCARD]);
         assertEquals("Discard edits to Velvia?", CustomRecipes.discardTitle("Velvia"));
-        assertEquals("Removes RECIPES/MINE.YML from the memory card. This cannot be undone.", CustomRecipes.deleteBody("MINE.YML"));
+        assertEquals("Removes RECIPES/MINE.YML from the camera and the memory card. This cannot be undone.", CustomRecipes.deleteBody("MINE.YML"));
     }
 
     // ---- what mutation testing found unasserted

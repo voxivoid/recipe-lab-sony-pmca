@@ -365,10 +365,14 @@ Leaving a changed recipe asks first: **Discard** or **Cancel**.
 - **Links:** each recipe's link is in `RECIPES/LINKS.TXT` on the card, to copy into a chat or a post.
 - **Add a shared recipe:** **hold MENU** → **Read Recipe QR Code**, then press the shutter with the code in the frame.
   The photo it takes is deleted once the code is read.
-- Each recipe is a small YAML file in `RECIPES` on the card — e.g. `RECIPES/GOLDENHO.YML`.
+- Each recipe is a small YAML file in `RECIPES` on the card — e.g. `RECIPES/GOLDENHO.YML` — and a copy of it is kept in
+  the camera. Formatting the card or deleting a file on a computer does not lose it: the app puts it back on the card
+  the next time it opens. Only **Delete** in the app removes a recipe.
 - **Export:** connect the camera as *Mass Storage*. Copy the files out.
 - **Import:** copy a file into `RECIPES`. Keep its name short: up to 8 letters, then `.YML`. Reopen the app.
-- Edit them in any text editor. Each line lists its allowed values:
+- Edit them in any text editor, and save the result under a new name (a new `name:` line and a new file name): a
+  recipe the camera already has keeps the camera's version, and the card's file is put back the next time the app opens.
+  Each line lists its allowed values:
 
 ```yaml
 name: "Golden Hour"
@@ -449,7 +453,8 @@ without the app. It is not permanent in the sense of damage. Undo it any time, t
 **Worth knowing:**
 
 - The preview inside the app is temporary; closing the app removes it. Only what you *picked* stays.
-- Removing the app leaves your custom recipes on the memory card, in `RECIPES`; formatting the card does not.
+- Your custom recipes are kept in the camera and on the memory card, in `RECIPES`. Formatting the card does not lose them
+  (the app puts them back); removing the app leaves the card's, and a reinstall reads them back in.
 - Built on the A6000 with firmware 3.21. Several other bodies have been reported working — see
   [Compatibility](#compatibility) — but on anything still marked ❔ there, compare what the chips show with your menus
   before picking a recipe.
