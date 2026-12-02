@@ -99,7 +99,13 @@ class FileIndexTest {
         file("PRIVATE/M4ROOT/CLIP/DEEP/C0009.MP4", 1, 1_000_000_000_000L);
         file("PRIVATE/M4ROOT/SUB/C0008.MP4", 1, 1_000_000_000_000L);
         file("PRIVATE/M4ROOT/C0007.MP4", 1, 1_000_000_000_000L);
-        file("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/STREAM/00000.CPI", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/STREAM/DSC00002.ARW", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/STREAM/C0005.MP4", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/STREAM/DEEP/00001.MTS", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/BDMV/CLIPINF/00002.MTS", 1, 1_000_000_000_000L);
+        file("PRIVATE/AVCHD/00003.MTS", 1, 1_000_000_000_000L);
+        file("DCIM/100MSDCF/00004.MTS", 1, 1_000_000_000_000L);
         file("PRIVATE/AVCHD/C0006.MP4", 1, 1_000_000_000_000L);
         file("DCIM/100MSDCF/._DSC00001.ARW", 1, 1_000_000_000_000L);    // macOS AppleDouble
         file(".Trashes/DSC00009.ARW", 1, 1_000_000_000_000L);
@@ -151,7 +157,10 @@ class FileIndexTest {
         assertNull(FileIndex.type("GOLDENHO.YML"));
         assertEquals("mp4", FileIndex.type("C0001.MP4"));
         assertEquals("mp4", FileIndex.type("mah00001.mp4"));
-        assertNull(FileIndex.type("00000.MTS"));
+        assertEquals("mts", FileIndex.type("00000.MTS"));
+        assertEquals("mts", FileIndex.type("00000.mts"));
+        assertNull(FileIndex.type("00000.M2TS"));
+        assertNull(FileIndex.type("._00000.MTS"));
         assertNull(FileIndex.type("._C0001.MP4"));
         assertNull(FileIndex.type(".MP4"));
     }
@@ -174,6 +183,28 @@ class FileIndexTest {
         assertEquals(7, clip.size);
     }
 
+    @Test void listsAvchdClipsWithoutTheirSidecars() throws IOException {
+        file("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS", 9, 1_000_000_002_000L);
+        file("PRIVATE/AVCHD/BDMV/CLIPINF/00000.CPI", 1, 1_000_000_002_000L);
+        file("PRIVATE/AVCHD/BDMV/PLAYLIST/00000.MPL", 1, 1_000_000_002_000L);
+        file("PRIVATE/AVCHD/BDMV/INDEX.BDM", 1, 1_000_000_002_000L);
+        file("PRIVATE/M4ROOT/CLIP/C0001.MP4", 7, 1_000_000_001_000L);
+        List<String> expected = new ArrayList<String>();
+        expected.add("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS");
+        expected.add("PRIVATE/M4ROOT/CLIP/C0001.MP4");
+        assertEquals(expected, paths());
+        FileIndex.Entry clip = FileIndex.scan(new StorageRoot(card)).get(0);
+        assertEquals("mts", clip.type);
+        assertEquals(9, clip.size);
+    }
+
+    @Test void theAvchdFolderIsFoundInAnyCase() throws IOException {
+        file("private/avchd/bdmv/stream/00000.mts", 1, 1_000_000_000_000L);
+        List<String> expected = new ArrayList<String>();
+        expected.add("private/avchd/bdmv/stream/00000.mts");
+        assertEquals(expected, paths());
+    }
+
     @Test void theClipFolderIsFoundInAnyCase() throws IOException {
         file("private/m4root/clip/c0001.mp4", 1, 1_000_000_000_000L);
         List<String> expected = new ArrayList<String>();
@@ -186,6 +217,17 @@ class FileIndexTest {
         assertNull(FileIndex.thumbnail("MP_ROOT/100ANV01/MAH00002.MP4"));
         assertNull(FileIndex.thumbnail("PRIVATE/M4ROOT/CLIP/C0001M01.XML"));
         assertNull(FileIndex.thumbnail("C0001.MP4"));
+        assertNull(FileIndex.thumbnail("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS"));
+    }
+
+    @Test void anMp4ModeClipsPreviewIsTheThmBesideIt() {
+        assertEquals("PRIVATE/M4ROOT/THMBNL/C0001T01.JPG", FileIndex.preview("PRIVATE/M4ROOT/CLIP/C0001.MP4"));
+        assertEquals("MP_ROOT/100ANV01/MAH00002.THM", FileIndex.preview("MP_ROOT/100ANV01/MAH00002.MP4"));
+        assertEquals("MAH00002.THM", FileIndex.preview("MAH00002.MP4"));
+        assertNull(FileIndex.preview("PRIVATE/M4ROOT/OTHER/C0001.MP4"));
+        assertNull(FileIndex.preview("private/x/C0001.MP4"));
+        assertNull(FileIndex.preview("PRIVATE/AVCHD/BDMV/STREAM/00000.MTS"));
+        assertNull(FileIndex.preview("DCIM/100MSDCF/DSC00001.JPG"));
     }
 
     // ---- the custom recipe files
