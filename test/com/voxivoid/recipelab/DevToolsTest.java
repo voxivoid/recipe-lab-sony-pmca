@@ -128,7 +128,7 @@ class DevToolsTest {
     // ---- Transfer to phone
     @Test void theTransferRowSaysWhatGoesWhere() {
         assertEquals("Transfer to phone", DevTools.appLabel(DevTools.APP_TRANSFER));
-        assertEquals("Send RAWs and JPEGs to Recipe Lab Studio over Wi-Fi", DevTools.appDetail(DevTools.APP_TRANSFER));
+        assertEquals("Send photos and videos to Recipe Lab Studio over Wi-Fi", DevTools.appDetail(DevTools.APP_TRANSFER));
         assertNull(DevTools.appValue(DevTools.APP_TRANSFER, Params.OV_FULL, Lang.AUTO), "a row that opens a page, not a value");
         assertEquals("TRANSFER TO PHONE", DevTools.transferTitle());
     }

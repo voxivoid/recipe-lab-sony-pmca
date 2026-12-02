@@ -251,7 +251,7 @@ final class TextKo {
         { "dev_shoot_failed", "%1$d번 프레임 셔터 실패: %2$s — %3$d 프레임 촬영, 목록은 %4$s" },
 
         { "menu_transfer", "휴대폰으로 전송" },
-        { "menu_transfer_detail", "RAW와 JPEG를 Wi-Fi로 Recipe Lab Studio에 보내기" },
+        { "menu_transfer_detail", "사진과 동영상을 Wi-Fi로 Recipe Lab Studio에 보내기" },
         { "menu_sync", "레시피 동기화" },
         { "menu_sync_detail", "사용자 레시피를 Wi-Fi로 Recipe Lab Studio와 주고받기" },
         { "transfer_title", "휴대폰으로 전송" },

@@ -43,7 +43,8 @@ class ProfileLogTest {
                 code = link.substring(link.indexOf('#') + 1);
             }
             s.append(code).append('\t').append(ProfileLog.line(String.format("2026-11-26 14:%02d:%02d", second / 60, second % 60),
-                    second == 0 ? "none" : ProfileLog.after(new int[] { 100 + second / 70, 8000 + second }), l));
+                    second == 0 ? "none" : ProfileLog.after(new int[] { 100 + second / 70, 8000 + second }),
+                    ProfileLog.clip(second == 0 ? -1 : second / 7), l));
             second += 7;
         }
         return s.toString();
@@ -128,6 +129,58 @@ class ProfileLogTest {
         assertEquals("100-8120", ProfileLog.lastAfter(ProfileLog.HEAD + "2026-11-26 15:00:00  after=100-8120\n"));
     }
 
+    @Test void aLineSaysTheNewestClipSoStudioCanPlaceClips() {
+        assertEquals("2026-11-26 14:03:27  after=100-8117 clip=0004 gamma=off\n", ProfileLog.line("2026-11-26 14:03:27", "100-8117", "0004", null));
+        assertEquals("0004", ProfileLog.clip(4));
+        assertEquals("9999", ProfileLog.clip(9999));
+        assertEquals("none", ProfileLog.clip(-1));
+        String f = ProfileLog.HEAD + ProfileLog.line("2026-11-26 14:00:00", "100-8117", "0004", SLOG3);
+        assertEquals(ProfileLog.entry(SLOG3), ProfileLog.last(f));
+        assertEquals("0004", ProfileLog.lastClip(f));
+        assertEquals("100-8117", ProfileLog.lastAfter(f));
+        assertEquals("", ProfileLog.last(ProfileLog.HEAD + "2026-11-26 15:00:00  after=none clip=none\n"));
+        assertNull(ProfileLog.update(f, "2026-11-26 15:00:00", "100-8120", "0009", SLOG3), "new clips under the same profile: no line");
+        assertArrayEquals(new String[] { "a", ProfileLog.line("2026-11-26 15:00:00", "100-8120", "0009", null) },
+                ProfileLog.update(f, "2026-11-26 15:00:00", "100-8120", "0009", null));
+        assertArrayEquals(new String[] { "a", ProfileLog.line("2026-11-26 15:00:00", "100-8120", "0001", SLOG3) },
+                ProfileLog.update(f, "2026-11-26 15:00:00", "100-8120", "0001", SLOG3), "clips that start over: placed again, photos kept");
+        assertArrayEquals(new String[] { "a", ProfileLog.line("2026-11-26 15:00:00", "100-8120", "none", SLOG3) },
+                ProfileLog.update(f, "2026-11-26 15:00:00", "100-8120", "none", SLOG3), "every clip deleted");
+        String noClips = ProfileLog.HEAD + ProfileLog.line("2026-11-26 14:00:00", "100-8117", "none", SLOG3);
+        assertNull(ProfileLog.update(noClips, "2026-11-26 15:00:00", "100-8117", "0001", SLOG3), "none is before every clip");
+        String old = ProfileLog.HEAD + ProfileLog.line("2026-11-26 14:00:00", "100-8117", SLOG3);
+        assertNull(ProfileLog.lastClip(old));
+        assertArrayEquals(new String[] { "a", ProfileLog.line("2026-11-26 15:00:00", "100-8117", "0007", SLOG3) },
+                ProfileLog.update(old, "2026-11-26 15:00:00", "100-8117", "0007", SLOG3), "a last line without clip: the same profile, now placed for clips");
+        assertNull(ProfileLog.update(old, "2026-11-26 15:00:00", "100-8117", SLOG3), "without knowing the clips, as before");
+        assertNull(ProfileLog.lastClip(ProfileLog.HEAD + "2026-11-26 15:00:00  after=100-8117 clip=00070 gamma=off\n"));
+    }
+
+    @Test void theNewestClipIsTheHighestNumberedXavcSClip(@TempDir File card) throws Exception {
+        assertEquals(-1, ProfileLog.newestClip(null));
+        assertEquals(-1, ProfileLog.newestClip(card), "no clip folder");
+        File clips = new File(card, ProfileLog.CLIPS);
+        touch(clips, "C0003.MP4");
+        touch(clips, "C0003M01.XML");
+        touch(clips, "c0007.mp4");
+        touch(clips, "C0012.MTS");
+        touch(clips, "CLIP1.MP4");
+        touch(clips, "C00099.MP4");
+        assertEquals(7, ProfileLog.newestClip(card));
+    }
+
+    @Test void recordSaysTheNewestClip(@TempDir File card) throws Exception {
+        touch(new File(new File(card, "DCIM"), "100MSDCF"), "DSC08117.ARW");
+        ProfileLog.record(card, SLOG3);
+        touch(new File(card, ProfileLog.CLIPS), "C0004.MP4");
+        ProfileLog.record(card, SLOG3);                            // a clip since: the same profile covers it
+        ProfileLog.record(card, null);
+        List<String> e = ProfileLog.entries(new String(Files.readAllBytes(ProfileLog.file(card).toPath()), StandardCharsets.UTF_8));
+        assertEquals(2, e.size(), e.toString());
+        assertTrue(e.get(0).endsWith("  after=100-8117 clip=none " + ProfileLog.entry(SLOG3)), e.get(0));
+        assertTrue(e.get(1).endsWith("  after=100-8117 clip=0004 gamma=off"), e.get(1));
+    }
+
     @Test void aFileFromANewerAppIsLeftAloneAndOneThatIsNotOursIsReplaced() {
         String newer = "# from a newer app\nformat: 2\n2026-11-26 14:00:00  something new\n";
         assertNull(ProfileLog.update(newer, "2026-11-26 15:00:00", "none", SLOG3));
@@ -200,7 +253,7 @@ class ProfileLogTest {
         ProfileLog.record(card, SLOG3);
         List<String> e = ProfileLog.entries(new String(Files.readAllBytes(ProfileLog.file(card).toPath()), StandardCharsets.UTF_8));
         assertEquals(1, e.size(), e.toString());
-        assertTrue(e.get(0).endsWith("  after=100-0002 " + ProfileLog.entry(SLOG3)), e.get(0));
+        assertTrue(e.get(0).endsWith("  after=100-0002 clip=none " + ProfileLog.entry(SLOG3)), e.get(0));
     }
 
     @Test void recordWritesTheCardsFileAfterItsNewestPhoto(@TempDir File card) throws Exception {
@@ -216,8 +269,8 @@ class ProfileLogTest {
         assertNull(ProfileLog.file(null));
         List<String> e = ProfileLog.entries(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         assertEquals(3, e.size());
-        assertTrue(e.get(0).endsWith("  after=none " + ProfileLog.entry(SLOG3)), e.get(0));
-        assertTrue(e.get(1).endsWith("  after=100-8117 gamma=off"), e.get(1));
+        assertTrue(e.get(0).endsWith("  after=none clip=none " + ProfileLog.entry(SLOG3)), e.get(0));
+        assertTrue(e.get(1).endsWith("  after=100-8117 clip=none gamma=off"), e.get(1));
         assertEquals("2026-11-26 16:00:00  after=100-8118 " + ProfileLog.entry(SLOG3), e.get(2));
         ProfileLog.record(null, SLOG3);                            // no card: nothing, and no exception
         ProfileLog.record(null, "2026-11-26 16:00:00", "none", SLOG3);

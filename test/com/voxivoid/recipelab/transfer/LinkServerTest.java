@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 /** The real server on an ephemeral port against a temp "card", driven over real sockets. */
 class LinkServerTest {
     private static final String ARW = "DCIM/100MSDCF/DSC01542.ARW", JPG = "DCIM/100MSDCF/DSC01543.JPG";
+    private static final String CLIP = "PRIVATE/M4ROOT/CLIP/C0001.MP4";
 
     private File base, card;
     private byte[] large, small, arwBytes, thumb, jpgBytes;
@@ -119,17 +120,19 @@ class LinkServerTest {
         Response r = get("/api/info");
         assertEquals(200, r.status);
         assertEquals("application/json", r.header("Content-Type"));
-        assertEquals("{\"app\":\"recipe-lab\",\"protocol\":6,\"model\":\"ILCE-6000\",\"name\":\"Sony \\u03b16000\"}", r.text());
+        assertEquals("{\"app\":\"recipe-lab\",\"protocol\":7,\"model\":\"ILCE-6000\",\"name\":\"Sony \\u03b16000\"}", r.text());
         assertBodyLengthMatches(r);
     }
 
-    @Test void filesListsTheArwAndTheJpegOutsidePrivateAndRecipes() throws IOException {
+    @Test void filesListsPhotosOutsidePrivateAndRecipesAndTheClips() throws IOException {
         Fixtures.write(new File(card, "RECIPES/GOLDENHO.YML"), new byte[] { 1 });
+        Fixtures.write(new File(card, CLIP), new byte[] { 1, 2, 3 }).setLastModified(1507981648000L);
         Response r = get("/api/files");
         assertEquals(200, r.status);
         assertEquals("{\"files\":["
                 + "{\"path\":\"" + JPG + "\",\"size\":" + jpgBytes.length + ",\"modified\":1507981650000,\"type\":\"jpg\"},"
-                + "{\"path\":\"" + ARW + "\",\"size\":" + arwBytes.length + ",\"modified\":1507981649000,\"type\":\"arw\"}]}", r.text());
+                + "{\"path\":\"" + ARW + "\",\"size\":" + arwBytes.length + ",\"modified\":1507981649000,\"type\":\"arw\"},"
+                + "{\"path\":\"" + CLIP + "\",\"size\":3,\"modified\":1507981648000,\"type\":\"mp4\"}]}", r.text());
         assertBodyLengthMatches(r);
     }
 
@@ -169,6 +172,42 @@ class LinkServerTest {
         assertEquals(200, large.status);
         assertEquals("1", large.header("X-Orientation"), "no Exif, no rotation");
         assertArrayEquals(plain, large.body);
+    }
+
+    @Test void aClipsPreviewIsItsThumbnailInBothSizes() throws IOException {
+        byte[] still = Fixtures.fakeJpeg(160, 120, 300);
+        Fixtures.write(new File(card, CLIP), new byte[] { 1, 2, 3 });
+        Fixtures.write(new File(card, "PRIVATE/M4ROOT/THMBNL/C0001T01.JPG"), still);
+        for (String size : new String[] { "small", "large" }) {
+            Response r = get("/api/preview?path=" + CLIP + "&size=" + size);
+            assertEquals(200, r.status);
+            assertEquals("image/jpeg", r.header("Content-Type"));
+            assertEquals("1", r.header("X-Orientation"));
+            assertArrayEquals(still, r.body);
+            assertBodyLengthMatches(r);
+        }
+        Response head = request("HEAD", "/api/preview?path=" + CLIP);
+        assertEquals(String.valueOf(still.length), head.header("Content-Length"));
+        assertEquals(0, head.body.length);
+    }
+
+    @Test void aClipWithoutAThumbnailHasNoPreview() throws IOException {
+        Fixtures.write(new File(card, CLIP), new byte[] { 1 });
+        Fixtures.write(new File(card, "MP_ROOT/100ANV01/MAH00002.MP4"), new byte[] { 1 });
+        for (String clip : new String[] { CLIP, "MP_ROOT/100ANV01/MAH00002.MP4" }) {
+            Response r = get("/api/preview?path=" + clip);
+            assertEquals(404, r.status);
+            assertEquals("{\"error\":\"no preview\"}", r.text());
+        }
+    }
+
+    @Test void aClipDownloadsInRanges() throws IOException {
+        byte[] clip = Fixtures.fakeJpeg(160, 120, 90_000);
+        Fixtures.write(new File(card, CLIP), clip);
+        Response r = get("/files/" + CLIP, "Range: bytes=40000-");
+        assertEquals(206, r.status);
+        assertEquals("bytes 40000-" + (clip.length - 1) + "/" + clip.length, r.header("Content-Range"));
+        assertArrayEquals(Arrays.copyOfRange(clip, 40000, clip.length), r.body);
     }
 
     @Test void recipesListsTheYmlFilesInRecipes() throws IOException {

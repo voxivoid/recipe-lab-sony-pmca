@@ -215,7 +215,7 @@ final class TextEn {
         { "menu_new", "New recipe" },
         { "menu_new_detail", "Saves the camera's current settings as a custom recipe" },
         { "menu_transfer", "Transfer to phone" },
-        { "menu_transfer_detail", "Send RAWs and JPEGs to Recipe Lab Studio over Wi-Fi" },
+        { "menu_transfer_detail", "Send photos and videos to Recipe Lab Studio over Wi-Fi" },
         { "menu_sync", "Sync recipes" },
         { "menu_sync_detail", "Exchange custom recipes with Recipe Lab Studio over Wi-Fi" },
         { "menu_panel", "Panel visibility" },

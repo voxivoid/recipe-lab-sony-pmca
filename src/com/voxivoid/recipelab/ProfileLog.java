@@ -16,14 +16,18 @@ import java.util.Locale;
  * <pre>
  * # Recipe Lab: the picture profile on after each photo ...
  * format: 1
- * 2026-11-26 14:03:27  after=100-8117 gamma=s-log3 color-mode=s-gamut3-cine black-level=0 ... s-curve=0
- * 2026-11-26 15:10:00  after=100-8125 gamma=off
+ * 2026-11-26 14:03:27  after=100-8117 clip=0004 gamma=s-log3 color-mode=s-gamut3-cine black-level=0 ... s-curve=0
+ * 2026-11-26 15:10:00  after=100-8125 clip=0006 gamma=off
  * </pre>
  *
  * {@code after} is the newest photo on the card when the line was written ({@link Dcf#newest}: folder, then file number;
  * {@code none} for an empty card): the camera numbers each later shot above it. It is what places a photo, not the time:
  * the time {@link CardLog#now} gives is not always the one the camera writes into a photo (an A6000 set to summer time
- * logged an hour ahead of its Exif), so it is only for a person reading the file. The rest of a line is the keys and
+ * logged an hour ahead of its Exif), so it is only for a person reading the file. {@code clip} is the same for movies:
+ * the newest XAVC S clip ({@code PRIVATE/M4ROOT/CLIP/C0004.MP4}, numbered apart from the photos; {@code none} for none),
+ * so Studio gives a clip numbered above it this line's profile. A clock set back (an A6000 that lost its date) makes
+ * file times useless for this; the numbers never go back. A line from before {@code clip} places no clip, and a file
+ * whose last line has none gets a new line, so the clips from then on are placed. The rest of a line is the keys and
  * values of {@link RecipeFormatV3} (format 3 recipe files), so a newer curve or colour mode needs no change here. A line is added only when the profile changes, or the card's numbers start over (then the file starts again): on leaving the app (the stored one, or off
  * where this body cannot run one) and at power-on ({@link BootReceiver}). Each is appended and closed on its own; past
  * {@link #MAX_BYTES} the file is rewritten with its last {@link #KEEP} lines. A file in a newer format is left alone.
@@ -36,8 +40,8 @@ final class ProfileLog {
     static final String NAME = "PROFILES.TXT";
     static final int FORMAT = 1;
     static final int MAX_BYTES = 16 * 1024, KEEP = 100;
-    static final String HEAD = "# Recipe Lab: the picture profile on after each photo (after=folder-file). Recipe Lab Studio reads it\n"
-            + "# to know which profile a photo was taken with. Written by the camera app; do not edit.\n"
+    static final String HEAD = "# Recipe Lab: the picture profile on after each photo and clip (after=folder-file, clip=number). Recipe Lab\n"
+            + "# Studio reads it to know which profile a photo or clip was taken with. Written by the camera app; do not edit.\n"
             + "format: " + FORMAT + "\n";
 
     /** where the file is, under a card root; null without a card */
@@ -54,8 +58,32 @@ final class ProfileLog {
     /** a photo's {@link Dcf#numbers} as a line's {@code after}: {@code 100-8117}; {@code none} for no photo */
     static String after(int[] n) { return n == null ? "none" : String.format(Locale.US, "%03d-%04d", n[0], n[1]); }
 
-    /** {@code when}, two spaces, {@code after=}, the entry */
-    static String line(String when, String after, IspProfiles.Look l) { return when + "  after=" + after + " " + entry(l) + "\n"; }
+    /** a clip's number as a line's {@code clip}: {@code 0004}; {@code none} for no clip (a negative number) */
+    static String clip(int n) { return n < 0 ? "none" : String.format(Locale.US, "%04d", n); }
+
+    /** {@code when}, two spaces, {@code after=}, the entry; a line without {@code clip}, as builds before it wrote */
+    static String line(String when, String after, IspProfiles.Look l) { return line(when, after, null, l); }
+
+    /** {@code when}, two spaces, {@code after=}, {@code clip=} (none when null), the entry */
+    static String line(String when, String after, String clip, IspProfiles.Look l) {
+        return when + "  after=" + after + (clip == null ? "" : " clip=" + clip) + " " + entry(l) + "\n";
+    }
+
+    /** the number of the newest clip in {@code PRIVATE/M4ROOT/CLIP} under a card root ({@code C0004.MP4}: 4); -1 for none */
+    static int newestClip(File cardRoot) {
+        String[] names = cardRoot == null ? null : new File(cardRoot, CLIPS).list();
+        int best = -1;
+        if (names == null) return best;
+        for (String n : names) {
+            if (n.length() != 9 || (n.charAt(0) != 'C' && n.charAt(0) != 'c') || !n.substring(5).equalsIgnoreCase(".MP4")) continue;
+            String d = n.substring(1, 5);
+            if (d.matches("[0-9]{4}")) best = Math.max(best, Integer.parseInt(d));
+        }
+        return best;
+    }
+
+    /** where the camera files its XAVC S clips, from the card's root */
+    static final String CLIPS = "PRIVATE/M4ROOT/CLIP";
 
     /** the file's format, 0 when it has no format line */
     static int format(String text) {
@@ -75,7 +103,7 @@ final class ProfileLog {
     }
 
     /**
-     * the profile of the last line, without its time and {@code after}; null for none, or a last line without
+     * the profile of the last line, without its time, {@code after} and {@code clip}; null for none, or a last line without
      * {@code after} (from a build before it: Studio cannot place it, so it covers no photo and a new line is due)
      */
     static String last(String text) {
@@ -84,8 +112,23 @@ final class ProfileLog {
         String rest = e.get(e.size() - 1).substring(21);
         if (!rest.startsWith("after=")) return null;
         int sp = rest.indexOf(' ');
+        if (sp < 0) return "";
+        rest = rest.substring(sp + 1);
+        if (!rest.startsWith("clip=")) return rest;
+        sp = rest.indexOf(' ');
         return sp < 0 ? "" : rest.substring(sp + 1);
     }
+
+    /** the last line's {@code clip} ({@code 0004}, {@code none}); null without a last line that has one */
+    static String lastClip(String text) {
+        List<String> e = entries(text);
+        if (e.isEmpty()) return null;
+        java.util.regex.Matcher m = CLIP.matcher(e.get(e.size() - 1).substring(21));
+        return m.lookingAt() ? m.group(1) : null;
+    }
+
+    private static final java.util.regex.Pattern CLIP =
+            java.util.regex.Pattern.compile("after=(?:none|[0-9]{3}-[0-9]{4}) clip=(none|[0-9]{4})(?: |$)");
 
     /** the last line's {@code after} ({@code 100-8117}, {@code none}); null without a last line that has one */
     static String lastAfter(String text) {
@@ -105,8 +148,15 @@ final class ProfileLog {
      * file with it. A photo numbered below the last line's (the card's numbers started over: File Number Reset, its
      * photos deleted) starts the file again, even for the same profile: the old lines would claim the new photos.
      */
-    static String[] update(String old, String when, String after, IspProfiles.Look l) {
-        String line = line(when, after, l);
+    static String[] update(String old, String when, String after, IspProfiles.Look l) { return update(old, when, after, null, l); }
+
+    /**
+     * {@link #update(String, String, String, IspProfiles.Look)} with the newest clip {@code clip} (null: not known, a
+     * line without it). Clips that start over (numbered below the last line's) or a last line without {@code clip} get
+     * a new line even for the same profile: Studio places a clip only by a line with its number below it.
+     */
+    static String[] update(String old, String when, String after, String clip, IspProfiles.Look l) {
+        String line = line(when, after, clip, l);
         if (old == null || old.isEmpty()) return new String[] { "w", HEAD + line };
         int f = format(old);
         if (f != FORMAT) return f > FORMAT || f < 0 ? null : new String[] { "w", HEAD + line };   // no format line: not ours
@@ -114,7 +164,9 @@ final class ProfileLog {
         if (was != null && !was.equals("none") && (after.equals("none") || after.compareTo(was) < 0)) {
             return new String[] { "w", HEAD + line };   // the numbers started over: the lines before would misplace photos
         }
-        if (entry(l).equals(last(old))) return null;
+        String wasClip = lastClip(old);
+        boolean clipDue = clip != null && (wasClip == null || (!wasClip.equals("none") && (clip.equals("none") || clip.compareTo(wasClip) < 0)));
+        if (!clipDue && entry(l).equals(last(old))) return null;
         if (old.length() + line.length() <= MAX_BYTES) return new String[] { "a", old.endsWith("\n") ? line : "\n" + line };
         List<String> e = entries(old);
         StringBuilder s = new StringBuilder(HEAD);
@@ -126,15 +178,17 @@ final class ProfileLog {
     static void record(File cardRoot, IspProfiles.Look l) {
         try {
             if (cardRoot == null) return;
-            record(cardRoot, CardLog.now(), after(Dcf.newest(new File(cardRoot, "DCIM"))), l);
+            record(cardRoot, CardLog.now(), after(Dcf.newest(new File(cardRoot, "DCIM"))), clip(newestClip(cardRoot)), l);
         } catch (Throwable ignored) {}
     }
 
-    static void record(File cardRoot, String when, String after, IspProfiles.Look l) {
+    static void record(File cardRoot, String when, String after, IspProfiles.Look l) { record(cardRoot, when, after, null, l); }
+
+    static void record(File cardRoot, String when, String after, String clip, IspProfiles.Look l) {
         try {
             File f = file(cardRoot);
             if (f == null) return;
-            String[] u = update(read(f), when, after, l);
+            String[] u = update(read(f), when, after, clip, l);
             if (u == null) return;
             f.getParentFile().mkdirs();
             FileOutputStream o = new FileOutputStream(f, u[0].equals("a"));

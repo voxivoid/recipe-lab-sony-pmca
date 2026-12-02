@@ -251,7 +251,7 @@ final class TextJa {
         { "dev_shoot_failed", "%1$d コマ目のシャッター失敗：%2$s——%3$d コマ撮影、一覧は %4$s" },
 
         { "menu_transfer", "スマホに転送" },
-        { "menu_transfer_detail", "RAWとJPEGを Wi-Fi で Recipe Lab Studio に送信" },
+        { "menu_transfer_detail", "写真と動画を Wi-Fi で Recipe Lab Studio に送信" },
         { "menu_sync", "レシピを同期" },
         { "menu_sync_detail", "カスタムレシピを Wi-Fi で Recipe Lab Studio と交換" },
         { "transfer_title", "スマホに転送" },

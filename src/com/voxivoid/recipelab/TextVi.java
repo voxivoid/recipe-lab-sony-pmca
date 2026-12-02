@@ -251,7 +251,7 @@ final class TextVi {
         { "dev_shoot_failed", "Chụp lỗi ở khung %1$d: %2$s  —  đã chụp %3$d khung, danh sách trong %4$s" },
 
         { "menu_transfer", "Chuyển sang điện thoại" },
-        { "menu_transfer_detail", "Gửi RAW và JPEG tới Recipe Lab Studio qua Wi-Fi" },
+        { "menu_transfer_detail", "Gửi ảnh và video tới Recipe Lab Studio qua Wi-Fi" },
         { "menu_sync", "Đồng bộ công thức" },
         { "menu_sync_detail", "Trao đổi công thức tùy chỉnh với Recipe Lab Studio qua Wi-Fi" },
         { "transfer_title", "CHUYỂN SANG ĐIỆN THOẠI" },

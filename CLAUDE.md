@@ -84,6 +84,23 @@ Closes #123
   function becomes a row of the app menu (hold MENU), not a new key. Fn is the one shortcut; AEL, C1 and DISP are not
   bound (issue #18). The legend names Fn only when `KeyProbe` reports the key — never a per-model table.
 
+## Files the app writes: versioned, every version readable
+
+Every file the app writes for itself or for another app to read (recipe files, `PROFILES.TXT`, the transfer
+protocol's JSON, anything new) carries a version (`format: N` line, `version` field, protocol number) from its first
+release, and a reader per version.
+- **A writer writes the newest version only; a reader reads every version ever released.** Model new formats on
+  `RecipeFormats` (one class per version, the `format` line picks it), not on a single parser with `if`s.
+- **Bump the version for any change an older reader would get wrong**: a key renamed, removed or given another
+  meaning, a new required value, a new layout. A key an older reader already passes over, with a default that keeps
+  the old meaning when absent, may join the current version (e.g. `clip=` in `PROFILES.TXT` format 1): say so in the
+  format's docs and add a test that the released reader still reads it.
+- **A version above the known one is newer, never broken**: leave the file alone (never rewrite it), and say "update
+  the app" where a person sees it. A file with no version is the first one.
+- Upgrading a file to a new version keeps what it holds (rewrite it in the new version), never drops it silently.
+- A format shared with Recipe Lab Studio changes here first, with its vectors regenerated (`RECIPELAB_WRITE_GOLDEN=1`)
+  and copied to Studio in the same change, whose reader covers the old and the new version.
+
 ## What CI cannot check
 
 Nothing about recipes, settings-store IDs, live preview or key handling can be validated by a build. The unit
