@@ -23,7 +23,8 @@ import static com.voxivoid.recipelab.Params.*;
 
 /**
  * Custom recipes (issues #14 and #15): the user's own looks, one text file each in {@link #DIR} on the memory card, so
- * they survive an uninstall, show up when the camera is mounted over USB, and can be copied from one card to another.
+ * they survive an uninstall, show up when the camera is mounted over USB, and can be copied from one card to another;
+ * and the same file in the app's own storage, the copy that counts, so a format does not lose them ({@link #sync}).
  *
  * <h3>The file and its versions</h3>
  * Reading and writing the file is {@link RecipeFormats}' job: one {@link RecipeFormat} per version of the format, each
@@ -255,32 +256,145 @@ final class CustomRecipes {
      * the file system can; the card's cannot, and a sync it refuses is not a failed save.
      */
     static Entry save(File dir, Recipes.Recipe r, String madeOn, String oldFile) throws IOException {
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        return save(dir, r, madeOn, oldFile, Collections.<String>emptyList());
+    }
+
+    /** {@link #save}, the file name also kept clear of {@code alsoTaken} (the names in a second folder it will be copied to) */
+    private static Entry save(File dir, Recipes.Recipe r, String madeOn, String oldFile, Collection<String> alsoTaken) throws IOException {
         List<String> taken = new ArrayList<String>();
         String[] names = dir.list();
         if (names != null) for (String n : names) if (oldFile == null || !n.equalsIgnoreCase(oldFile)) taken.add(n);
+        for (String n : alsoTaken) if (oldFile == null || !n.equalsIgnoreCase(oldFile)) taken.add(n);
         String file = fileName(r.name, taken);
-        File tmp = new File(dir, TMP), target = new File(dir, file);
-        if (tmp.exists()) remove(tmp);                                  // left by a save the camera was switched off in
+        put(dir, file, RecipeFormats.write(r, madeOn).getBytes(UTF8));
+        if (oldFile != null && !oldFile.equalsIgnoreCase(file)) new File(dir, oldFile).delete();
+        return new Entry(r, file);
+    }
+
+    /**
+     * Writes {@code bytes} as {@code dir/name}, creating the folder on first use: to {@link #TMP} first, then renamed, so a
+     * camera switched off mid-write leaves the old file or the new one, never half of one. Synced where the file system
+     * can; the card's cannot, and a sync it refuses is not a failed write.
+     */
+    private static void put(File dir, String name, byte[] bytes) throws IOException {
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        File tmp = new File(dir, TMP), target = new File(dir, name);
+        if (tmp.exists()) remove(tmp);                                  // left by a write the camera was switched off in
         FileOutputStream out = new FileOutputStream(tmp);
         try {
-            out.write(RecipeFormats.write(r, madeOn).getBytes(UTF8));
+            out.write(bytes);
             out.flush();
             try { out.getFD().sync(); } catch (IOException noSync) {}   // Sony's FUSE layer has no fsync
         } catch (IOException e) {
             out.close(); tmp.delete(); throw e;
         }
         out.close();
-        boolean same = oldFile != null && oldFile.equalsIgnoreCase(file);   // an edit, or a rename that only changes case
-        if (same) remove(new File(dir, oldFile));                       // on FAT it is the target itself
-        if (target.exists()) remove(target);
+        if (target.exists()) remove(target);                            // on FAT a name differing only in case is this file too
         if (!tmp.renameTo(target)) { tmp.delete(); throw new IOException("cannot write " + target); }
-        if (oldFile != null && !same) new File(dir, oldFile).delete();
-        return new Entry(r, file);
     }
 
     /** removes a recipe's file */
     static void delete(File dir, String file) throws IOException { remove(new File(dir, file)); }
+
+    // ------------------------------------------------------------ the copy in the camera
+    /*
+     * Every recipe is kept twice: in the camera's own storage (the app's files, {@code store} below), and in RECIPES on
+     * the card. The camera's copy is the one that counts. A format, a new card or a file deleted on a computer takes a
+     * recipe off the card, never out of the app: the next load puts it back ({@link #sync}). Only the app's own Delete
+     * and an uninstall remove one. The card is still where a computer, a phone or another camera reads them, and where
+     * they come in: a recipe file the camera does not have yet is copied in. After an uninstall the card is all there is,
+     * so a reinstall copies its recipes back in the same way.
+     *
+     * The two copies of a recipe are the same file, byte for byte, under the same 8.3 name: whatever format version it was
+     * written in, so the format rules (RecipeFormats) hold for both, and a file the app cannot read is never rewritten.
+     */
+
+    /** what a {@link #sync} did: the camera's recipes, the card files it skipped, and what it copied each way */
+    static final class Synced {
+        /** the camera's recipes after the sync: the list the app shows */
+        Loaded store;
+        /** the card's files it could not read as a recipe, "file: reason", as {@link #load} gives them */
+        final List<String> cardSkipped;
+        /** recipes put back on the card: missing there, or different from the camera's */
+        final List<String> restored = new ArrayList<String>();
+        /** recipes copied in from the card: ones the camera did not have */
+        final List<String> imported = new ArrayList<String>();
+        /** one "file: reason" per copy that failed or was left alone, in English: for the log */
+        final List<String> problems = new ArrayList<String>();
+        Synced(Loaded store, List<String> cardSkipped) { this.store = store; this.cardSkipped = cardSkipped; }
+    }
+
+    /**
+     * Makes the card's RECIPES hold the camera's recipes. First every recipe on the card whose name the camera does not
+     * have is copied in (from a computer, a phone, another card; or all of them, the first time or after a reinstall).
+     * Then every camera recipe is written to the card where its file is missing or differs. A card file the app cannot
+     * read (a newer format, a broken file) is never overwritten: the recipe of the same file name waits until it is gone.
+     * A card file that is a recipe the camera already has under that name is the camera's version again. Nothing here
+     * deletes a file. {@code card} null (no card) changes nothing and reads the camera's recipes only.
+     */
+    static Synced sync(File store, File card) {
+        if (card == null) return new Synced(load(store), new ArrayList<String>());
+        Loaded c = load(card), s = load(store);
+        Synced out = new Synced(null, c.skipped);
+        Set<String> names = new HashSet<String>(), files = new HashSet<String>();
+        for (Entry e : s.entries) names.add(e.recipe.name.toLowerCase(Locale.US));
+        String[] held = store.list(), carded = card.list();
+        if (held != null) for (String n : held) files.add(n.toLowerCase(Locale.US));
+        for (Entry e : c.entries) {
+            if (names.contains(e.recipe.name.toLowerCase(Locale.US))) continue;   // the camera has it: its copy counts
+            // a file name the camera uses for another recipe gets one neither folder has; the card gets that file below
+            String f = e.file;
+            if (files.contains(f.toLowerCase(Locale.US))) {
+                Set<String> taken = new HashSet<String>(files);
+                if (carded != null) for (String n : carded) taken.add(n.toLowerCase(Locale.US));
+                f = fileName(e.recipe.name, taken);
+            }
+            try { put(store, f, read(new File(card, e.file))); }
+            catch (IOException x) { out.problems.add(path(e.file) + ": " + x.getMessage()); continue; }
+            names.add(e.recipe.name.toLowerCase(Locale.US));
+            files.add(f.toLowerCase(Locale.US));
+            out.imported.add(e.recipe.name);
+        }
+        Loaded now = out.imported.isEmpty() ? s : load(store);
+        Set<String> unreadable = new HashSet<String>();
+        for (String line : c.skipped) unreadable.add(line.substring(0, line.indexOf(':')).toLowerCase(Locale.US));
+        for (Entry e : now.entries) {
+            File t = new File(card, e.file);
+            try {
+                byte[] want = read(new File(store, e.file));
+                if (t.isFile()) {
+                    if (unreadable.contains(e.file.toLowerCase(Locale.US))) { out.problems.add(path(e.file) + ": not a recipe the app can read, left alone"); continue; }
+                    if (Arrays.equals(read(t), want)) continue;
+                }
+                put(card, e.file, want);
+                out.restored.add(e.recipe.name);
+            } catch (IOException x) { out.problems.add(path(e.file) + ": " + x.getMessage()); }
+        }
+        out.store = now;
+        return out;
+    }
+
+    /**
+     * A save from the app (new, edit, rename): written to the camera's copy, then the same file to the card. The file name
+     * is one neither folder has, so no card file is overwritten but the recipe's own. On a rename the old file goes from
+     * both, or the card's would come back in as a recipe of its own. A card that refuses the write is an error; the
+     * camera's copy is kept all the same, and the next {@link #sync} tries the card again.
+     */
+    static Entry keep(File store, File card, Recipes.Recipe r, String madeOn, String oldFile) throws IOException {
+        if (card == null) throw new IOException("no memory card");
+        String[] onCard = card.list();
+        Entry e = save(store, r, madeOn, oldFile, onCard == null ? Collections.<String>emptyList() : Arrays.asList(onCard));
+        put(card, e.file, read(new File(store, e.file)));
+        if (oldFile != null && !oldFile.equalsIgnoreCase(e.file)) remove(new File(card, oldFile));
+        return e;
+    }
+
+    /** the app's Delete: the card's file first, then the camera's — a card that refuses leaves the recipe whole in both */
+    static void forget(File store, File card, String file) throws IOException {
+        if (card == null) throw new IOException("no memory card");
+        remove(new File(card, file));
+        remove(new File(store, file));
+    }
 
     private static void remove(File f) throws IOException {
         if (!f.delete() && f.exists()) throw new IOException("cannot delete " + f);
@@ -293,7 +407,6 @@ final class CustomRecipes {
      * Recipe Lab Studio, which adds the recipe. Not a recipe file ({@link #EXT}), so nothing reads it back.
      */
     static final String LINKS = "LINKS.TXT";
-    private static final String LINKS_TMP = "LINKS.TMP";
 
     /** the links file for {@code entries}: a header, then each recipe's name and link; null when none has a link */
     static String linksText(List<Entry> entries) {
@@ -321,18 +434,7 @@ final class CustomRecipes {
         }
         byte[] bytes = text.getBytes(UTF8);
         if (target.isFile() && Arrays.equals(read(target), bytes)) return false;
-        File tmp = new File(dir, LINKS_TMP);
-        if (tmp.exists()) remove(tmp);
-        FileOutputStream out = new FileOutputStream(tmp);
-        try {
-            out.write(bytes);
-            out.flush();
-        } catch (IOException e) {
-            out.close(); tmp.delete(); throw e;
-        }
-        out.close();
-        if (target.exists()) remove(target);
-        if (!tmp.renameTo(target)) { tmp.delete(); throw new IOException("cannot write " + target); }
+        put(dir, LINKS, bytes);
         return true;
     }
 

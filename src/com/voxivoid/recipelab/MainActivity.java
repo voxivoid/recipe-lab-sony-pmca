@@ -1779,7 +1779,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void addScanned() {
         Recipes.Recipe r = CustomRecipes.renamed(scanFound, scanName);
         CustomRecipes.Entry e;
-        try { e = CustomRecipes.save(cardDir, r, madeOn(), null); }
+        try { e = CustomRecipes.keep(recipeStore(), cardDir, r, madeOn(), null); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + r.name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return; }
         log(CardLog.QR, "added " + r.name + " as " + e.file);
         reloadCustoms();
@@ -1819,6 +1819,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } catch (Throwable t) { return null; }
     }
 
+    /** the camera's own copy of the custom recipes, in the app's storage: what a format or a new card cannot take */
+    private File recipeStore() { return new File(getFilesDir(), CustomRecipes.DIR); }
+
     /** the model a saved file says it was made on */
     private static String madeOn() { return KeyProbe.prop("model.name"); }
 
@@ -1829,12 +1832,22 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void reloadCustoms() {
         String keep = library.isCustom(recipe) ? library.get(recipe).name : null;
         cardDir = findCardDir();
-        CustomRecipes.Loaded l = CustomRecipes.load(cardDir);
+        // the camera's copy is the one that counts: the card gets back what it lost, and the camera what the card brought
+        CustomRecipes.Synced y = cardDir == null ? null : CustomRecipes.sync(recipeStore(), cardDir);
+        CustomRecipes.Loaded l = y == null ? CustomRecipes.load(null) : y.store;
+        if (y != null) {
+            for (String n : y.imported) log(CardLog.INFO, "recipes: copied " + n + " from the card into the camera");
+            for (String n : y.restored) log(CardLog.INFO, "recipes: put " + n + " back on the card");
+            for (String p : y.problems) log(CardLog.FAIL, "recipes: " + p);
+            if (!y.restored.isEmpty()) showToast(Lang.t("custom_restored", y.restored.size()), 4000);
+        }
         library.set(l.entries);
         // each recipe's share link where a computer or a phone can copy it: the camera has no clipboard
         try { if (CustomRecipes.writeLinks(cardDir, l.entries)) log(CardLog.QR, "links: " + CustomRecipes.path(CustomRecipes.LINKS) + " for " + l.entries.size() + " recipes"); }
         catch (Throwable t) { log(CardLog.FAIL, "links: " + t); }
-        if (!l.skipped.equals(skipped)) { skipped = l.skipped; skippedShown = false; }
+        List<String> now = new ArrayList<String>(l.skipped);
+        if (y != null) now.addAll(0, y.cardSkipped);
+        if (!now.equals(skipped)) { skipped = now; skippedShown = false; }
         favs = Favorites.decode(favStored, library);
         if (keep != null) recipe = library.indexOfCustom(keep);
         if (!library.valid(recipe)) recipe = 0;
@@ -1906,7 +1919,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** keeps {@code rows} as a new custom recipe and highlights it; false when the card refused */
     private boolean saveNew(String name, int[] rows) {
         CustomRecipes.Entry e;
-        try { e = CustomRecipes.save(cardDir, CustomRecipes.recipe(name, rows), madeOn(), null); }
+        try { e = CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(name, rows), madeOn(), null); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return false; }
         reloadCustoms();
         follow(name);
@@ -1919,7 +1932,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean saveInPlace() {
         CustomRecipes.Entry e = library.entry(recipe);
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return false; }
-        try { CustomRecipes.save(cardDir, CustomRecipes.recipe(e.recipe.name, edit), madeOn(), e.file); }
+        try { CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(e.recipe.name, edit), madeOn(), e.file); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + e.recipe.name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return false; }
         reloadCustoms();
         showToast(Lang.t("custom_saved", e.recipe.name), 2500);
@@ -1929,7 +1942,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void renameCustom(String name) {
         CustomRecipes.Entry e = library.entry(recipe);
         if (name.equals(e.recipe.name)) return;
-        try { CustomRecipes.save(cardDir, CustomRecipes.renamed(e.recipe, name), madeOn(), e.file); }
+        try { CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.renamed(e.recipe, name), madeOn(), e.file); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return; }
         favStored = Favorites.renameCustom(favStored, e.recipe.name, name);
         prefs.edit().putString(Favorites.PREF, favStored).commit();
@@ -1949,7 +1962,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void deleteCustom() {
         CustomRecipes.Entry e = library.entry(recipe);
         int k = recipe - Library.BASE, favPos = favs.indexOf(recipe);
-        try { CustomRecipes.delete(cardDir, e.file); }
+        try { CustomRecipes.forget(recipeStore(), cardDir, e.file); }
         catch (Throwable t) { log(CardLog.FAIL, "delete " + e.recipe.name + ": " + t); showToast(Lang.t("custom_delete_failed", e.recipe.name, String.valueOf(t.getMessage())), 0); return; }
         favStored = Favorites.forgetCustom(favStored, e.recipe.name);
         prefs.edit().putString(Favorites.PREF, favStored).commit();
