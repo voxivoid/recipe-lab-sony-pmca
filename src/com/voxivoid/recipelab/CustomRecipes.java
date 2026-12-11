@@ -280,6 +280,7 @@ final class CustomRecipes {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
         File tmp = new File(dir, TMP), target = new File(dir, name);
         if (tmp.exists()) remove(tmp);                                  // left by a write the camera was switched off in
+        CardGuard.ensure(tmp);                                          // a new card file goes through the guard (issue #130)
         FileOutputStream out = new FileOutputStream(tmp);
         try {
             out.write(bytes);
@@ -358,7 +359,7 @@ final class CustomRecipes {
         Loaded now = out.imported.isEmpty() ? s : load(store);
         Set<String> unreadable = new HashSet<String>();
         for (String line : c.skipped) unreadable.add(line.substring(0, line.indexOf(':')).toLowerCase(Locale.US));
-        for (Entry e : now.entries) {
+        for (Entry e : CardGuard.blocked() ? Collections.<Entry>emptyList() : now.entries) {   // a card that takes no new file gets none (issue #130)
             File t = new File(card, e.file);
             try {
                 byte[] want = read(new File(store, e.file));
@@ -384,7 +385,7 @@ final class CustomRecipes {
         if (card == null) throw new IOException("no memory card");
         String[] onCard = card.list();
         Entry e = save(store, r, madeOn, oldFile, onCard == null ? Collections.<String>emptyList() : Arrays.asList(onCard));
-        put(card, e.file, read(new File(store, e.file)));
+        if (!CardGuard.blocked()) put(card, e.file, read(new File(store, e.file)));   // a card that takes no new file: the camera's copy only
         if (oldFile != null && !oldFile.equalsIgnoreCase(e.file)) remove(new File(card, oldFile));
         return e;
     }
@@ -424,7 +425,7 @@ final class CustomRecipes {
      * on every load), removed when no recipe is left. True when it changed. A folder that does not exist is not made.
      */
     static boolean writeLinks(File dir, List<Entry> entries) throws IOException {
-        if (dir == null || !dir.isDirectory()) return false;
+        if (dir == null || !dir.isDirectory() || CardGuard.blocked()) return false;
         String text = linksText(entries);
         File target = new File(dir, LINKS);
         if (text == null) {

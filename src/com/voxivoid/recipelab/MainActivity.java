@@ -197,6 +197,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.main);
+        CardGuard.open(cardRoot());                              // before anything can write to the card (issue #130)
         prefs = getPreferences(MODE_PRIVATE);
         recipe = Library.restoredIndex(prefs.getInt("recipe", 0));
         favStored = prefs.getString(Favorites.PREF, "");
@@ -270,6 +271,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private String heldParams;                                   // PARAMS.TXT, waiting with the lines
     private int heldParamsHash;
     private List<CustomRecipes.Entry> heldLinks;                 // the recipes whose links file waits for the card
+    private boolean cardBlockShown;                              // said once per run of the app
     private int cardOpening;                                     // an answer for an opening already left is ignored
 
     /** one line of LOG.TXT; a log that cannot be written must never take the app down with it */
@@ -475,6 +477,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onResume() {
         super.onResume();
+        CardGuard.open(cardRoot());                              // the card may have been swapped
+        if (CardGuard.blocked() && !cardBlockShown) { cardBlockShown = true; showToast(Lang.t("card_no_files"), 6000); }
         askCardOpen();                                           // nothing written to the card before its answer (issue #130)
         load();
         reloadCustoms();                                         // the card may have been edited over USB, or swapped
@@ -1895,15 +1899,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** the model a saved file says it was made on */
     private static String madeOn() { return KeyProbe.prop("model.name"); }
 
-    /**
-     * Reads the card's recipes again. The highlighted custom recipe is followed by name, as its index can move; when it
-     * is gone the first listed recipe takes its place. The favorites are decoded again for the new indexes.
-     */
     private void writeLinks(List<CustomRecipes.Entry> entries) {
         try { if (CustomRecipes.writeLinks(cardDir, entries)) log(CardLog.QR, "links: " + CustomRecipes.path(CustomRecipes.LINKS) + " for " + entries.size() + " recipes"); }
         catch (Throwable t) { log(CardLog.FAIL, "links: " + t); }
     }
 
+    /**
+     * Reads the card's recipes again. The highlighted custom recipe is followed by name, as its index can move; when it
+     * is gone the first listed recipe takes its place. The favorites are decoded again for the new indexes.
+     */
     private void reloadCustoms() {
         String keep = library.isCustom(recipe) ? library.get(recipe).name : null;
         cardDir = findCardDir();
@@ -1998,7 +2002,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         reloadCustoms();
         follow(name);
         stageRecipe(); applyPreview();
-        showToast(Lang.t("custom_created", name, CustomRecipes.path(e.file)), 5000);
+        showToast(CardGuard.blocked() ? Lang.t("custom_saved", name) : Lang.t("custom_created", name, CustomRecipes.path(e.file)), 5000);
         return true;
     }
 
