@@ -17,7 +17,13 @@ cd "$(dirname "$0")/.."
 
 JUNIT_VERSION=1.14.4
 JUNIT_SHA256=7c6968cbcaf4301c729f202b23b7d736c5d88be625fc7d27ad5d746146a8bc28
-JUNIT_URL="https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/$JUNIT_VERSION/junit-platform-console-standalone-$JUNIT_VERSION.jar"
+JUNIT_PATH="org/junit/platform/junit-platform-console-standalone/$JUNIT_VERSION/junit-platform-console-standalone-$JUNIT_VERSION.jar"
+# Maven Central first, then Google's mirror of it: Central answers CI runners with 429 when busy. The SHA-256
+# below is checked whichever one serves the jar.
+JUNIT_URLS=(
+  "https://repo1.maven.org/maven2/$JUNIT_PATH"
+  "https://maven-central.storage-download.googleapis.com/maven2/$JUNIT_PATH"
+)
 JUNIT_JAR="${JUNIT_JAR:-out/test/junit-platform-console-standalone-$JUNIT_VERSION.jar}"
 
 if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin"; else JAVA="$(dirname "$(command -v javac 2>/dev/null || echo /nonexistent/javac)")"; fi
@@ -88,8 +94,15 @@ UNITS=(
 mkdir -p out/test
 if [ ! -e "$JUNIT_JAR" ]; then
   echo "fetching junit-platform-console-standalone $JUNIT_VERSION"
-  curl -sSfL --retry 3 -o "$JUNIT_JAR.part" "$JUNIT_URL"
-  mv -f "$JUNIT_JAR.part" "$JUNIT_JAR"
+  for url in "${JUNIT_URLS[@]}"; do
+    if curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors -o "$JUNIT_JAR.part" "$url"; then
+      mv -f "$JUNIT_JAR.part" "$JUNIT_JAR"
+      break
+    fi
+    echo "test.sh: could not fetch $url" >&2
+  done
+  rm -f "$JUNIT_JAR.part"
+  [ -e "$JUNIT_JAR" ] || { echo "test.sh: no mirror served the JUnit launcher; set JUNIT_JAR to a local copy" >&2; exit 1; }
 fi
 if ! printf '%s  %s\n' "$JUNIT_SHA256" "$JUNIT_JAR" | sha256sum -c --quiet -; then
   rm -f "$JUNIT_JAR"

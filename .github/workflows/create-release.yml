@@ -121,6 +121,11 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "build-tools;30.0.3" "platforms;android-28" "ndk;16.1.4479499"
 
+      # The JUnit launcher tools/test.sh fetches: Maven Central rate-limits runners (429).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/test/junit-platform-console-standalone-*.jar
+          key: junit-${{ hashFiles('tools/test.sh') }}
       # Before anything is published: a release never ships what the tests reject.
       - name: Run the unit tests
         run: ./tools/test.sh
