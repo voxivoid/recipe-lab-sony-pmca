@@ -109,6 +109,48 @@ final class Params {
     /** settings slot for a row; SUB depends on which effect is staged (0 when it has none) */
     static int slot(int row, int pe) { return row == R_SUB ? Recipes.subId(pe) : ROW_ID[row]; }
 
+    // ------------------------------------------------------------ per-style adjustments (NEX-5T)
+    /**
+     * A NEX-5T keeps contrast, saturation and sharpness once per style ("My Style"), in three runs of 13 bytes from
+     * {@link #ID_STYLE_ADJ}: contrast, then saturation, then sharpness. Its menu reads those, never the slots an A6000
+     * uses, so a recipe written there did not reach the camera (issue #174). Mapped by menu diffs on a NEX-5T: the
+     * position of each of its six styles in a run. The other seven positions belong to styles the body does not offer.
+     */
+    static final int ID_STYLE_ADJ = 0x01070735, STYLE_ADJ_RUN = 13;
+
+    /** the bodies whose menu keeps an adjustment per style: only the one the slots were mapped on */
+    static boolean perStyleAdjust(String model) { return "NEX-5T".equals(model); }
+
+    /** a style's position in a per-style run, or -1 for a style with no mapped position */
+    static int styleAdjIndex(int style) {
+        switch (style) {
+            case Recipes.STD: return 0;
+            case Recipes.VIVID: return 1;
+            case Recipes.PORTRAIT: return 5;
+            case Recipes.LANDSCAPE: return 6;
+            case Recipes.SUNSET: return 7;
+            case Recipes.MONO: return 8;
+            default: return -1;
+        }
+    }
+
+    /** whether a row is one of the three adjustments a per-style body keeps per style */
+    static boolean styleAdjRow(int row) { return row == R_CON || row == R_SAT || row == R_SHARP; }
+
+    /** the per-style slot of an adjustment row for a style, or 0 when the style has no mapped position */
+    static int styleAdjSlot(int row, int style) {
+        int i = styleAdjIndex(style);
+        if (i < 0 || !styleAdjRow(row)) return 0;
+        return ID_STYLE_ADJ + (row == R_CON ? 0 : row == R_SAT ? STYLE_ADJ_RUN : 2 * STYLE_ADJ_RUN) + i;
+    }
+
+    /** the adjustment row a per-style slot holds, or -1 for any other slot */
+    static int styleAdjRowOf(int id) {
+        int off = id - ID_STYLE_ADJ;
+        if (off < 0 || off >= 3 * STYLE_ADJ_RUN) return -1;
+        return off < STYLE_ADJ_RUN ? R_CON : off < 2 * STYLE_ADJ_RUN ? R_SAT : R_SHARP;
+    }
+
     // ------------------------------------------------------------ the picture profile rows
 
     /** whether a row is one of the picture profile's, which the image processor takes rather than the store */
@@ -263,9 +305,19 @@ final class Params {
     }
 
     /** the byte writes, in order, that bring the store from {@code cur} to {@code edit} */
-    static List<Write> writes(int[] cur, int[] edit, int storedSub) {
+    static List<Write> writes(int[] cur, int[] edit, int storedSub) { return writes(cur, edit, storedSub, false); }
+
+    /**
+     * The same, on a body that keeps an adjustment per style when {@code perStyle}: there contrast, saturation and
+     * sharpness go to the staged style's own slots, all three whenever the style changes, as the new style holds
+     * values of its own. A style with no mapped position falls back to the shared slots.
+     */
+    static List<Write> writes(int[] cur, int[] edit, int storedSub, boolean perStyle) {
         List<Write> w = new ArrayList<Write>();
+        boolean styleMoved = perStyle && rowDirty(R_STYLE, cur, edit, storedSub);
         for (int i = 1; i < N; i++) {
+            int adj = perStyle ? styleAdjSlot(i, edit[R_STYLE]) : 0;
+            if (adj != 0 && (styleMoved || rowDirty(i, cur, edit, storedSub))) { w.add(new Write(adj, edit[i])); continue; }
             if (ispRow(i) || i == R_LOOK || !rowDirty(i, cur, edit, storedSub)) continue;   // the profile is the image processor's, not the store's
             int v = edit[i];
             if (i == R_QUAL) {
@@ -317,6 +369,7 @@ final class Params {
             case ID_DRO: case ID_DRO_LVL: return rowName(R_DRO);
         }
         for (int i = 1; i < N; i++) if (ROW_ID[i] > 0 && ROW_ID[i] == id) return rowName(i);
+        if (styleAdjRowOf(id) >= 0) return rowName(styleAdjRowOf(id));
         for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) { int sid = Recipes.subId(pe); if (sid != 0 && sid == id) return rowName(R_SUB) + " " + Recipes.peLabel(pe); }   // an effect with no sub-slot answers 0, which is no slot at all
         return String.format("%08x", id);
     }

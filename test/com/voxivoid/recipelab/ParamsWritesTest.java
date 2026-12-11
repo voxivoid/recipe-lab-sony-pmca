@@ -186,4 +186,60 @@ class ParamsWritesTest {
         assertNotEquals(new Write(0x01070175, 1), "01070175=1");
         assertEquals(1, new HashSet<Write>(Arrays.asList(new Write(0x01070175, 1), new Write(0x01070175, 1))).size());
     }
+
+    // ------------------------------------------------------------ NEX-5T: an adjustment per style (issue #174)
+
+    @Test void theStyleSlotsAreTheOnesTheNex5tMenuDiffsShowed() {
+        // Standard: contrast +3, saturation -2, sharpness +1 landed in 0735, 0742, 074f
+        assertEquals(0x01070735, styleAdjSlot(R_CON, Recipes.STD));
+        assertEquals(0x01070742, styleAdjSlot(R_SAT, Recipes.STD));
+        assertEquals(0x0107074f, styleAdjSlot(R_SHARP, Recipes.STD));
+        // Sunset: 073c, 0749, 0756
+        assertEquals(0x0107073c, styleAdjSlot(R_CON, Recipes.SUNSET));
+        assertEquals(0x01070749, styleAdjSlot(R_SAT, Recipes.SUNSET));
+        assertEquals(0x01070756, styleAdjSlot(R_SHARP, Recipes.SUNSET));
+        // contrast of the other four
+        assertEquals(0x01070736, styleAdjSlot(R_CON, Recipes.VIVID));
+        assertEquals(0x0107073a, styleAdjSlot(R_CON, Recipes.PORTRAIT));
+        assertEquals(0x0107073b, styleAdjSlot(R_CON, Recipes.LANDSCAPE));
+        assertEquals(0x0107073d, styleAdjSlot(R_CON, Recipes.MONO));
+    }
+
+    @Test void aStyleTheBodyLacksHasNoSlotAndNeitherDoesAnotherRow() {
+        assertEquals(0, styleAdjSlot(R_CON, Recipes.NEUTRAL));
+        assertEquals(0, styleAdjSlot(R_EV, Recipes.STD));
+    }
+
+    @Test void onlyTheNex5tKeepsItsAdjustmentsPerStyle() {
+        assertTrue(perStyleAdjust("NEX-5T"));
+        assertFalse(perStyleAdjust("ILCE-6000"));
+        assertFalse(perStyleAdjust("NEX-5R"));   // not mapped: may differ
+        assertFalse(perStyleAdjust(null));
+    }
+
+    @Test void onANex5tTheAdjustmentsGoToTheStylesOwnSlots() {
+        int[] cur = factoryRows();
+        int[] edit = staged(Fixtures.recipe("Velvia"), cur, Q_FINE);
+        // the style moved, so all three go in, sharpness too: Vivid holds values of its own
+        assertEquals(Arrays.asList(w(ID_STYLE, Recipes.VIVID),
+                w(styleAdjSlot(R_SAT, Recipes.VIVID), 3), w(styleAdjSlot(R_CON, Recipes.VIVID), 2), w(styleAdjSlot(R_SHARP, Recipes.VIVID), 0)),
+                writes(cur, edit, 0, true));
+    }
+
+    @Test void onANex5tTheSameStyleWritesOnlyTheAdjustmentThatChanged() {
+        int[] cur = factoryRows(), edit = cur.clone();
+        edit[R_CON] = cur[R_CON] + 1;
+        assertEquals(Arrays.asList(w(styleAdjSlot(R_CON, cur[R_STYLE]), edit[R_CON])), writes(cur, edit, 0, true));
+    }
+
+    @Test void onANex5tAStyleWithNoMappedSlotKeepsTheSharedOnes() {
+        int[] cur = factoryRows(), edit = cur.clone();
+        edit[R_STYLE] = Recipes.NEUTRAL; edit[R_SAT] = -1;
+        assertEquals(Arrays.asList(w(ID_STYLE, Recipes.NEUTRAL), w(ID_SAT, -1)), writes(cur, edit, 0, true));
+    }
+
+    @Test void aPerStyleSlotIsNamedForItsRow() {
+        assertEquals(rowName(R_SHARP), slotName(styleAdjSlot(R_SHARP, Recipes.SUNSET)));
+        assertEquals(-1, styleAdjRowOf(ID_STYLE_ADJ + 3 * STYLE_ADJ_RUN));
+    }
 }
