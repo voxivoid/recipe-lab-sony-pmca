@@ -421,7 +421,7 @@ Goes through `Camera.Parameters`: `color-mode`, `saturation`, `contrast`, `sharp
 `exposure-compensation` (1/3 EV steps), `dro-mode` + `dro-level`.
 **Key scan codes** (all in `Keys`, Sony's `ScalarInput` names): wheel 522 / 523, top dial 525 / 526, four-way 103 /
 108 / 105 / 106, centre 232, MENU 514 (SK1 229 on the NEX bodies), trash 595 (SK2 513), shutter 516 / 518, Fn 520.
-Every rotary code — KURU 522 / 523, DIAL_1 525 / 526, DIAL_2 528 / 529, DIAL_3 635 / 634 (clockwise / counter) — is a turn (`Keys.turn`) and does the same on every screen: bodies number their wheels differently (the A5100's one wheel arrives as DIAL_1). Read but not bound: AEL 532, C1 622, DISP 608, PLAY 207 (all swallowed), MOVIE 515 and the zoom lever 610 / 611 (passed on).
+Every rotary code — KURU 522 / 523, DIAL_1 525 / 526, DIAL_2 528 / 529, DIAL_3 635 / 634 (clockwise / counter) — is a turn (`Keys.turn`) and does the same on every screen: bodies number their wheels differently (the A5100's one wheel arrives as DIAL_1). Read but not bound: AEL 532, C1 622, DISP 608, PLAY 207 (all swallowed), and MOVIE 515. Zoom lever codes 610 / 611 mean in / out and use Sony `CameraEx.startZoom(direction, speed)` while held, then `stopZoom()` on key-up; speed comes from `ParametersModifier.getMaxZoomSpeed()`. Unsupported cameras or API failures are silent no-ops. The key logger records keys without performing actions, so close it before testing zoom; the sample run still blocks input. Physical lens movement must be verified on each body; the RX100 IV has not yet been retested with this path.
 
 ## Custom recipes
 
@@ -792,11 +792,9 @@ opens and then closes the list; the four-way and the dials keep theirs.
 once per key — how Sony's own app framework counts dials and gates the zoom lever. The legend names Fn only when it
 reads 1; when the call is missing or throws, the legend names the universal keys alone. There is no per-model table: nobody can keep one verified. Model and platform come from
 `ScalarProperties.getString("model.name" / "version.platform")` — `Build.MODEL` is `ScalarA` on every body — and are
-only shown, never branched on. None of this has been checked on a camera yet; the key logger is how it will be.
+only shown, never branched on. The key mappings below still need verification on each body; the key logger is how to check them.
 
-**Not done yet, until the logger has codes to show:** still review on PLAY (#43), the A7 II AF/MF–AEL lever codes
-(589 / 638), what to do with the zoom lever and flash (HX60, #42), and swapping the top dial's
-direction on the platform-1 NEX bodies, which Sony's framework does.
+**Still open:** review on PLAY (#43), the A7 II AF/MF–AEL lever codes (589 / 638), flash (HX60, #42), and swapping the top dial's direction on the platform-1 NEX bodies, which Sony's framework does. Zoom rocker codes use Sony `CameraEx.startZoom()` / `stopZoom()` now, but physical lens movement on each body remains unverified.
 
 On the first launch of a build with these keys a toast says where things went (`Keys.NOTICE`, once, pref
 `keysNoticeSeen`).

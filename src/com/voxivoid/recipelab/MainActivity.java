@@ -103,6 +103,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean qrOpen = false, scanning = false;           // scanning: the scanner, not a recipe's code
     private boolean scanShutter = false;                       // no live view frames came: the shutter reads a photo instead
     private volatile boolean scanBusy = false;                 // a frame or a photo is being read; others are dropped meanwhile
+    private boolean scanReopenPending = false;                  // a new scanner request waits for a closed shutter capture to drain
     private int scanFrames = 0;                                // frames the live view handed in since the scanner opened
     private long notRecipeAt = 0;                              // when "not a recipe" was last said
     private int scanPolls = 0;
@@ -159,6 +160,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable menuHold = new Runnable() { public void run() { menuHoldFired(); } };
     private final Runnable trashHold = new Runnable() { public void run() { trashHoldFired(); } };
     private int trashScan = K_DELETE;                           // which of trash / SK2 the held press came from
+    private int zoomScan;
     // the key logger (developer menu): every key event on screen and into keys.txt, until MENU is held
     private boolean logging = false;
     private final List<String[]> logLines = new ArrayList<String[]>();
@@ -175,6 +177,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private SurfaceHolder holder;
     private Object cameraEx; private Camera camera; private String origFlat;
+    private boolean previewStarted;
     private int row = 0, recipe = 0, overlay = OV_FULL;   // Params.OV_*: the full panel, the pill, nothing, the browser, the panel without keys
     private int panelBefore = OV_FULL;                    // the overlay the browser was opened from
     private boolean focus = false;                        // a chip is focused: UP/DOWN change its value
@@ -513,11 +516,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Method open = cx.getMethod("open", int.class, Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions"));
         cameraEx = open.invoke(null, 0, null);
         camera = (Camera) cx.getMethod("getNormalCamera").invoke(cameraEx);
+        previewStarted = false;
         previewSent = null;
     }
 
     /** lets go of the camera: its decoder refuses every photo while the app holds it (Playback) */
     private void releaseCamera() {
+        stopZoom();
+        previewStarted = false;
         try { if (camera != null) camera.stopPreview(); } catch (Throwable t) {}
         try { if (cameraEx != null) cameraEx.getClass().getMethod("release").invoke(cameraEx); } catch (Throwable t) {}
         cameraEx = null; camera = null;
@@ -545,9 +551,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (camera == null || !resumed) return;
             try {
                 camera.startPreview();
+                previewStarted = true;
                 if (restartTries > 0) logPreview("live view back after " + restartTries * RESTART_MS + " ms");
                 try { applyPreview(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
             } catch (Throwable t) {
+                previewStarted = false;
                 if (++restartTries < RESTART_TRIES) { handler.postDelayed(this, RESTART_MS); return; }
                 logPreview("live view did not come back in " + RESTART_TRIES * RESTART_MS + " ms: " + t);
             }
@@ -558,9 +566,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     protected void onPause() {
         super.onPause();
         resumed = false;
+<<<<<<< Updated upstream
         handler.removeCallbacks(cardFallback);                   // what is held waits for the next opening's answer
         cardOpening++;
         synchronized (held) { cardOpen = false; }
+=======
+        previewStarted = false;
+        scanReopenPending = false;
+        stopZoom();
+>>>>>>> Stashed changes
         stopRun(false);                                          // a run cannot outlive the camera it shoots with
         stopTransfer();                                          // leaving the app stops Transfer to phone: hotspot off, auto power-off back
         closeMenu();
@@ -599,11 +613,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     public void surfaceCreated(SurfaceHolder h) {
-        try { camera.setPreviewDisplay(h); camera.startPreview(); }
-        catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("preview did not start: " + previewErr); render(); }
+        try { camera.setPreviewDisplay(h); camera.startPreview(); previewStarted = true; }
+        catch (Throwable t) { previewStarted = false; previewOk = false; previewErr = String.valueOf(t); logPreview("preview did not start: " + previewErr); render(); }
     }
     public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
-    public void surfaceDestroyed(SurfaceHolder h) {}
+    public void surfaceDestroyed(SurfaceHolder h) { previewStarted = false; stopZoom(); }
 
     // ------------------------------------------------------------ stored settings
     /** a slot's byte as an unsigned index */
@@ -1250,8 +1264,47 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         return true;
     }
 
+    // ------------------------------------------------------------ zoom rocker
+    /** A zoom key is consumed even on bodies without zoom support, so it never moves an overlay selection. */
+    private boolean zoomDown(int scan) {
+        int direction = zoomDriveDirection(scan);
+        if (direction < 0) return false;
+        if (zoomScan == scan) return true;
+        stopZoom();
+        if (scanShutter && scanBusy) return true;                // the scanner's shutter/read path owns the camera until it resumes
+        if (camera == null || cameraEx == null || !resumed || !previewStarted) return true;
+        int speed = maxZoomSpeed();
+        if (speed <= 0) return true;
+        try {
+            cameraEx.getClass().getMethod("startZoom", int.class, int.class).invoke(cameraEx, direction, speed);
+        } catch (Throwable t) { return true; }
+        zoomScan = scan;
+        return true;
+    }
+
+    /** Ask Sony's camera API for its supported motor zoom speed; Camera.Parameters zoom may only crop the image. */
+    private int maxZoomSpeed() {
+        if (camera == null || cameraEx == null) return 0;
+        try {
+            Object modifier = cameraEx.getClass().getMethod("createParametersModifier", Camera.Parameters.class)
+                    .invoke(cameraEx, camera.getParameters());
+            if (modifier == null) return 0;
+            Object value = modifier.getClass().getMethod("getMaxZoomSpeed").invoke(modifier);
+            return value instanceof Number ? ((Number) value).intValue() : 0;
+        } catch (Throwable t) { return 0; }
+    }
+
+    private void stopZoom() {
+        boolean wasZooming = zoomScan != 0;
+        zoomScan = 0;
+        if (wasZooming && cameraEx != null) {
+            try { cameraEx.getClass().getMethod("stopZoom").invoke(cameraEx); } catch (Throwable t) {}
+        }
+    }
+
     // ------------------------------------------------------------ key logger (developer menu)
     private void startLogger() {
+        stopZoom();
         logging = true; logLines.clear();
         appendKeyLog("# " + DevTools.logTitle(KeyProbe.prop("model.name"), KeyProbe.prop("version.platform")) + "  ·  " + keysFound());
         renderLogger();
@@ -1300,6 +1353,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** shoot one frame per recipe, in table order: the gallery of issue #17, and a preview-pipeline test */
     private void startRun() {
+        stopZoom();
         if (camera == null || !previewOk) { showToast(DevTools.noPreview(), 5000); return; }
         running = true; runFrame = 0; runReturnTo = recipe;
         runLog = new StringBuilder(DevTools.manifestHeader(Recipes.ALL.length, settleMs())).append('\n');
@@ -1343,6 +1397,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         cancelCapture();
         String failed = writeManifest();
         recipe = runReturnTo; showRecipe(); applyPreview();
+        if (resumed && !previewStarted) resumePreview();
         if (msg != null) showToast(msg + failed, 0);
         render();
     }
@@ -1363,6 +1418,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * leaves nothing else behind, and the last line of the log is then the frame that took it down.
      */
     private void shoot(String what) {
+        stopZoom();
+        previewStarted = false;                                  // takePicture stops preview; block zoom until it resumes
         log(CardLog.SHOOT, what);
         try { camera.takePicture(null, null, null); }
         catch (RuntimeException t) { log(CardLog.FAIL, "shutter: " + t); throw t; }
@@ -1381,7 +1438,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * applied to a stopped preview. Whether this body needs it is a question for the camera — on one that restarts
      * the preview itself the call is a no-op, and a HAL that objects to it throws in here rather than out there.
      */
-    private void resumePreview() { try { if (camera != null) camera.startPreview(); } catch (Throwable t) {} }
+    private void resumePreview() {
+        if (camera == null) { previewStarted = false; return; }
+        try { camera.startPreview(); previewStarted = true; }
+        catch (Throwable t) { previewStarted = false; }
+    }
 
     // ------------------------------------------------------------ recipe QR codes: Share, and Read Recipe QR Code
     /** a custom recipe's options → Share: its code full screen, for a phone or another camera to read */
@@ -1507,6 +1568,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void openScan() {
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return; }
         if (camera == null) { showToast(Lang.t("qr_no_photo", previewErr), 0); return; }
+        if (scanShutter && scanBusy && !previewStarted) {
+            scanReopenPending = true;
+            showToast(Lang.t("qr_scan_reading"), 2000);
+            return;
+        }
+        scanReopenPending = false;
         qrOpen = true; scanning = true; scanShutter = false; scanBusy = false; scanFrames = 0; scanFound = null;
         renderScan(Lang.t("qr_scan_live"));
         showQr();
@@ -1536,7 +1603,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void closeQr() {
         if (!qrOpen) return;
         qrOpen = false; scanning = false; shareCard = false; shareQr = false;
-        handler.removeCallbacks(scanNoFrames); handler.removeCallbacks(scanPollPhoto);
+        handler.removeCallbacks(scanNoFrames);
+        boolean finishCapture = scanShutter && scanBusy && !previewStarted;
+        if (!finishCapture) handler.removeCallbacks(scanPollPhoto);
         try { if (camera != null) camera.setPreviewCallback(null); } catch (Throwable t) {}
         qr.setVisibility(View.GONE);
         render();
@@ -1639,7 +1708,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         scanBefore = photos(new File(cardRoot(), "DCIM"));
         qr.cover(Lang.t("qr_scan_title"), Lang.t("qr_scan_reading"), true, Keys.hints(Keys.H_PAGE, caps));   // the live view off, the ring turning
         try { shoot("read recipe QR code"); }
-        catch (Throwable t) { scanBusy = false; renderScan(Lang.t("qr_no_photo", String.valueOf(t))); return; }
+        catch (Throwable t) { scanBusy = false; resumePreview(); renderScan(Lang.t("qr_no_photo", String.valueOf(t))); return; }
         handler.postDelayed(scanPollPhoto, SCAN_POLL_MS);
     }
 
@@ -1648,7 +1717,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * changing — the camera may still be writing it. Looked for every {@link #SCAN_POLL_MS} for a while.
      */
     private void scanFindPhoto() {
-        if (!scanning) { scanBusy = false; return; }
+        if (!scanning) {
+            if (scanShutter && scanBusy && !previewStarted) {
+                if (scanPhoto == null) scanPhoto = newPhoto(new File(cardRoot(), "DCIM"), scanBefore);
+                long length = scanPhoto == null ? -1 : scanPhoto.length();
+                if (scanPhoto == null || length <= 0 || length != scanPhotoLength) {
+                    scanPhotoLength = length;
+                    if (++scanPolls < SCAN_POLLS) { handler.postDelayed(scanPollPhoto, SCAN_POLL_MS); return; }
+                }
+                finishClosedScanCapture(); return;
+            }
+            scanBusy = false; return;
+        }
         if (scanPhoto == null) scanPhoto = newPhoto(new File(cardRoot(), "DCIM"), scanBefore);
         long length = scanPhoto == null ? -1 : scanPhoto.length();
         if (scanPhoto == null || length <= 0 || length != scanPhotoLength) {
@@ -2222,6 +2302,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
+    /** finish a shutter capture after its QR screen was closed, then honor any scanner request queued meanwhile */
+    private void finishClosedScanCapture() {
+        scanBusy = false;
+        resumePreview();
+        boolean reopen = scanReopenPending;
+        scanReopenPending = false;
+        if (reopen && resumed && camera != null) openScan();
+    }
+
     // ------------------------------------------------------------ input
     /** change the value of the focused chip */
     private void stepValue(int dir) {
@@ -2402,6 +2491,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (isMenu(sc) && menuKeyHold.isDown()) return true;     // still the press that opened the menu: not a second press
         if (isTrash(sc) && trash.isDown()) return true;          // still the press that hid the panel
         if (running) return runKey(sc);
+        if (zoomDown(sc)) return true;
         if (promptOpen) return promptKey(sc);
         if (nameOpen) return nameKey(sc);
         if (qrOpen) return qrKey(sc);
@@ -2444,6 +2534,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     public boolean onKeyUp(int keyCode, KeyEvent e) {
         int sc = e.getScanCode();
         if (logging) return logKey(e, false);
+        if (zoomDriveDirection(sc) >= 0) { if (zoomScan == sc) stopZoom(); return true; }
         // the hold bookkeeping runs on every release, whatever is on screen, or a lost release would block the next press
         if (isTrash(sc)) { handler.removeCallbacks(trashHold); if (trash.up() == Keys.Hold.SHORT) trashPress(); }
         if (isMenu(sc)) { handler.removeCallbacks(menuHold); menuKeyHold.up(); }
@@ -2464,7 +2555,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (overlay == OV_BROWSER) { openBrowser(false); return true; }   // a short press on a custom recipe's row
                 leave(); return true;
             case K_S1: try { camera.cancelAutoFocus(); } catch (Throwable t) {} return true;
-            case K_S2: cancelCapture(); return true;
+            case K_S2: cancelCapture(); resumePreview(); return true;
             case K_UP: case K_DOWN: case K_LEFT: case K_RIGHT: case K_PLAY: case K_DISP:
             case K_DELETE: case K_SK2: case K_C1: case K_AEL: return true;
         }
