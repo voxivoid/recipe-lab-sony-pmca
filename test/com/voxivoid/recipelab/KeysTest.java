@@ -201,6 +201,12 @@ class KeysTest {
         for (int k : new int[] { Keys.K_UP, Keys.K_DOWN, Keys.K_LEFT, Keys.K_RIGHT, Keys.K_WHEEL_STATUS, Keys.K_DIAL_STATUS, Keys.K_ENTER }) assertEquals(0, Keys.turn(k), "" + k);
     }
 
+    @Test void zoomRockerCodesPointInTheCameraDirection() {
+        assertEquals(Keys.ZOOM_TELE, Keys.zoomDriveDirection(Keys.K_ZOOM_T));
+        assertEquals(Keys.ZOOM_WIDE, Keys.zoomDriveDirection(Keys.K_ZOOM_W));
+        assertEquals(-1, Keys.zoomDriveDirection(Keys.K_MENU));
+    }
+
     @Test void theSoftKeysStandForMenuAndTrash() {
         assertTrue(Keys.isMenu(Keys.K_SK1));
         assertTrue(Keys.isTrash(Keys.K_SK2));

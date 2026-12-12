@@ -150,7 +150,7 @@ Failures are as useful as successes.
 | A68 | ILCA-68 | ❔ | not in the installer's device table, so even the install is untested |
 | A77 II | ILCA-77M2 | ❌ | one owner (firmware 2.00) found no `MENU → Application`, and the installer refused the camera with `This device does not support apps` ([#114](https://github.com/voxivoid/recipe-lab-sony-pmca/issues/114)) |
 | A99 II | ILCA-99M2 | ❔ |  |
-| **RX100 IV** | DSC-RX100M4 | ✅ | the zoom rocker does not zoom inside the app, only the lens ring does ([#123](https://github.com/voxivoid/recipe-lab-sony-pmca/issues/123)) |
+| **RX100 IV** | DSC-RX100M4 | ✅ | zoom rocker uses Sony `CameraEx.startZoom()` / `stopZoom()`; physical lens movement still needs verification on this body ([#123](https://github.com/voxivoid/recipe-lab-sony-pmca/issues/123)) |
 | RX10 II | DSC-RX10M2 | ❔ |  |
 | **RX10 III** | DSC-RX10M3 | ✅ |  |
 | HX400 / HX400V | DSC-HX400 | ❔ | compact; no control wheel of the kind the app is driven with |
