@@ -68,6 +68,17 @@ final class Keys {
         }
     }
 
+    /** Sony CameraEx zoom directions: tele (610) zooms in, wide (611) zooms out. */
+    static final int ZOOM_TELE = 0, ZOOM_WIDE = 1;
+
+    static int zoomDriveDirection(int scan) {
+        switch (scan) {
+            case K_ZOOM_T: return ZOOM_TELE;
+            case K_ZOOM_W: return ZOOM_WIDE;
+            default: return -1;
+        }
+    }
+
     /** trash on bodies that have one, or the second soft key that stands for it on the NEX bodies and possibly the A5000 */
     static boolean isTrash(int scan) { return scan == K_DELETE || scan == K_SK2; }
     static boolean isMenu(int scan) { return scan == K_MENU || scan == K_SK1; }
