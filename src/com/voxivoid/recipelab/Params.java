@@ -109,17 +109,18 @@ final class Params {
     /** settings slot for a row; SUB depends on which effect is staged (0 when it has none) */
     static int slot(int row, int pe) { return row == R_SUB ? Recipes.subId(pe) : ROW_ID[row]; }
 
-    // ------------------------------------------------------------ per-style adjustments (NEX-5T)
+    // ------------------------------------------------------------ per-style adjustments (NEX-5T, NEX-6)
     /**
-     * A NEX-5T keeps contrast, saturation and sharpness once per style ("My Style"), in three runs of 13 bytes from
+     * A NEX-5T or NEX-6 keeps contrast, saturation and sharpness once per style ("My Style"), in three runs of 13 bytes from
      * {@link #ID_STYLE_ADJ}: contrast, then saturation, then sharpness. Its menu reads those, never the slots an A6000
-     * uses, so a recipe written there did not reach the camera (issue #174). Mapped by menu diffs on a NEX-5T: the
-     * position of each of its six styles in a run. The other seven positions belong to styles the body does not offer.
+     * uses, so a recipe written there did not reach the camera (issue #174). The NEX-5T's six styles were mapped by menu
+     * diffs. The NEX-6 firmware 1.03 (menu code in viewUnified2.so, table at 0x2d580) lists the 13 styles in menu order
+     * with positions 0 1 9 10 11 12 5 6 7 2 3 (+ B&W 8, Sepia 4), the same positions the diffs found for the six.
      */
     static final int ID_STYLE_ADJ = 0x01070735, STYLE_ADJ_RUN = 13;
 
-    /** the bodies whose menu keeps an adjustment per style: only the one the slots were mapped on */
-    static boolean perStyleAdjust(String model) { return "NEX-5T".equals(model); }
+    /** the bodies whose menu keeps an adjustment per style: the ones the slots were mapped on */
+    static boolean perStyleAdjust(String model) { return "NEX-5T".equals(model) || "NEX-6".equals(model); }
 
     /** a style's position in a per-style run, or -1 for a style with no mapped position */
     static int styleAdjIndex(int style) {
@@ -130,6 +131,13 @@ final class Params {
             case Recipes.LANDSCAPE: return 6;
             case Recipes.SUNSET: return 7;
             case Recipes.MONO: return 8;
+            case Recipes.NEUTRAL: return 9;     // from here on read from the NEX-6 firmware, not diffed
+            case Recipes.CLEAR: return 10;
+            case Recipes.DEEP: return 11;
+            case Recipes.LIGHT: return 12;
+            case Recipes.NIGHT: return 2;
+            case Recipes.AUTUMN: return 3;
+            case Recipes.SEPIA: return 4;
             default: return -1;
         }
     }
