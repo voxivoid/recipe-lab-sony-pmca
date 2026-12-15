@@ -118,6 +118,7 @@ Found by disassembling the camera app's parameter registration in `libObj.so`):
 | Contrast | `0x01070178` | signed byte |
 | Saturation | `0x01070187` | signed byte, keep it in -3..+3 (see [Adding recipes](#adding-recipes)) |
 | Sharpness | `0x0107018a` | signed byte |
+| NEX-5T: contrast / saturation / sharpness per style | `0x01070735` / `0x01070742` / `0x0107074f` + style position | signed byte. The NEX-5T menu ("My Style") keeps each adjustment per style, in runs of 13, and never reads the three slots above (#174). Positions by menu diff: Standard 0, Vivid 1, Portrait 5, Landscape 6, Sunset 7, B&W 8 (`Params.styleAdjIndex`). On that body (`Params.perStyleAdjust`, by `model.name`) the app reads and writes the staged style's slots, all three when the style changes. Other bodies are not mapped: a NEX-5R or NEX-6 may well do the same, but needs its own diff first |
 | Picture Profile no. | `0x0107031c` | 0 off. No chip: every staged recipe writes 0, clearing the PP3 that the old matrix recipes stored (#38). Opening the app with it non-zero asks to write 0 on its own (#90). PP3's alternate matrix did not hold on the A6000, so the app no longer uses it |
 | WB mode | `0x01070019` | 1 auto, 14 colour temperature |
 | WB Kelvin | `0x01070018` | Kelvin / 100 |

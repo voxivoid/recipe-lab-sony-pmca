@@ -95,6 +95,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private File cardDir;
     private List<String> skipped = new ArrayList<String>();
     private boolean skippedShown = false;
+    /** the body keeps contrast, saturation and sharpness per style, in slots of their own (issue #174) */
+    private final boolean perStyle = Params.perStyleAdjust(KeyProbe.prop("model.name"));
     private SharedPreferences prefs;
     private MenuView menu;
     private boolean menuOpen = false;
@@ -618,6 +620,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (id == ISP || id == NO_SLOT) continue;       // the profile rows: below; LOOK has no slot
                 cur[i] = edit[i] = Params.fromStore(id, NativeBackup.readByte(id));
             }
+            for (int i = 1; i < N; i++) {                       // a NEX-5T shows the style's own adjustments (issue #174)
+                int adj = perStyle ? Params.styleAdjSlot(i, cur[R_STYLE]) : 0;
+                if (adj != 0) cur[i] = edit[i] = Params.fromStore(adj, NativeBackup.readByte(adj));
+            }
         } catch (Throwable t) { showToast(Lang.t("status_read_failed", String.valueOf(t.getMessage())), 0); log(CardLog.FAIL, "read: " + t); }
         Params.putLook(ispStored, cur); Params.putLook(ispStored, edit);   // the store has no profile: the app keeps the stored one
     }
@@ -676,7 +682,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         previewSent = null;                                      // the store write may move the camera's parameters
         int storedSub = storedSub();
         int n = Params.dirtyRows(cur, edit, storedSub);
-        List<Params.Write> ws = Params.writes(cur, edit, storedSub);
+        List<Params.Write> ws = Params.writes(cur, edit, storedSub, perStyle);
         int[] attrs = attrsOf(ws);
         List<Integer> locked = Params.lockedFrom(ws, attrs);   // the slots backup protection would refuse (issue #19)
         ws = Params.supportedFrom(ws, attrs);                  // drop companion copies absent on older bodies (issue #84)
