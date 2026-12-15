@@ -206,7 +206,7 @@ class ParamsWritesTest {
     }
 
     @Test void everyStyleTheNex6FirmwareListsHasItsOwnPosition() {
-        // order of the NEX-6 1.03 table (viewUnified2.so 0x2d580): menu order, then B&W and Sepia
+        // order of the NEX-5R/5T/6 firmware table: menu order, then B&W and Sepia
         int[] styles = {Recipes.STD, Recipes.VIVID, Recipes.NEUTRAL, Recipes.CLEAR, Recipes.DEEP, Recipes.LIGHT,
                 Recipes.PORTRAIT, Recipes.LANDSCAPE, Recipes.SUNSET, Recipes.NIGHT, Recipes.AUTUMN, Recipes.MONO, Recipes.SEPIA};
         int[] pos = {0, 1, 9, 10, 11, 12, 5, 6, 7, 2, 3, 8, 4};
@@ -214,16 +214,25 @@ class ParamsWritesTest {
             assertEquals(ID_STYLE_ADJ + pos[i], styleAdjSlot(R_CON, styles[i]), "style " + styles[i]);
     }
 
+    @Test void monochromeStylesHaveNoSaturationSlot() {
+        assertEquals(0, styleAdjSlot(R_SAT, Recipes.MONO));
+        assertEquals(0, styleAdjSlot(R_SAT, Recipes.SEPIA));
+        assertEquals(0x01070757, styleAdjSlot(R_SHARP, Recipes.MONO));
+        assertEquals(0x01070739, styleAdjSlot(R_CON, Recipes.SEPIA));
+    }
+
     @Test void aStyleWithNoPositionHasNoSlotAndNeitherDoesAnotherRow() {
         assertEquals(0, styleAdjSlot(R_CON, 99));
         assertEquals(0, styleAdjSlot(R_EV, Recipes.STD));
     }
 
-    @Test void onlyTheNex5tAndNex6KeepTheirAdjustmentsPerStyle() {
+    @Test void onlyTheThreeNexBodiesKeepTheirAdjustmentsPerStyle() {
+        assertTrue(perStyleAdjust("NEX-5R"));
         assertTrue(perStyleAdjust("NEX-5T"));
         assertTrue(perStyleAdjust("NEX-6"));
         assertFalse(perStyleAdjust("ILCE-6000"));
-        assertFalse(perStyleAdjust("NEX-5R"));   // not mapped: may differ
+        assertFalse(perStyleAdjust("ILCE-5000"));
+        assertFalse(perStyleAdjust("DSC-HX60"));
         assertFalse(perStyleAdjust(null));
     }
 
