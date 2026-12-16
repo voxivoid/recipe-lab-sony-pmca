@@ -254,6 +254,8 @@ the app ramdisk, `/data` and the card, the biggest files the app keeps, and the 
 | `LEAF P matrix+1cc yes\|no [row yes\|no base B [unaligned]]` | a gamma leaf at `P`, with `sig gamma` / `sig matrix` bytes under it |
 | `ROWSIG gamma\|matrix P base B [unaligned] [patched]` | the row's own bytes found at `P`, so the base they imply is `B` |
 | `SCAN N chunks M refused` | 64 KB chunks read. Refused ones are RAM the kernel keeps from `/dev/mem` |
+| `NEXHEAD hits N`, `NEXHEAD P` | a body with no row, whose av-cam starts like the NEX-6's (ARM mode, CXD4132): the image sits at `P` |
+| `NEXDUMP P bytes N unreadable-blocks M` | the first 8 MB at `P` were copied to `RECIPLAB/ISP/PROBE/avcam.bin` (read only; the one file written). Ask the owner for that file as well: it is their firmware's av-cam, so the gamma / matrix code of a NEX can be found offline (NEX-6 1.01 is no longer on Sony's server). `CPUINFO` and `VERSION` follow |
 
 **What to do with a scan:**
 

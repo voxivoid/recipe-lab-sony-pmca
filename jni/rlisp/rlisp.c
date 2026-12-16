@@ -67,6 +67,11 @@ void *memset(void *d, int c, ul n) { u8 *a = d; while (n--) *a++ = (u8)c; return
 static const u8 LEAF[12] = { 0x00, 0xf5, 0xa8, 0x30, 0x4f, 0xf4, 0xc0, 0x72, 0x00, 0xf5, 0x40, 0x70 };
 static const u8 MSET[6] = { 0x70, 0xb5, 0x0c, 0x46, 0x05, 0x46 };
 #define MSET_AFTER_LEAF 0x1cc
+/* NEX bodies (CXD4132) run an ARM-mode av-cam, whose image starts with these 12 bytes (NEX-6 1.03). No row can be made
+ * from the updater alone, so probe copies the image out of RAM for offline work: PROBE/avcam.bin */
+static const u8 NEXHEAD[12] = { 0x28, 0xf0, 0x8f, 0xe2, 0x4f, 0x52, 0x49, 0x4c, 0x04, 0x00, 0x00, 0x00 };
+#define NEX_DUMP 0x800000UL
+static ul g_nexpa[4]; static int g_nexn;
 
 #define ST_ORIG 0
 #define ST_PATCHED 1
@@ -522,6 +527,7 @@ static void probe_scan(const struct body *r)
             if (!mem_try(pa, buf, n)) { refused++; continue; }
             for (ul i = 0; i < 0x10000 && i + SIG <= n; i += 2) {
                 const u8 *b = buf + i; ul at = pa + i;
+                if (!r && !(i & 3) && g_nexn < 4 && b[0] == NEXHEAD[0] && bytes_eq(b, NEXHEAD, sizeof NEXHEAD)) g_nexpa[g_nexn++] = at;
                 if (leaves < 4 && b[0] == LEAF[0] && b[1] == LEAF[1] && bytes_eq(b, LEAF, sizeof LEAF)) {
                     u8 m[SIG]; int mok = mem_try(at + MSET_AFTER_LEAF, m, SIG);
                     leaves++;
@@ -551,6 +557,34 @@ static void probe_scan(const struct body *r)
     out("SCAN "); outd(chunks); out(" chunks "); outd(refused); out(" refused\n");
 }
 
+/* a body with no row and an av-cam that starts like the NEX-6's: copy its image (and what follows) from RAM to
+ * <dir>/avcam.bin and say where it sat, so its firmware can be read offline. /dev/mem is only read (mem_try); the one
+ * thing written is that file on the card */
+static void nex_dump(void)
+{
+    static u8 buf[0x10000];
+    char tmp[2048];
+    long n;
+    out("NEXHEAD hits "); outd(g_nexn); out("\n");
+    for (int i = 0; i < g_nexn; i++) { out("NEXHEAD "); outx(g_nexpa[i], 8); out("\n"); }
+    n = read_file("/proc/cpuinfo", tmp, sizeof tmp - 1);
+    if (n > 0) { tmp[n] = 0; out("CPUINFO\n"); out(tmp); }
+    n = read_file("/proc/version", tmp, sizeof tmp - 1);
+    if (n > 0) { tmp[n] = 0; out("VERSION "); out(tmp); }
+    if (!g_nexn) return;
+    long fd = sc(SYS_open, (long)path(g_dir, "avcam.bin"), 1 | 0100 | 01000, 0666, 0, 0);
+    if (fd < 0) { out("NEXDUMP cannot create avcam.bin\n"); return; }
+    ul bad = 0, done = 0;
+    for (ul off = 0; off < NEX_DUMP; off += sizeof buf) {
+        if (!mem_try(g_nexpa[0] + off, buf, sizeof buf)) { memset(buf, 0, sizeof buf); bad++; }
+        if (sc(SYS_write, fd, (long)buf, sizeof buf, 0, 0) != (long)sizeof buf) break;
+        done += sizeof buf;
+    }
+    sc(SYS_fchmod, fd, 0666, 0, 0, 0);
+    sc(SYS_close, fd, 0, 0, 0, 0);
+    out("NEXDUMP "); outx(g_nexpa[0], 8); out(" bytes "); outd(done); out(" unreadable-blocks "); outd(bad); out("\n");
+}
+
 /* read only: never writes the setters or the ISP, never drops stop */
 static void cmd_probe(void)
 {
@@ -565,6 +599,7 @@ static void cmd_probe(void)
     if (!g_row) {
         out(same ? "ROW fw-differs want " : "ROW none\n"); if (same) { out(same->fw); out("\n"); }
         probe_scan(0);
+        nex_dump();
         finish("PROBE fail", 0);
     }
     ul base;
