@@ -48,6 +48,8 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f)
 #define SYS_open 5
 #define SYS_close 6
 #define SYS_fchmod 94
+#define SYS_statfs 99
+#define SYS_fsync 118
 #define SYS_llseek 140
 #define SYS_mmap2 192
 #define SYS_getuid32 199
@@ -71,6 +73,8 @@ static const u8 MSET[6] = { 0x70, 0xb5, 0x0c, 0x46, 0x05, 0x46 };
  * from the updater alone, so probe copies the image out of RAM for offline work: PROBE/avcam.bin */
 static const u8 NEXHEAD[12] = { 0x28, 0xf0, 0x8f, 0xe2, 0x4f, 0x52, 0x49, 0x4c, 0x04, 0x00, 0x00, 0x00 };
 #define NEX_DUMP 0x800000UL
+#define NEX_FREE (32UL << 20)        /* the card must have this much free, or nothing is written */
+#define NEX_SYNC 0x100000UL          /* flush every 1 MB: the page cache never holds the whole dump */
 static ul g_nexpa[4]; static int g_nexn;
 
 #define ST_ORIG 0
@@ -565,21 +569,31 @@ static void nex_dump(void)
     static u8 buf[0x10000];
     char tmp[2048];
     long n;
+    /* the app reads only the first 4 KB of this log to find the RESULT line, so what is added here is short */
     out("NEXHEAD hits "); outd(g_nexn); out("\n");
     for (int i = 0; i < g_nexn; i++) { out("NEXHEAD "); outx(g_nexpa[i], 8); out("\n"); }
-    n = read_file("/proc/cpuinfo", tmp, sizeof tmp - 1);
-    if (n > 0) { tmp[n] = 0; out("CPUINFO\n"); out(tmp); }
-    n = read_file("/proc/version", tmp, sizeof tmp - 1);
+    n = read_file("/proc/cpuinfo", tmp, 600);
+    if (n > 0) { tmp[n] = 0; out("CPUINFO\n"); out(tmp); out("\n"); }
+    n = read_file("/proc/version", tmp, 200);
     if (n > 0) { tmp[n] = 0; out("VERSION "); out(tmp); }
     if (!g_nexn) return;
+    {   /* statfs: type, bsize, blocks, bfree, bavail (32-bit words); a full or tiny card gets no dump, not a half one */
+        ul sf[16]; memset(sf, 0, sizeof sf);
+        if (sc(SYS_statfs, (long)g_dir, (long)sf, 0, 0, 0) < 0 || (unsigned long long)sf[4] * sf[1] < NEX_FREE) {
+            out("NEXDUMP skipped: under 32 MB free on the card\n"); return;
+        }
+    }
     long fd = sc(SYS_open, (long)path(g_dir, "avcam.bin"), 1 | 0100 | 01000, 0666, 0, 0);
     if (fd < 0) { out("NEXDUMP cannot create avcam.bin\n"); return; }
     ul bad = 0, done = 0;
+    /* a short write (card full meanwhile) stops the loop; the log then says how many bytes made it */
     for (ul off = 0; off < NEX_DUMP; off += sizeof buf) {
         if (!mem_try(g_nexpa[0] + off, buf, sizeof buf)) { memset(buf, 0, sizeof buf); bad++; }
         if (sc(SYS_write, fd, (long)buf, sizeof buf, 0, 0) != (long)sizeof buf) break;
         done += sizeof buf;
+        if (!(done % NEX_SYNC)) sc(SYS_fsync, fd, 0, 0, 0, 0);
     }
+    sc(SYS_fsync, fd, 0, 0, 0, 0);
     sc(SYS_fchmod, fd, 0666, 0, 0, 0);
     sc(SYS_close, fd, 0, 0, 0, 0);
     out("NEXDUMP "); outx(g_nexpa[0], 8); out(" bytes "); outd(done); out(" unreadable-blocks "); outd(bad); out("\n");
