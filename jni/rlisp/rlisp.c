@@ -683,8 +683,9 @@ static void cmd_lutprobe(void)
     out("BODY "); out(g_model[0] ? g_model : "?"); out(" "); out(g_fw[0] ? g_fw : "?"); out("\n");
     if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("LUTPROBE REFUSE body", 2);
     read_ram();
-    ul base;
-    g_row = pick_row(0, &base);
+    const struct body *same;
+    g_row = find_row(&same);
+    ul base = g_row ? find_base(g_row) : 0;
     if (!g_row || !base) finish("LUTPROBE REFUSE sig", 2);
     g_off = base - AV_VA;
     out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
