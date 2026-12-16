@@ -12,6 +12,7 @@
  *   rlisp off     <dir>     restore the setters; the camera puts its own look back at its next event
  *   rlisp status  <dir>     setter states, first gamma words, the matrix
  *   rlisp probe   <dir>     read only: which row of bodies.h this camera is, where av-cam sits, the live tables
+ *   rlisp lutprobe <dir>    read only, A6000 3.21: the 3D LUT's input tables, owners and output slots (research)
  *
  * <dir>/body holds "model\nfirmware\n" (IspBodies.bodyFile). The helper acts only on a body and firmware listed in
  * bodies.h, and only once the 32 bytes at both setters match that row (original, or patched by us). Anything else gets
@@ -593,9 +594,177 @@ static void cmd_probe(void)
     finish(ok ? "PROBE ok" : "PROBE fail", 0);
 }
 
+/*
+ * ---- lutprobe: read only, the 3D LUT's inputs on the A6000 3.21 (research for docs/A6000_3D_LUT.md) ----
+ *
+ * av-cam's CC block builds the 5x9x9 YCbCr 3D LUT (Create3DLUT, VA 0x437a1d7c) from RefAdr, three int8 planes of 405
+ * (dY, dCb, dCr). It scales them by Level, clamps them to [-64, 63], and writes one of two 0x654-byte output slots
+ * (work+0x8c8 + 0x654*n), which the bank writer memcpys into the ISP banks. RefAdr is picked at VA 0x437a257c from one of
+ * three 3D tables (or a 9x9 2D table, 0xa2 bytes per entry) whose addresses sit in av-cam's GOT. In the updater's image
+ * those tables are all zero, so the camera fills them at run time. This command reads all of it and writes nothing but
+ * its own files in <dir>:
+ *   GOT <which> <va> [moved]                 the table each GOT slot points at (moved: not the image's address)
+ *   REF <i> <va> Y|Cb|Cr nz min max, fnv     each 3D table's planes, also saved as ref<i>.bin (1215 bytes); ref2d.bin
+ *   OWNER <pa> lutmode mode bufadr ...       each object whose RefAdr (+0xd4) holds one of those tables
+ *   CTX <pa> ctrl work pingpong level ...    the object that owns it (+8): Level, the 6-axis bytes, the work state
+ *   SLOT <n> <va> fnv                        both output slots, saved as slot<n>.bin
+ *   BANK <n> <first word>                    the ISP banks' first words (MMIO, read only), and the enable register
+ * Addresses and offsets are from a static reading of av-cam 3.21 (md5 ef2e3003...); the three code signatures below must
+ * match before anything is read.
+ */
+#define AV_VA 0x43541000UL                     /* av-cam's link VA; PA = VA + (base - AV_VA) */
+static const struct { ul va; u8 b[16]; } LUT_SIG[3] = {
+    { 0x437a1d7c, { 0x83, 0x68, 0x2d, 0xe9, 0xf0, 0x4f, 0x04, 0x46, 0xdf, 0xf8, 0x2c, 0x57, 0x9d, 0xb0, 0x9b, 0x78 } },
+    { 0x437a24fc, { 0x2d, 0xe9, 0xf7, 0x43, 0x04, 0x46, 0x87, 0x68, 0x03, 0x68, 0xac, 0x4d, 0x97, 0xf8, 0x7e, 0x90 } },
+    { 0x437a2572, { 0x87, 0xf8, 0xd8, 0x20, 0x87, 0xf8, 0xd9, 0x00, 0x21, 0x68, 0xc7, 0xf8, 0xd4, 0x30, 0xcf, 0x78 } },
+};
+/* GOT slots of the three 3D tables and the 2D one, and where the updater's image points them */
+static const struct { const char *name; ul slot, img; } LUT_GOT[4] = {
+    { "3d0", 0x440227ec, 0x43f9943e }, { "3d1", 0x44021e30, 0x43f99cc2 }, { "3d2", 0x440253a4, 0x43f98d19 },
+    { "2d", 0x44020a44, 0x43f98819 },
+};
+#define REF_BYTES (3 * 405)
+#define SLOT_BYTES 0x654
+#define D2_BYTES (3 * 0xa2)
+#define LUT_WINDOW 0x4000000UL                 /* the scans stay within 64 MB from av-cam's base */
+
+static ul g_off;                               /* base - AV_VA */
+static ul va2pa(ul va) { return va + g_off; }
+static ul pa2va(ul pa) { return pa - g_off; }
+static ul rd32(ul va) { ul w = 0; if (!mem_try(va2pa(va), &w, 4)) return 0xffffffffUL; return w; }
+static ul le32(const u8 *p) { return p[0] | p[1] << 8 | (ul)p[2] << 16 | (ul)p[3] << 24; }
+static ul fnv(const u8 *p, ul n) { ul h = 2166136261UL; while (n--) { h ^= *p++; h *= 16777619UL; } return h; }
+
+static void save(const char *name, const void *b, ul n) { if (write_file(path(g_dir, name), b, n)) out("  (save failed)\n"); }
+static void out_planes(const u8 *b)
+{
+    static const char *const pl[3] = { " Y ", " Cb ", " Cr " };
+    for (int p = 0; p < 3; p++) {
+        int nz = 0, mn = 127, mx = -128;
+        for (int i = 0; i < 405; i++) { int v = (signed char)b[p * 405 + i]; if (v) nz++; if (v < mn) mn = v; if (v > mx) mx = v; }
+        out(pl[p]); outd(nz); out(" "); outd(mn); out(" "); outd(mx);
+    }
+    out(" fnv "); outx(fnv(b, REF_BYTES), 8); out("\n");
+}
+
+/* every 4-byte-aligned word in the window equal to one of want[0..n): up to max hits (PAs) */
+static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
+{
+    static u8 buf[0x10000];
+    int k = 0;
+    for (int r = 0; r < g_nram && k < max; r++) {
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+        for (ul pa = lo & ~0xffffUL; pa <= hi && k < max; pa += 0x10000) {
+            if (pa < lo || pa + 0xffff > hi || !mem_try(pa, buf, 0x10000)) continue;
+            for (ul i = 0; i < 0x10000 && k < max; i += 4) {
+                ul w = le32(buf + i);
+                for (int j = 0; j < n; j++) if (w == want[j]) { hit[k++] = pa + i; break; }
+            }
+        }
+    }
+    return k;
+}
+
+static volatile ul *mmio_ro(ul page)
+{
+    long fd = sc(SYS_open, (long)"/dev/mem", 0 | 0x101000 /*O_RDONLY|O_SYNC*/, 0, 0, 0);
+    if (fd < 0) return 0;
+    long m = sc6(SYS_mmap2, 0, PAGE, 1 /*PROT_READ*/, 1 /*MAP_SHARED*/, fd, (long)(page >> 12));
+    sc(SYS_close, fd, 0, 0, 0, 0);
+    return (ul)m > (ul)-4096 ? 0 : (volatile ul *)m;
+}
+
+static void cmd_lutprobe(void)
+{
+    static u8 b[SLOT_BYTES];
+    read_body();
+    out("BODY "); out(g_model[0] ? g_model : "?"); out(" "); out(g_fw[0] ? g_fw : "?"); out("\n");
+    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("LUTPROBE REFUSE body", 2);
+    read_ram();
+    ul base;
+    g_row = pick_row(0, &base);
+    if (!g_row || !base) finish("LUTPROBE REFUSE sig", 2);
+    g_off = base - AV_VA;
+    out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
+    for (int i = 0; i < 3; i++) {
+        u8 s[16];
+        if (!mem_try(va2pa(LUT_SIG[i].va), s, 16) || !bytes_eq(s, LUT_SIG[i].b, 16)) {
+            out("CODE "); outx(LUT_SIG[i].va, 8); out(" "); outhex(s, 16); out("\n");
+            finish("LUTPROBE REFUSE build", 2);
+        }
+    }
+    out("CODE ok\n");
+
+    /* the tables the GOT points at */
+    ul tab[4], want[8]; int nw = 0;
+    for (int i = 0; i < 4; i++) {
+        tab[i] = rd32(LUT_GOT[i].slot);
+        out("GOT "); out(LUT_GOT[i].name); out(" "); outx(tab[i], 8); out(tab[i] != LUT_GOT[i].img ? " moved\n" : "\n");
+    }
+    static char name[] = "ref0.bin";
+    for (int i = 0; i < 3; i++) {
+        out("REF "); outd(i); out(" "); outx(tab[i], 8);
+        if (!mem_try(va2pa(tab[i]), b, REF_BYTES)) { out(" unreadable\n"); continue; }
+        out_planes(b);
+        name[3] = '0' + i; save(name, b, REF_BYTES);
+        want[nw++] = tab[i];
+    }
+    if (mem_try(va2pa(tab[3]), b, D2_BYTES)) { out("REF2D "); outx(tab[3], 8); out(" fnv "); outx(fnv(b, D2_BYTES), 8); out("\n"); save("ref2d.bin", b, D2_BYTES); }
+    for (int k = 0; k < 3; k++) want[nw++] = tab[3] + k * 0xa2;
+
+    /* who holds RefAdr: OWNER = r7 in Create3DLUT, its +0xd4 one of the tables */
+    ul hit[8]; int nh = scan_words(want, nw, hit, 8, base), owners = 0;
+    ul owner_va = 0, bufadr = 0;
+    for (int h = 0; h < nh; h++) {
+        ul o = hit[h] - 0xd4, ov = pa2va(o); u8 f[0x100];
+        if (!mem_try(o, f, sizeof f)) continue;
+        owners++;
+        ul ba = le32(f + 0x8c);
+        out("OWNER "); outx(o, 8); out(" va "); outx(ov, 8);
+        out(" refadr "); outx(le32(f + 0xd4), 8); out(" lutmode "); outx(f[0x7e], 2); out(" mode "); outd(f[0xd8]);
+        out(" d9 "); outd(f[0xd9]); out(" bufadr "); outx(ba, 8); out(" n "); outd(f[0x90] | f[0x91] << 8); out(" 94 "); outd(f[0x94]); out("\n");
+        if (!owner_va) { owner_va = ov; bufadr = ba; }
+    }
+    out("OWNERS "); outd(owners); out("\n");
+
+    /* the object that owns it: CTX = r4, +8 = OWNER, +0 = ctrl (Level at +0x23), +12 = work (output slots at +0x8c8) */
+    if (owner_va) {
+        ul ctx[4]; int nc = scan_words(&owner_va, 1, ctx, 4, base);
+        for (int c = 0; c < nc; c++) {
+            ul x = ctx[c] - 8, ctrl = rd32(pa2va(x)), work = rd32(pa2va(x + 12));
+            u8 cb[0xa0], wb[0x10];
+            if (!mem_try(va2pa(ctrl), cb, sizeof cb) || !mem_try(va2pa(work) + 0x8a0, wb, sizeof wb)) continue;
+            out("CTX "); outx(x, 8); out(" ctrl "); outx(ctrl, 8); out(" work "); outx(work, 8);
+            out(" pingpong "); outd(cb[1]); out(" c2 "); outd(cb[2]); out(" c3 "); outd(cb[3]); out(" level "); outd(cb[0x23]);
+            out(" axis"); for (int i = 0x29; i <= 0x2f; i++) { out(" "); outd((signed char)cb[i]); }
+            out(" c99 "); outd(cb[0x99]); out(" state "); outd(wb[0]);
+            out(" blkofs"); for (int i = 0; i < 7; i++) { out(" "); outd((short)(wb[2 + 2 * i] | wb[3 + 2 * i] << 8)); } out("\n");
+            static char sn[] = "slot0.bin";
+            for (int s = 0; s < 2; s++) {
+                ul sv = work + 0x8c8 + s * SLOT_BYTES;
+                out("SLOT "); outd(s); out(" "); outx(sv, 8); out(sv == bufadr ? " current" : "");
+                if (!mem_try(va2pa(sv), b, SLOT_BYTES)) { out(" unreadable\n"); continue; }
+                out(" fnv "); outx(fnv(b, SLOT_BYTES), 8); out("\n");
+                sn[4] = '0' + s; save(sn, b, SLOT_BYTES);
+            }
+            break;
+        }
+        if (!nc) out("CTX none\n");
+    }
+
+    /* the ISP side, read only: the enable register and each bank's first word */
+    volatile ul *e = mmio_ro(0xF3215000UL), *k = mmio_ro(0xF3217000UL);
+    if (e) { out("BANK enable "); outx(e[0xd40 >> 2], 8); out("\n"); }
+    if (k) {
+        static const ul off[8] = { 0x000, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700, 0x800 };
+        for (int i = 0; i < 8; i++) { out("BANK "); outd(i); out(" "); outx(k[off[i] >> 2], 8); out(" "); outx(k[(off[i] >> 2) + 1], 8); out("\n"); }
+    }
+    finish(owners ? "LUTPROBE ok" : "LUTPROBE partial", 0);
+}
+
 void cmain(int argc, char **argv)
 {
-    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
+    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
     const char *op = argv[1];
     g_dir = argv[2];
     long fd = sc(SYS_open, (long)path(g_dir, "log"), 1 | 0100 | 01000, 0666, 0, 0);
@@ -612,6 +781,7 @@ void cmain(int argc, char **argv)
     else if (streq(op, "off")) cmd_off();
     else if (streq(op, "status")) cmd_status();
     else if (streq(op, "probe")) cmd_probe();
+    else if (streq(op, "lutprobe")) cmd_lutprobe();
     fail("unknown command");
 }
 
