@@ -714,7 +714,7 @@ static void cmd_lutprobe(void)
 
     /* who holds RefAdr: OWNER = r7 in Create3DLUT, its +0xd4 one of the tables */
     ul hit[8]; int nh = scan_words(want, nw, hit, 8, base), owners = 0;
-    ul owner_va = 0, bufadr = 0;
+    ul own[2], ownbuf[2]; int no = 0;
     for (int h = 0; h < nh; h++) {
         ul o = hit[h] - 0xd4, ov = pa2va(o); u8 f[0x100];
         if (!mem_try(o, f, sizeof f)) continue;
@@ -723,33 +723,42 @@ static void cmd_lutprobe(void)
         out("OWNER "); outx(o, 8); out(" va "); outx(ov, 8);
         out(" refadr "); outx(le32(f + 0xd4), 8); out(" lutmode "); outx(f[0x7e], 2); out(" mode "); outd(f[0xd8]);
         out(" d9 "); outd(f[0xd9]); out(" bufadr "); outx(ba, 8); out(" n "); outd(f[0x90] | f[0x91] << 8); out(" 94 "); outd(f[0x94]); out("\n");
-        if (!owner_va) { owner_va = ov; bufadr = ba; }
+        /* a real one: mode 1 (3D) or 2 (2D), d9 a flag; pointer tables and the GOT around the slots fail this */
+        if (no < 2 && (f[0xd8] == 1 || f[0xd8] == 2) && f[0xd9] <= 1) { own[no] = ov; ownbuf[no++] = ba; }
     }
-    out("OWNERS "); outd(owners); out("\n");
+    out("OWNERS "); outd(owners); out(" real "); outd(no); out("\n");
 
-    /* the object that owns it: CTX = r4, +8 = OWNER, +0 = ctrl (Level at +0x23), +12 = work (output slots at +0x8c8) */
-    if (owner_va) {
-        ul ctx[4]; int nc = scan_words(&owner_va, 1, ctx, 4, base);
+    /* the object that owns each: CTX = r4, +8 = OWNER, +0 = ctrl (Level at +0x23), +12 = work (output slots at +0x8c8) */
+    for (int o = 0; o < no; o++) {
+        ul ctx[6]; int nc = scan_words(&own[o], 1, ctx, 6, base), good = 0;
         for (int c = 0; c < nc; c++) {
             ul x = ctx[c] - 8, ctrl = rd32(pa2va(x)), work = rd32(pa2va(x + 12));
             u8 cb[0xa0], wb[0x10];
-            if (!mem_try(va2pa(ctrl), cb, sizeof cb) || !mem_try(va2pa(work) + 0x8a0, wb, sizeof wb)) continue;
-            out("CTX "); outx(x, 8); out(" ctrl "); outx(ctrl, 8); out(" work "); outx(work, 8);
-            out(" pingpong "); outd(cb[1]); out(" c2 "); outd(cb[2]); out(" c3 "); outd(cb[3]); out(" level "); outd(cb[0x23]);
-            out(" axis"); for (int i = 0x29; i <= 0x2f; i++) { out(" "); outd((signed char)cb[i]); }
-            out(" c99 "); outd(cb[0x99]); out(" state "); outd(wb[0]);
+            out("CAND "); outd(o); out(" "); outx(x, 8); out(" ctrl "); outx(ctrl, 8); out(" +4 "); outx(rd32(pa2va(x + 4)), 8);
+            out(" work "); outx(work, 8); out(" +16 "); outx(rd32(pa2va(x + 16)), 8); out(" +20 "); outx(rd32(pa2va(x + 20)), 8);
+            int cok = mem_try(va2pa(ctrl), cb, sizeof cb), wok = mem_try(va2pa(work) + 0x8a0, wb, sizeof wb);
+            out(cok ? "" : " ctrl-unreadable"); out(wok ? "\n" : " work-unreadable\n");
+            if (!wok) continue;
+            good++;
+            out("CTX "); outd(o); out(" "); outx(x, 8);
+            if (cok) {
+                out(" pingpong "); outd(cb[1]); out(" c2 "); outd(cb[2]); out(" c3 "); outd(cb[3]); out(" level "); outd(cb[0x23]);
+                out(" axis"); for (int i = 0x29; i <= 0x2f; i++) { out(" "); outd((signed char)cb[i]); }
+                out(" c99 "); outd(cb[0x99]);
+            } else out(" ctrl per call");
+            out(" state "); outd(wb[0]);
             out(" blkofs"); for (int i = 0; i < 7; i++) { out(" "); outd((short)(wb[2 + 2 * i] | wb[3 + 2 * i] << 8)); } out("\n");
-            static char sn[] = "slot0.bin";
+            static char sn[] = "slot00.bin";
             for (int s = 0; s < 2; s++) {
                 ul sv = work + 0x8c8 + s * SLOT_BYTES;
-                out("SLOT "); outd(s); out(" "); outx(sv, 8); out(sv == bufadr ? " current" : "");
+                out("SLOT "); outd(o); out(" "); outd(s); out(" "); outx(sv, 8); out(sv == ownbuf[o] ? " current" : "");
                 if (!mem_try(va2pa(sv), b, SLOT_BYTES)) { out(" unreadable\n"); continue; }
                 out(" fnv "); outx(fnv(b, SLOT_BYTES), 8); out("\n");
-                sn[4] = '0' + s; save(sn, b, SLOT_BYTES);
+                sn[4] = '0' + o; sn[5] = '0' + s; save(sn, b, SLOT_BYTES);
             }
-            break;
+            break;                                     /* the copies point at the same work */
         }
-        if (!nc) out("CTX none\n");
+        if (!good) { out("CTX "); outd(o); out(" none of "); outd(nc); out("\n"); }
     }
 
     /* the ISP side, read only: the enable register and each bank's first word */
