@@ -50,6 +50,7 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f)
 #define SYS_close 6
 #define SYS_fchmod 94
 #define SYS_llseek 140
+#define SYS_nanosleep 162
 #define SYS_mmap2 192
 #define SYS_getuid32 199
 
@@ -806,6 +807,118 @@ static void cmd_lutprobe(void)
     finish(owners ? "LUTPROBE ok" : "LUTPROBE partial", 0);
 }
 
+
+/*
+ * ---- luttrig / lutload: the 3D LUT experiment on the A6000 3.21 (RAM only; writes, unlike lutprobe) ----
+ *
+ * The LUT controller (VA 0x437a24fc) moves on to Create3DLUT only when its change check (0x437a1a7c) finds a control
+ * value that differs from the copy it cached in the work area. luttrig flips one cached byte (work+idx+0x8c4, the copy
+ * of ctrl+0x30), so the camera's next pass sees a change, writes the cache back itself and rebuilds the LUT from REF0.
+ * It then watches for 20 s and prints every change: the cache byte, the state (work+0x8a0), the owner's published slot
+ * (+0x8c, +0x90, +0x94), both slots and a bank word. When the camera never writes the cache back, luttrig puts the
+ * original byte back itself.
+ *
+ *   rlisp luttrig <dir>          trigger a rebuild with the tables as they are
+ *   rlisp lutload <dir> <file>   write <dir>/<file> (1215 int8 bytes, planes Y Cb Cr, each in [-64, 63]) into REF0,
+ *                                then trigger; the first lutload saves the camera's own REF0 to <dir>/orig0.bin.
+ *                                "lutload <dir> orig0.bin" puts the camera's own table back.
+ * Owner and work area are the ones lutprobe found (av-cam's .bss, fixed for this build); both are checked first.
+ */
+#define LUT_OWNER0 0x43ea0788UL
+#define LUT_CTX0 0x43ff3760UL
+
+static ul g_owner, g_work, g_ref0, g_idx;
+static void lut_check(void)
+{
+    read_body();
+    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("LUT REFUSE body", 2);
+    read_ram();
+    const struct body *same;
+    g_row = find_row(&same);
+    ul base = g_row ? find_base(g_row) : 0;
+    if (!g_row || !base) finish("LUT REFUSE sig", 2);
+    g_off = base - AV_VA;
+    for (int i = 0; i < 3; i++) {
+        u8 s[16];
+        if (!mem_try(va2pa(LUT_SIG[i].va), s, 16) || !bytes_eq(s, LUT_SIG[i].b, 16)) finish("LUT REFUSE build", 2);
+    }
+    g_ref0 = rd32(LUT_GOT[0].slot);
+    g_owner = LUT_OWNER0;
+    if (rd32(LUT_CTX0 + 8) != g_owner) finish("LUT REFUSE ctx", 2);
+    g_work = rd32(LUT_CTX0 + 12);
+    u8 o[0x100];
+    if (!mem_try(va2pa(g_owner), o, sizeof o)) finish("LUT REFUSE owner", 2);
+    if (le32(o + 0xd4) != g_ref0 || o[0xd8] != 1 || o[0x7e] != 0) finish("LUT REFUSE owner state", 2);
+    g_idx = o[5];
+    out("LUT owner "); outx(g_owner, 8); out(" work "); outx(g_work, 8); out(" ref0 "); outx(g_ref0, 8); out(" idx "); outd(g_idx); out("\n");
+}
+static void mem_put(ul pa, const void *b, ul n)
+{
+    if (!in_ram(pa, n)) fail("write outside System RAM");
+    mem_at(pa);
+    if (sc(SYS_write, g_mem, (long)b, n, 0, 0) != (long)n) fail("write /dev/mem");
+}
+static void nap_ms(long ms) { long t[2] = { ms / 1000, (ms % 1000) * 1000000L }; sc(SYS_nanosleep, (long)t, 0, 0, 0, 0); }
+
+struct lutsnap { ul cache, state, pub, n, p94, s0, s1, bank; };
+static void lut_snap(struct lutsnap *z, volatile ul *bank)
+{
+    static u8 b[SLOT_BYTES]; u8 o[0x98], w[0x10];
+    z->cache = mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1) ? w[0] : 0xffff;
+    z->state = mem_try(va2pa(g_work + 0x8a0), w, 1) ? w[0] : 0xffff;
+    if (mem_try(va2pa(g_owner), o, sizeof o)) { z->pub = le32(o + 0x8c); z->n = o[0x90] | o[0x91] << 8; z->p94 = o[0x94]; }
+    z->s0 = mem_try(va2pa(g_work + 0x8c8), b, SLOT_BYTES) ? fnv(b, SLOT_BYTES) : 0;
+    z->s1 = mem_try(va2pa(g_work + 0x8c8 + SLOT_BYTES), b, SLOT_BYTES) ? fnv(b, SLOT_BYTES) : 0;
+    z->bank = bank ? bank[0x200 >> 2] : 0;
+}
+static void lut_print(long ms, const struct lutsnap *z)
+{
+    out("T "); outd(ms); out(" cache "); outd(z->cache); out(" state "); outd(z->state); out(" pub "); outx(z->pub, 8);
+    out(" n "); outd(z->n); out(" 94 "); outd(z->p94); out(" s0 "); outx(z->s0, 8); out(" s1 "); outx(z->s1, 8);
+    out(" bank1 "); outx(z->bank, 8); out("\n");
+}
+static void lut_trigger(void)
+{
+    volatile ul *bank = mmio_ro(0xF3217000UL);
+    struct lutsnap a, z;
+    lut_snap(&a, bank); lut_print(0, &a);
+    u8 orig = (u8)a.cache, flip = orig ^ 1;
+    mem_put(va2pa(g_work + g_idx + 0x8c4), &flip, 1);
+    out("POKE "); outd(orig); out(" -> "); outd(flip); out("\n");
+    int restored = 0;
+    for (long ms = 50; ms <= 20000; ms += 50) {
+        nap_ms(50);
+        lut_snap(&z, bank);
+        if (z.cache != a.cache || z.state != a.state || z.pub != a.pub || z.n != a.n || z.p94 != a.p94 || z.s0 != a.s0
+            || z.s1 != a.s1 || z.bank != a.bank) { lut_print(ms, &z); a = z; }
+        if (z.cache == orig && !restored) { restored = 1; out("CACHE restored by the camera\n"); }
+    }
+    if (!restored) {
+        u8 now; mem_try(va2pa(g_work + g_idx + 0x8c4), &now, 1);
+        if (now == flip) { mem_put(va2pa(g_work + g_idx + 0x8c4), &orig, 1); out("CACHE put back by rlisp\n"); }
+        finish("LUT NOTRIGGER", 3);
+    }
+    finish("LUT TRIGGERED", 0);
+}
+static void cmd_luttrig(void) { lut_check(); lut_trigger(); }
+static void cmd_lutload(const char *name)
+{
+    static u8 cur[REF_BYTES], nw[REF_BYTES + 1];
+    lut_check();
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
+    out("REF0 now"); out_planes(cur);
+    if (read_file(path(g_dir, "orig0.bin"), nw, sizeof nw) != REF_BYTES) {
+        if (write_file(path(g_dir, "orig0.bin"), cur, REF_BYTES)) fail("save orig0.bin");
+        out("SAVED orig0.bin\n");
+    }
+    if (read_file(path(g_dir, name), nw, sizeof nw) != REF_BYTES) fail("table file missing or not 1215 bytes");
+    for (int i = 0; i < REF_BYTES; i++) { int v = (signed char)nw[i]; if (v < -64 || v > 63) fail("table value outside [-64, 63]"); }
+    mem_put(va2pa(g_ref0), nw, REF_BYTES);
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
+    out("REF0 new"); out_planes(cur);
+    lut_trigger();
+}
+
 void cmain(int argc, char **argv)
 {
     if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
@@ -826,6 +939,8 @@ void cmain(int argc, char **argv)
     else if (streq(op, "status")) cmd_status();
     else if (streq(op, "probe")) cmd_probe();
     else if (streq(op, "lutprobe")) cmd_lutprobe();
+    else if (streq(op, "luttrig")) cmd_luttrig();
+    else if (streq(op, "lutload") && argc > 3) cmd_lutload(argv[3]);
     fail("unknown command");
 }
 
