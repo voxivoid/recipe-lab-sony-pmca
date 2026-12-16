@@ -205,15 +205,34 @@ class ParamsWritesTest {
         assertEquals(0x0107073d, styleAdjSlot(R_CON, Recipes.MONO));
     }
 
-    @Test void aStyleTheBodyLacksHasNoSlotAndNeitherDoesAnotherRow() {
-        assertEquals(0, styleAdjSlot(R_CON, Recipes.NEUTRAL));
+    @Test void everyStyleTheNex6FirmwareListsHasItsOwnPosition() {
+        // order of the NEX-5R/5T/6 firmware table: menu order, then B&W and Sepia
+        int[] styles = {Recipes.STD, Recipes.VIVID, Recipes.NEUTRAL, Recipes.CLEAR, Recipes.DEEP, Recipes.LIGHT,
+                Recipes.PORTRAIT, Recipes.LANDSCAPE, Recipes.SUNSET, Recipes.NIGHT, Recipes.AUTUMN, Recipes.MONO, Recipes.SEPIA};
+        int[] pos = {0, 1, 9, 10, 11, 12, 5, 6, 7, 2, 3, 8, 4};
+        for (int i = 0; i < styles.length; i++)
+            assertEquals(ID_STYLE_ADJ + pos[i], styleAdjSlot(R_CON, styles[i]), "style " + styles[i]);
+    }
+
+    @Test void monochromeStylesHaveNoSaturationSlot() {
+        assertEquals(0, styleAdjSlot(R_SAT, Recipes.MONO));
+        assertEquals(0, styleAdjSlot(R_SAT, Recipes.SEPIA));
+        assertEquals(0x01070757, styleAdjSlot(R_SHARP, Recipes.MONO));
+        assertEquals(0x01070739, styleAdjSlot(R_CON, Recipes.SEPIA));
+    }
+
+    @Test void aStyleWithNoPositionHasNoSlotAndNeitherDoesAnotherRow() {
+        assertEquals(0, styleAdjSlot(R_CON, 99));
         assertEquals(0, styleAdjSlot(R_EV, Recipes.STD));
     }
 
-    @Test void onlyTheNex5tKeepsItsAdjustmentsPerStyle() {
+    @Test void onlyTheThreeNexBodiesKeepTheirAdjustmentsPerStyle() {
+        assertTrue(perStyleAdjust("NEX-5R"));
         assertTrue(perStyleAdjust("NEX-5T"));
+        assertTrue(perStyleAdjust("NEX-6"));
         assertFalse(perStyleAdjust("ILCE-6000"));
-        assertFalse(perStyleAdjust("NEX-5R"));   // not mapped: may differ
+        assertFalse(perStyleAdjust("ILCE-5000"));
+        assertFalse(perStyleAdjust("DSC-HX60"));
         assertFalse(perStyleAdjust(null));
     }
 
@@ -232,10 +251,10 @@ class ParamsWritesTest {
         assertEquals(Arrays.asList(w(styleAdjSlot(R_CON, cur[R_STYLE]), edit[R_CON])), writes(cur, edit, 0, true));
     }
 
-    @Test void onANex5tAStyleWithNoMappedSlotKeepsTheSharedOnes() {
+    @Test void onAPerStyleBodyAStyleWithNoMappedSlotKeepsTheSharedOnes() {
         int[] cur = factoryRows(), edit = cur.clone();
-        edit[R_STYLE] = Recipes.NEUTRAL; edit[R_SAT] = -1;
-        assertEquals(Arrays.asList(w(ID_STYLE, Recipes.NEUTRAL), w(ID_SAT, -1)), writes(cur, edit, 0, true));
+        edit[R_STYLE] = 99; edit[R_SAT] = -1;
+        assertEquals(Arrays.asList(w(ID_STYLE, 99), w(ID_SAT, -1)), writes(cur, edit, 0, true));
     }
 
     @Test void aPerStyleSlotIsNamedForItsRow() {

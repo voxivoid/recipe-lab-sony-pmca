@@ -620,7 +620,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (id == ISP || id == NO_SLOT) continue;       // the profile rows: below; LOOK has no slot
                 cur[i] = edit[i] = Params.fromStore(id, NativeBackup.readByte(id));
             }
-            for (int i = 1; i < N; i++) {                       // a NEX-5T shows the style's own adjustments (issue #174)
+            for (int i = 1; i < N; i++) {                       // a NEX-5R/5T/6 shows the style's own adjustments (issue #174)
                 int adj = perStyle ? Params.styleAdjSlot(i, cur[R_STYLE]) : 0;
                 if (adj != 0) cur[i] = edit[i] = Params.fromStore(adj, NativeBackup.readByte(adj));
             }
