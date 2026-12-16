@@ -919,6 +919,88 @@ static void cmd_lutload(const char *name)
     lut_trigger();
 }
 
+/*
+ * ---- matprobe: read only, the Creative Style base matrices (A6000 3.21) ----
+ * Backup.bin holds ten 3x3 Q10 matrices, 0x12 bytes each, Standard first (1292 -180 -88 / -44 1340 -272 / -24 -108
+ * 1156). matprobe finds the RAM copies by the first two entries, prints all ten, and the live ISP matrix.
+ */
+static const short MAT_HEAD[18] = { 1292, -180, -88, -44, 1340, -272, -24, -108, 1156,
+                                    1292, -180, -88, -44, 1400, -332, -24, -108, 1156 };
+static void cmd_matprobe(void)
+{
+    static u8 buf[0x10000 + 64];
+    read_body();
+    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("MAT REFUSE body", 2);
+    read_ram();
+    const struct body *same;
+    g_row = find_row(&same);
+    ul base = g_row ? find_base(g_row) : 0;
+    if (!g_row || !base) finish("MAT REFUSE sig", 2);
+    g_off = base - AV_VA;
+    int nf = 0;
+    for (int r = 0; r < g_nram && nf < 8; r++) {
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+        for (ul pa = lo & ~0xffffUL; pa <= hi && nf < 8; pa += 0x10000) {
+            if (pa < lo || pa + 0x10000 + 63 > hi || !mem_try(pa, buf, 0x10000 + 36)) continue;
+            for (ul i = 0; i < 0x10000 && nf < 8; i += 2) {
+                if (!bytes_eq(buf + i, (const u8 *)MAT_HEAD, 36)) continue;
+                ul at = pa + i; u8 t[10 * 0x12];
+                nf++;
+                out("MATTAB "); outx(at, 8); out(" va "); outx(pa2va(at), 8); out("\n");
+                if (!mem_try(at, t, sizeof t)) continue;
+                for (int k = 0; k < 10; k++) {
+                    out("  "); outd(k);
+                    for (int j = 0; j < 9; j++) { out(" "); outd((short)(t[k * 0x12 + 2 * j] | t[k * 0x12 + 2 * j + 1] << 8)); }
+                    out("\n");
+                }
+            }
+        }
+    }
+    out("MATTABS "); outd(nf); out("\n");
+    volatile ul *e = mmio_ro(0xF3215000UL);
+    if (e) { out("ISP matrix"); for (int i = 0; i < 9; i++) { out(" "); outd(s16(e[(0x50c >> 2) + i])); } out("\n"); }
+    finish("MATPROBE ok", 0);
+}
+
+/*
+ * matload <dir> <file>: write <dir>/<file> (10 entries x 9 s16 = 180 bytes, each row summing to 1024 +-16) over the RAM
+ * copy of the Creative Style base matrices; the first matload saves the camera's own to <dir>/matorig.bin. The camera
+ * picks the new entry up at its next style event (a style round trip) and saves the table to Backup.bin at power-off:
+ * "matload <dir> matorig.bin", a style round trip and a normal power-off put the camera's own back.
+ */
+#define MAT_BYTES (10 * 0x12)
+static void cmd_matload(const char *name)
+{
+    static u8 cur[MAT_BYTES], nw[MAT_BYTES + 1];
+    read_body();
+    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("MAT REFUSE body", 2);
+    read_ram();
+    const struct body *same;
+    g_row = find_row(&same);
+    ul base = g_row ? find_base(g_row) : 0;
+    if (!g_row || !base) finish("MAT REFUSE sig", 2);
+    g_off = base - AV_VA;
+    ul pa = va2pa(0x43f78e1aUL);
+    if (!mem_try(pa, cur, MAT_BYTES)) fail("read table");
+    /* the table is where matprobe found it: entry 0 Standard's own, or ours from an earlier matload */
+    static u8 saved[MAT_BYTES + 1];
+    int have = read_file(path(g_dir, "matorig.bin"), saved, sizeof saved) == MAT_BYTES;
+    if (!bytes_eq(cur + 0x12, (const u8 *)MAT_HEAD + 0x12, 0x12) || (!have && !bytes_eq(cur, (const u8 *)MAT_HEAD, 0x12)))
+        finish("MAT REFUSE table", 2);
+    if (!have) { if (write_file(path(g_dir, "matorig.bin"), cur, MAT_BYTES)) fail("save matorig.bin"); out("SAVED matorig.bin\n"); }
+    if (read_file(path(g_dir, name), nw, sizeof nw) != MAT_BYTES) fail("table file missing or not 180 bytes");
+    for (int k = 0; k < 10; k++)
+        for (int r = 0; r < 3; r++) {
+            long sum = 0;
+            for (int c = 0; c < 3; c++) { short v = (short)(nw[k * 0x12 + 6 * r + 2 * c] | nw[k * 0x12 + 6 * r + 2 * c + 1] << 8); if (v < -4096 || v > 4096) fail("coefficient out of range"); sum += v; }
+            if (sum < 1024 - STOCK_SLACK || sum > 1024 + STOCK_SLACK) fail("a row does not sum to 1024");
+        }
+    mem_put(pa, nw, MAT_BYTES);
+    if (!mem_try(pa, cur, MAT_BYTES) || !bytes_eq(cur, nw, MAT_BYTES)) fail("table readback");
+    out("MAT 0"); for (int j = 0; j < 9; j++) { out(" "); outd((short)(cur[2 * j] | cur[2 * j + 1] << 8)); } out("\n");
+    finish("MATLOAD ok", 0);
+}
+
 void cmain(int argc, char **argv)
 {
     if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
@@ -940,6 +1022,8 @@ void cmain(int argc, char **argv)
     else if (streq(op, "probe")) cmd_probe();
     else if (streq(op, "lutprobe")) cmd_lutprobe();
     else if (streq(op, "luttrig")) cmd_luttrig();
+    else if (streq(op, "matprobe")) cmd_matprobe();
+    else if (streq(op, "matload") && argc > 3) cmd_matload(argv[3]);
     else if (streq(op, "lutload") && argc > 3) cmd_lutload(argv[3]);
     fail("unknown command");
 }
