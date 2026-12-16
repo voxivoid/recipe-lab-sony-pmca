@@ -890,7 +890,7 @@ static void lut_trigger(void)
         nap_ms(50);
         lut_snap(&z, bank);
         if (z.cache != a.cache || z.state != a.state || z.pub != a.pub || z.n != a.n || z.p94 != a.p94 || z.s0 != a.s0
-            || z.s1 != a.s1 || z.bank != a.bank) { lut_print(ms, &z); a = z; }
+            || z.s1 != a.s1 || (z.bank | 1) != (a.bank | 1)) { lut_print(ms, &z); a = z; }   /* the readback flickers in bit 0 */
         if (z.cache == orig && !restored) { restored = 1; out("CACHE restored by the camera\n"); }
     }
     if (!restored) {
