@@ -647,7 +647,8 @@ static void out_planes(const u8 *b)
     out(" fnv "); outx(fnv(b, REF_BYTES), 8); out("\n");
 }
 
-/* every 4-byte-aligned word in the window equal to one of want[0..n): up to max hits (PAs) */
+/* every 4-byte-aligned word in the window equal to one of want[0..n), or with n < 0 in [want[0], want[1]): up to max
+ * hits (PAs) */
 static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
 {
     static u8 buf[0x10000];
@@ -658,6 +659,7 @@ static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
             if (pa < lo || pa + 0xffff > hi || !mem_try(pa, buf, 0x10000)) continue;
             for (ul i = 0; i < 0x10000 && k < max; i += 4) {
                 ul w = le32(buf + i);
+                if (n < 0) { if (w >= want[0] && w < want[1]) hit[k++] = pa + i; continue; }
                 for (int j = 0; j < n; j++) if (w == want[j]) { hit[k++] = pa + i; break; }
             }
         }
@@ -759,6 +761,38 @@ static void cmd_lutprobe(void)
             break;                                     /* the copies point at the same work */
         }
         if (!good) { out("CTX "); outd(o); out(" none of "); outd(nc); out("\n"); }
+        if (good) {
+            /* who points at the output slots (the bank writer's source, the per-frame descriptor): 32 bytes around each */
+            ul sw[2] = { rd32(pa2va(ctx[0] - 8 + 12)) + 0x8c8, rd32(pa2va(ctx[0] - 8 + 12)) + 0x8c8 + 2 * SLOT_BYTES }, sh[16];
+            int ns = scan_words(sw, -1, sh, 16, base);
+            for (int i = 0; i < ns; i++) {
+                u8 z[0x40];
+                out("SLOTREF "); outx(sh[i], 8); out(" va "); outx(pa2va(sh[i]), 8); out(" -> "); outx(rd32(pa2va(sh[i])), 8);
+                if (mem_try(sh[i] - 0x20, z, sizeof z)) { out(" ctx "); outhex(z, sizeof z); }
+                out("\n");
+            }
+            out("SLOTREFS "); outd(ns); out("\n");
+            /* copies of slot 0 elsewhere: its first 32 non-zero bytes, at any 4-byte-aligned place */
+            static u8 sl[SLOT_BYTES], cb2[0x10000 + 64];
+            ul so = 0, sva = sw[0];
+            if (mem_try(va2pa(sva), sl, SLOT_BYTES)) {
+                while (so + 32 <= SLOT_BYTES && !(sl[so] | sl[so + 1] | sl[so + 2])) so += 4;
+                int nf = 0;
+                for (int r = 0; r < g_nram && nf < 12; r++) {
+                    ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+                    for (ul pa = lo & ~0xffffUL; pa <= hi && nf < 12; pa += 0x10000) {
+                        if (pa < lo || pa + 0x10000 + 31 > hi || !mem_try(pa, cb2, 0x10000 + 32)) continue;
+                        for (ul i = 0; i < 0x10000 && nf < 12; i += 4) {
+                            if (cb2[i] != sl[so] || !bytes_eq(cb2 + i, sl + so, 32)) continue;
+                            ul at = pa + i - so;
+                            u8 full[SLOT_BYTES]; int same = mem_try(at, full, SLOT_BYTES) && bytes_eq(full, sl, SLOT_BYTES);
+                            out("COPY "); outx(at, 8); out(" va "); outx(pa2va(at), 8); out(same ? " full\n" : " partial\n"); nf++;
+                        }
+                    }
+                }
+                out("COPIES "); outd(nf); out(" at +"); outd(so); out("\n");
+            }
+        }
     }
 
     /* the ISP side, read only: the enable register and each bank's first word */
