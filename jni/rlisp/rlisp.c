@@ -957,6 +957,13 @@ static void cmd_matprobe(void)
         }
     }
     out("MATTABS "); outd(nf); out("\n");
+    u8 f[10 * 0x12];
+    if (mem_try(va2pa(0x43f78e1aUL), f, sizeof f))
+        for (int k = 0; k < 10; k++) {
+            out("FIX "); outd(k);
+            for (int j = 0; j < 9; j++) { out(" "); outd((short)(f[k * 0x12 + 2 * j] | f[k * 0x12 + 2 * j + 1] << 8)); }
+            out("\n");
+        }
     volatile ul *e = mmio_ro(0xF3215000UL);
     if (e) { out("ISP matrix"); for (int i = 0; i < 9; i++) { out(" "); outd(s16(e[(0x50c >> 2) + i])); } out("\n"); }
     finish("MATPROBE ok", 0);
