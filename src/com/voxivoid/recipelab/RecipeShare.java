@@ -70,7 +70,7 @@ public final class RecipeShare {
     /** The link for {@code r}: version 2 with a picture profile, else version 1; null when its name or a value is one a recipe cannot hold. */
     public static String encode(Recipes.Recipe r) {
         String name = r.name == null ? "" : r.name.trim();
-        if (CustomRecipes.problem(r) != null || !nameOk(name)) return null;
+        if (CustomRecipes.problem(r) != null || !nameOk(name) || r.hasMix()) return null;   // a share code has no colour mixer
         int style = styleCode(r.style);
         if (style < 0) return null;
         IspProfiles.Look l = r.hasProfile() ? r.look.normal() : null;

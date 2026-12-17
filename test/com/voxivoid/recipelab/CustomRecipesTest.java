@@ -99,7 +99,7 @@ class CustomRecipesTest {
     @Test void aFileWithoutAFormatIsFormatOne() { assertEquals("Old", parse("name: Old\nstyle: mono").name); }
 
     @Test void aNewerFormatIsSkippedNotHalfRead() {
-        assertEquals("made by a newer Recipe Lab (format 4): update the app", error("format: 4\nname: Future\nstyle: mono"));
+        assertEquals("made by a newer Recipe Lab (format 5): update the app", error("format: 5\nname: Future\nstyle: mono"));
     }
 
     @Test void aFormatThatIsNotANumberIsRefused() {
@@ -107,9 +107,9 @@ class CustomRecipesTest {
         assertEquals("format: 0 is not allowed", error("format: 0\nname: x"));
     }
 
-    @Test void aRecipeWithAProfileIsWrittenInTheNewestFormat() {
+    @Test void aRecipeWithAProfileIsWrittenInFormat3() {
         Recipes.Recipe r = CustomRecipes.renamed(Recipes.ALL[Fixtures.indexOf("S-Log3")], "x");
-        assertTrue(RecipeFormats.write(r, null).contains("\nformat: " + RecipeFormats.current().version() + "\n"));
+        assertTrue(RecipeFormats.write(r, null).contains("\nformat: 3\n"));
     }
 
     @Test void aRecipeWithoutOneStaysFormat2ForAppsThatPredateProfiles() {

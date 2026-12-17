@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 
 /**
- * The protocol 7 HTTP server: blocking sockets, one thread per connection (at most {@link #MAX_CONNECTIONS}), one
+ * The protocol 8 HTTP server: blocking sockets, one thread per connection (at most {@link #MAX_CONNECTIONS}), one
  * response per connection, files streamed in {@link Protocol#BUFFER_SIZE} chunks and never held in memory.
  *
  * <pre>
