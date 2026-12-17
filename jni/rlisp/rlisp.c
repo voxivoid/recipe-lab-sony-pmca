@@ -575,6 +575,8 @@ static void probe_scan(const struct body *r)
 }
 
 static void lut_census(ul base);
+/* av-cam's load PA in every CXD90014 updater read (13 bodies): the census's base on a body with no row yet */
+#define LUT_BASE_GUESS 0x83541000UL
 /* read only: never writes the setters or the ISP, never drops stop */
 static void cmd_probe(void)
 {
@@ -590,6 +592,7 @@ static void cmd_probe(void)
     if (!g_row) {
         out(same ? "ROW fw-differs want " : "ROW none\n"); if (same) { out(same->fw); out("\n"); }
         probe_scan(0);
+        lut_census(LUT_BASE_GUESS);                       /* no row: the base every CXD90014 updater loads av-cam at */
         finish("PROBE fail", 0);
     }
     ul base;
@@ -599,7 +602,7 @@ static void cmd_probe(void)
     out(g_row->enabled ? "ROW enabled\n" : "ROW disabled\n");
     out("ROW off "); outx(g_row->off[0], 6); out(" "); outx(g_row->off[1], 6); out(" guess "); outx(g_row->base, 8); out("\n");
     out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
-    if (!base) { probe_scan(g_row); finish("PROBE fail", 0); }
+    if (!base) { probe_scan(g_row); lut_census(g_row->base); finish("PROBE fail", 0); }   /* the row's guess */
     if (base) {
         int st[2];
         for (int i = 0; i < 2; i++) {
