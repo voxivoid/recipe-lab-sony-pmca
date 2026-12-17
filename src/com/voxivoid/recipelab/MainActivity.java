@@ -1273,8 +1273,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         return d == null ? null : new File(d, "PROBE");
     }
 
-    /** polls (of 250 ms) the probe gets: a body with no usable row scans all its RAM, which takes a while (60 s) */
-    private static final int PROBE_POLLS = 240;
+    /**
+     * polls (of 250 ms) the probe gets (120 s): a body with no usable row scans all its RAM, and the 3D LUT census reads
+     * av-cam's RAM through /dev/mem, which on an A6000 takes tens of seconds a pass
+     */
+    private static final int PROBE_POLLS = 480;
 
     /**
      * Starts the read-only probe the bug report carries (rlisp probe: which row this camera is, where av-cam sits, the
