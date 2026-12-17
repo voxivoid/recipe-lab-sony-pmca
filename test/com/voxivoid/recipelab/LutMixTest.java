@@ -188,6 +188,18 @@ class LutMixTest {
         assertEquals("tone-whites", LutMix.key(28));
     }
 
+    @Test void turningMixOffClearsTheMix() {
+        int[] m = zero(); m[1] = 20; m[25] = 7;
+        int[] rows = new int[Params.N];
+        Params.loadMix(m, rows);
+        Params.step(rows, Params.R_MIX, +1, 0);
+        assertEquals(LutMix.SEL_OFF, rows[Params.R_MIX]);
+        assertArrayEquals(zero(), Params.mixOf(rows), "off: every colour and tone back to zero");
+        Params.step(rows, Params.R_MIX, +1, 0);
+        assertEquals(LutMix.SEL_ON, rows[Params.R_MIX]);
+        assertArrayEquals(zero(), Params.mixOf(rows), "on again starts from zero");
+    }
+
     @Test void aStoredMixLoadedAtStartShowsMixOn() {
         int[] m = zero(); m[1] = 20; m[25] = 7;
         int[] rows = new int[Params.N];

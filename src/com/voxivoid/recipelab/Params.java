@@ -64,7 +64,8 @@ final class Params {
     static final int R_LOOK = 25;
     /**
      * The colour mixer and tone rows ({@link LutMix}): the camera's 3D LUT, written by the root helper like the profile.
-     * R_MIX shows or hides the chips after it (on or off; the mix applies either way); a band's hue, saturation
+     * R_MIX shows the chips after it; turning it off clears the mix (the camera's own LUT again), and a stored mix that
+     * changes anything loads with it on; a band's hue, saturation
      * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot and
      * are never dirty: a change goes to the LUT at once and is kept ({@link #mixOf}).
      */
@@ -652,6 +653,7 @@ final class Params {
         if (isChoice(row)) { int n = ROW_MAX[row] - ROW_MIN[row] + 1; edit[row] = ROW_MIN[row] + ((edit[row] - ROW_MIN[row] + n + dir) % n); }   // choices wrap around
         else edit[row] = clamp(edit[row] + dir, ROW_MIN[row], ROW_MAX[row]);                                                                  // numbers clamp
         if (row == R_GAMMA) edit[R_GAMUT] = IspProfiles.defaultGamut(edit[R_GAMMA]);
+        if (row == R_MIX && edit[R_MIX] == LutMix.SEL_OFF) putMix(null, edit);   // MIX off clears the mix: the camera's own colours again
         if (row == R_QUAL && edit[R_QUAL] == Q_RAW) edit[R_QUAL] = dir > 0 ? Q_RAWJPG : Q_STD;   // RAW alone is not offered
         return row == R_QUAL;
     }

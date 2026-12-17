@@ -1,5 +1,5 @@
 New
-- A6000 (firmware 3.21): a colour mixer. Turn MIX on to change the hue, saturation and brightness of eight colours, and the brightness of blacks, shadows, midtones, highlights and whites. The change shows at once and is kept in a custom recipe. Recipes with a mixer need the latest Recipe Lab Studio to sync, and cannot be shared as a QR code yet. Only the A6000 on firmware 3.21 can use it.
+- A6000 (firmware 3.21): a colour mixer. Turn MIX on to change the hue, saturation and brightness of eight colours, and the brightness of blacks, shadows, midtones, highlights and whites. The change shows at once and is kept in a custom recipe. Turning MIX off clears every change and brings back the camera's own colours. Recipes with a mixer need the latest Recipe Lab Studio to sync, and cannot be shared as a QR code yet. Only the A6000 on firmware 3.21 can use it.
 
 Fixed
 - Turning the wheel or dial fast no longer keeps scrolling after you stop, on the main screen, in the recipe list and while changing a value. The list now stops with your hand, turning back answers at once, and the live view takes the look a moment after the wheel rests. Not tried on a camera yet.
