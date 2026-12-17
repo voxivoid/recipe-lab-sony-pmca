@@ -64,6 +64,7 @@ UNITS=(
   src/com/voxivoid/recipelab/DevTools.java
   src/com/voxivoid/recipelab/IspProfiles.java
   src/com/voxivoid/recipelab/LutMix.java
+  src/com/voxivoid/recipelab/LutTest.java
   src/com/voxivoid/recipelab/IspBodies.java
   src/com/voxivoid/recipelab/Keys.java
   src/com/voxivoid/recipelab/KeyProbe.java
