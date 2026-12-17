@@ -910,6 +910,17 @@ static void census_work(struct census_obj *c, int fill)
         if (!fill) { out("LIVE work+"); outx(LUT_WORKWIN[i][0], 3); census_diff(" ", c->work + LUT_WORKWIN[i][0], dst, tmp, LUT_WORKWIN[i][1]); }
     }
 }
+/* the av-cam build the mixer writes to (lut_check's body and code signatures), g_off set: its REF0 at STATIC may be
+ * mixed, so not stock there doesn't mean moved */
+static int lut_mixer_build(void)
+{
+    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) return 0;
+    for (int i = 0; i < 3; i++) {
+        u8 s[16];
+        if (!mem_try(va2pa(LUT_SIG[i].va), s, 16) || !bytes_eq(s, LUT_SIG[i].b, 16)) return 0;
+    }
+    return 1;
+}
 static void lut_census(ul base)
 {
     static u8 buf[0x10000 + 16], ref[REF_BYTES];
@@ -921,7 +932,7 @@ static void lut_census(ul base)
     long fd = sc(SYS_open, (long)path(g_dir, "lut.new"), 1 | 0100 | 01000, 0666, 0, 0);
     if (fd < 0) { out("LUT census cannot write\n"); return; }
     long keep = g_log, t0 = now_ms(); g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
-    int stock_static = 0;
+    int have_static = 0;
     g_off = base - AV_VA;
     g_window = LUT_CENSUS_WINDOW;
     out("LUT census base "); outx(base, 8); out(" off "); outx(g_off, 8); out(" window "); outx(g_window, 8); out("\n");
@@ -934,13 +945,15 @@ static void lut_census(ul base)
         if (!mem_try(va2pa(va), ref, REF_BYTES)) { out(" unreadable\n"); break; }
         ul h = fnv(ref, REF_BYTES);
         out(" fnv "); outx(h, 8); out(lut_stock(h) ? " stock" : ""); out_planes(ref);
-        hits[nh++] = va; stock_static = lut_stock(h);
+        hits[nh++] = va; have_static = lut_stock(h) || lut_mixer_build();
         break;
     }
 
-    /* the camera's REF0 when the static address doesn't hold a stock table: a stock table's anchor at any byte, then the
+    /* the camera's REF0 when the static address doesn't hold it: no address for this body, unreadable, or not stock on a
+     * build the mixer doesn't know (another av-cam build moves the table). On the mixer's own build a REF0 that isn't
+     * stock is the mix, so no scan: a report with MIX on stays fast. Else a stock table's anchor at any byte, then the
      * whole table read back and hashed (a byte-wise pass; /dev/mem reads of av-cam's RAM are slow, so only when needed) */
-    for (int r = 0; r < g_nram && nh < 4 && !stock_static; r++) {
+    for (int r = 0; r < g_nram && nh < 4 && !have_static; r++) {
         ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + g_window - 1 ? g_ram[r][1] : base + g_window - 1;
         for (ul pa = lo & ~0xffffUL; pa <= hi && nh < 4; pa += 0x10000) {
             if (pa < lo || pa + 0x10000 + 15 > hi || !mem_try(pa, buf, 0x10000 + 16)) continue;
