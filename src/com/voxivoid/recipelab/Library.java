@@ -16,13 +16,18 @@ final class Library {
     static final int BASE = Recipes.ALL.length;
 
     private final List<CustomRecipes.Entry> custom = new ArrayList<CustomRecipes.Entry>();
+    private int revision;
 
     /** replaces the custom recipes, keeping them A to Z */
     void set(List<CustomRecipes.Entry> entries) {
         custom.clear();
         custom.addAll(entries);
         CustomRecipes.sort(custom);
+        revision++;
     }
+
+    /** bumped on every {@link #set}: what caches text by recipe index knows the table moved under it */
+    int revision() { return revision; }
 
     /** the table recipe a saved index names; one past the table's end (its recipe was removed) is the factory look */
     static int restoredIndex(int saved) { return saved >= 0 && saved < BASE ? saved : 0; }

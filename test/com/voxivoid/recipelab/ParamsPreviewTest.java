@@ -15,6 +15,52 @@ class ParamsPreviewTest {
         return preview(staged(Fixtures.recipe(recipe), factoryRows(), baseQuality));
     }
 
+    @Test void retryOnlyActiveLookControlsNotMovieExposureOrFileSettings() {
+        Map<String,String> wanted = previewOf("FACTORY (ST)", Q_FINE);
+        Map<String,String> got = new java.util.HashMap<String,String>(wanted);
+        got.put("scene-mode", "auto"); got.put("color-mode", "mono"); got.remove("storage-fmt");
+        got.remove("picture-effect");  // no active effect requested; absent off is harmless
+        assertEquals(java.util.Collections.singletonMap("color-mode", "standard"), droppedLook(wanted, got));
+        wanted.put("picture-effect", "toy-camera");
+        assertEquals(java.util.Collections.singletonMap("picture-effect", "toy-camera"), droppedLook(wanted, got));
+        got.put("picture-effect", "toy-camera");
+        assertTrue(droppedLook(wanted, got).isEmpty(), "an effect owns the image instead of Creative Style");
+    }
+
+    @Test void movieKeepsLookAndLeavesStillsAndManualExposureAlone() {
+        int[] edit = staged(Fixtures.recipe("Acros"), factoryRows(), Q_FINE);
+        Map<String,String> p = moviePreview(edit);
+        assertEquals("picture-effect", p.keySet().iterator().next());
+        assertEquals("mono", p.get("color-mode"));
+        assertTrue(p.containsKey("whitebalance"));
+        for (String k : new String[] {"jpeg-quality", "storage-fmt", "scene-mode", "exposure-compensation", "saturation"})
+            assertFalse(p.containsKey(k), k);
+        Map<String,String> effect = moviePreview(staged(Fixtures.recipe("Acros +R (red filter)"), factoryRows(), Q_FINE));
+        assertNotEquals("off", effect.get("picture-effect"));
+        assertFalse(effect.containsKey("color-mode"));
+    }
+
+    @Test void moviePreviewUsesOnlyTheSettledBrowserHighlight() {
+        BrowserWheel wheel = new BrowserWheel();
+        int[] live = factoryRows();
+        wheel.opened();
+        for (String name : new String[] {"Acros +R (red filter)", "Acros"}) {
+            int[] highlight = wheel.stage(live);
+            int[] next = staged(Fixtures.recipe(name), highlight, Q_FINE);
+            System.arraycopy(next, 0, highlight, 0, next.length);
+            assertEquals("standard", moviePreview(live).get("color-mode"));
+        }
+        assertTrue(wheel.settle(live));
+        Map<String, String> wanted = moviePreview(live);
+        assertEquals("mono", wanted.get("color-mode"));
+        assertEquals("off", wanted.get("picture-effect"));
+        Map<String, String> fallback = movieLookOnly(live, wanted);
+        assertEquals("mono", fallback.get("color-mode"));
+        assertFalse(fallback.containsKey("whitebalance"));
+        assertFalse(fallback.containsKey("dro-mode"));
+        assertFalse(wheel.settle(live));
+    }
+
     @Test void factoryLook() {
         Map<String, String> p = previewOf("FACTORY (ST)", Q_FINE);
         assertEquals("standard", p.get("color-mode"));

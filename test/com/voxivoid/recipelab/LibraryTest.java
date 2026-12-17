@@ -9,6 +9,14 @@ import org.junit.jupiter.api.Test;
 class LibraryTest {
     private static final int LAST_BUILT_IN = Library.BASE - 1;
 
+    @Test void replacingACardWithTheSameCountInvalidatesIndexedNames() {
+        Library lib = FavoritesTest.custom("Old");
+        int revision = lib.revision();
+        lib.set(Arrays.asList(FavoritesTest.custom("New").entry(Library.BASE)));
+        assertNotEquals(revision, lib.revision());
+        assertEquals("New", lib.get(Library.BASE).name);
+    }
+
     @Test void withoutCustomRecipesItIsTheTable() {
         Library lib = new Library();
         assertEquals(Recipes.ALL.length, Library.BASE);

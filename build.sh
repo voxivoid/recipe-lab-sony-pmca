@@ -3,6 +3,7 @@
 # Keep the two in step: build.cmd is the Windows path and the two must produce the same APK.
 #
 #   ./build.sh              -> RecipeLab.apk at X.Y.Z-dev.N
+#   ./build.sh -r           -> same, and -B to ndk-build: rebuild the native lib even when its stamps say nothing changed
 #   RELEASE=1 ./build.sh    -> RecipeLab.apk at X.Y.Z (tag must match the manifest)
 #
 # Toolchain (override via environment):
@@ -43,10 +44,13 @@ trap restore_errno EXIT
 . tools/version.sh
 echo "building $VERSION_NAME (versionCode $VERSION_CODE)"
 
+NDK_EXTRA=""
+[ "${1:-}" = "-r" ] && NDK_EXTRA="-B"          # rebuild the native lib even when its stamps say nothing changed
+
 echo "[0/7] ndk-build (armeabi, android-14 headers, runs on Android 2.3.7)"
 "$ANDROID_NDK/ndk-build" NDK_PROJECT_PATH="$ROOT" APP_BUILD_SCRIPT="$ROOT/jni/Android.mk" \
   NDK_APPLICATION_MK="$ROOT/jni/Application.mk" NDK_LIBS_OUT="$ROOT/out/libs" \
-  NDK_OUT="$ROOT/out/obj" -j"$(nproc 2>/dev/null || echo 4)"
+  NDK_OUT="$ROOT/out/obj" $NDK_EXTRA -j"$(nproc 2>/dev/null || echo 4)"
 
 rm -rf out/gen out/classes out/dex out/apklib
 mkdir -p out/gen out/classes out/dex out/apklib/lib/armeabi

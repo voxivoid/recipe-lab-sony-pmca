@@ -1,5 +1,15 @@
+New
+- If recipes look the same in Movie M, try holding MENU → Developer → Movie live view. This option is off by default. While it is on, you can preview looks but cannot take photos or record video in the app.
+
+Changed
+- The brand and recipe list now has a solid dark background. The live view no longer shows through it.
+
 Fixed
-- Turning the wheel or dial fast no longer keeps scrolling after you stop, on the main screen, in the recipe list and while changing a value. The list now stops with your hand, turning back answers at once, and the live view takes the look a moment after the wheel rests. Not tried on a camera yet.
+- Fast wheel turns no longer keep scrolling after you stop. On the main screen and while changing a value, the preview updates a moment after the wheel rests.
+- In the brand and recipe list (Fn or Browse recipes), the wheel moves the highlight. The preview updates when you close the list or press the shutter to take a photo.
+- The app reapplies the recipe when live view starts and warns you if the camera still reports a different look.
 
 Please try
-- Spin the wheel fast through the recipes, on the main screen and in the recipe list: it should stop as soon as you do, turning back should move the other way at once, and the live view should show the recipe you stopped on. Take a picture right after a turn and check it has the look on screen.
+- Any body with a control wheel: open the list, scroll fast both ways, flip direction mid-scroll, then press centre right after a fast scroll. The highlight should keep up with the wheel, and the picked recipe should be the one that was highlighted.
+- With Movie live view off, take a photo right after a turn on the main screen and in the list. Check that each photo has the highlighted look.
+- On an A6300, compare Factory and Acros in P and Movie M with Picture Profile off. Does turning on Movie live view make the difference visible in Movie M?

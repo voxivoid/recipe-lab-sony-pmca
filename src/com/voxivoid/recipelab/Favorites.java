@@ -171,6 +171,14 @@ final class Favorites {
         return lib.isCustom(recipe) ? CUSTOM : Recipes.ALL[recipe].group;
     }
 
+    /** After a card reload the restored recipe may be outside the old group. Only the
+     * brand column can stay on an empty group, where there is nothing to pick. */
+    static int resumedGroup(int group, int column, int recipe, List<Integer> favs, Library lib, int wheel) {
+        if (positionIn(group, recipe, favs, lib) >= 0) return group;
+        if (column == Params.COL_GROUPS && !hasRecipes(group, favs, lib)) return group;
+        return openingGroup(favs, recipe, lib, wheel);
+    }
+
     /** the group's name as the brand column shows it, in the display language */
     static String groupName(int group) {
         return group == ALL ? Lang.t("group_all") : group == GROUP ? Lang.t("group_favorites") : Recipes.groupLabel(group);

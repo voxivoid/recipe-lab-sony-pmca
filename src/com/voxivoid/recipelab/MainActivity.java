@@ -143,6 +143,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // the live-preview parameters last given to this camera object: a step that leaves them as they are (a profile chip)
     // costs no camera round trip. Null after the camera is opened again or the store is written
     private Map<String, String> previewSent;
+    private String previewPartial = "";
+    private boolean moviePreview, previewStarted;
+    private String movieReadback = "";
     private final Runnable ispPoll = new Runnable() { public void run() { ispCheck(); } };
     private String ispModel, ispFw;                             // this camera, as IspBodies and the helper's body file know it
     private int probePolls, probeResends;
@@ -190,6 +193,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final TextView[] actionBtn = new TextView[4];
     private int browserCol = COL_RECIPES;                 // browser: Params.COL_GROUPS or COL_RECIPES
     private int browserGroup = 0;                     // browser: the group the brand column is on — Favorites.ALL, .GROUP, .CUSTOM or a brand
+    private final BrowserWheel browserWheel = new BrowserWheel();   // the browser's wheel steps the camera has not caught up with
+    private BrowserTiming browserTiming;                    // what a burst of those steps cost: the view's capture, so steps and frames land on one object
     private int wheelGroup = Favorites.ALL;          // the group the wheel loops through: where the last recipe was picked (issue #155)
     private int lastChip = 0;                         // chip to return to when leaving the recipe line
     private final int[] cur = new int[N], edit = new int[N];
@@ -205,6 +210,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         setContentView(R.layout.main);
         CardGuard.open(cardRoot());                              // before anything can write to the card (issue #130)
         prefs = getPreferences(MODE_PRIVATE);
+        moviePreview = prefs.getBoolean("moviePreview", false);
         recipe = Library.restoredIndex(prefs.getInt("recipe", 0));
         favStored = prefs.getString(Favorites.PREF, "");
         favs = Favorites.decode(favStored, library);
@@ -221,6 +227,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         ispModel = KeyProbe.prop("model.name"); ispFw = KeyProbe.firmware();
         panel = findViewById(R.id.panel);
         picker = (PickerView) findViewById(R.id.picker);
+        browserTiming = picker.timing();
         chipScroll = (HorizontalScrollView) findViewById(R.id.chipscroll);
         name = (TextView) findViewById(R.id.name);
         nameOriginal = (TextView) findViewById(R.id.name_original);
@@ -490,6 +497,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         reloadCustoms();                                         // the card may have been edited over USB, or swapped
         int last = library.indexOfCustom(prefs.getString("customRecipe", null));
         if (last >= 0) recipe = last;
+        if (overlay == OV_BROWSER) {
+            browserWheel.opened();
+            browserTiming.opened();
+            browserGroup = Favorites.resumedGroup(browserGroup, browserCol, recipe, favs, library, wheelGroup);
+        }
         lastPreviewLog = ""; origFlat = null;
         resumed = true;
         // the image processor is RAM only: a power cycle since the app last ran has made it stock. Without a stored
@@ -500,12 +512,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try {
             openCamera();
             origFlat = camera.getParameters().flatten();
-            holder.addCallback(this);
             previewOk = true;
+            holder.addCallback(this);
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("camera did not open: " + previewErr); }
         logOpen();
         showRecipe();                                          // with the edits last applied, when the camera still holds them
-        applyPreview(); render();
+        applyPreview(); render(); // Movie is guarded until the surface starts, even if it started synchronously
         if (!prefs.getBoolean("keysNoticeSeen", false)) {               // the keys moved in this build (issue #18): say so once
             showToast(Keys.notice(), 8000);
             prefs.edit().putBoolean("keysNoticeSeen", true).commit();
@@ -516,10 +528,37 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** Sony's camera, and the plain Android one inside it the app drives */
     private void openCamera() throws Exception {
         Class<?> cx = Class.forName("com.sony.scalar.hardware.CameraEx");
-        Method open = cx.getMethod("open", int.class, Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions"));
-        cameraEx = open.invoke(null, 0, null);
+        Class<?> optionsClass = Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions");
+        Object options = null;
+        if (moviePreview) {
+            options = optionsClass.getConstructor().newInstance();
+            optionsClass.getMethod("setPreview", boolean.class).invoke(options, true);
+            optionsClass.getMethod("setInheritSetting", boolean.class).invoke(options, true);
+            optionsClass.getMethod("setRecordingMode", int.class).invoke(options, cx.getField("RECORDING_MODE_MOVIE").getInt(null));
+        }
+        cameraEx = cx.getMethod("open", int.class, optionsClass).invoke(null, 0, options);
         camera = (Camera) cx.getMethod("getNormalCamera").invoke(cameraEx);
         previewSent = null;
+        previewPartial = "";
+        previewStarted = false;
+        movieReadback = "";
+    }
+
+    private Camera.Parameters previewParams() throws Exception {
+        // Use the Sony API's partial parameter container in Movie. Re-sending getParameters()
+        // writes unrelated still/session keys back to the video pipeline.
+        return moviePreview ? (Camera.Parameters) cameraEx.getClass().getMethod("createEmptyParameters").invoke(cameraEx)
+                : camera.getParameters();
+    }
+
+    private void toggleMoviePreview() {
+        handler.removeCallbacks(restartPreview);
+        releaseCamera();
+        moviePreview = !moviePreview;
+        prefs.edit().putBoolean("moviePreview", moviePreview).commit();
+        movieReadback = "";
+        reopenCamera();
+        render();
     }
 
     /** lets go of the camera: its decoder refuses every photo while the app holds it (Playback) */
@@ -536,7 +575,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             camera.setPreviewDisplay(holder);
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("camera did not reopen: " + previewErr); return; }
         previewOk = true;
-        try { applyPreview(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
+        if (!moviePreview) applyPreview();
         // just reopened, the A6000 refuses startPreview ("startPreview failed") and the screen stays dark: asked again
         // until it takes
         restartTries = 0;
@@ -552,10 +591,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             try {
                 camera.startPreview();
                 if (restartTries > 0) logPreview("live view back after " + restartTries * RESTART_MS + " ms");
-                try { applyPreview(); } catch (Throwable t) { logPreview("look not applied after reopening: " + t); }
+                applyAfterPreviewStart();
             } catch (Throwable t) {
                 if (++restartTries < RESTART_TRIES) { handler.postDelayed(this, RESTART_MS); return; }
-                logPreview("live view did not come back in " + RESTART_TRIES * RESTART_MS + " ms: " + t);
+                previewOk = false; previewErr = "startPreview: " + t.toString();
+                logPreview(previewErr); render();
             }
         }
     };
@@ -605,9 +645,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     public void surfaceCreated(SurfaceHolder h) {
-        try { camera.setPreviewDisplay(h); camera.startPreview(); }
+        try { camera.setPreviewDisplay(h); camera.startPreview(); applyAfterPreviewStart(); }
         catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("preview did not start: " + previewErr); render(); }
     }
+    private void applyAfterPreviewStart() {
+        previewStarted = true;
+        if (moviePreview) logPreview("Movie session: startPreview succeeded");
+        // startPreview can reset parameters set before the surface existed.
+        previewSent = null;
+        applyPreview();
+        render();
+    }
+
     public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {}
     public void surfaceDestroyed(SurfaceHolder h) {}
 
@@ -632,10 +681,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Params.putLook(ispStored, cur); Params.putLook(ispStored, edit);   // the store has no profile: the app keeps the stored one
     }
 
-    private void stageRecipe() {
+    private void stageRecipe() { stageRecipe(edit); }
+
+    private void stageRecipe(int[] rows) {
         Recipes.Recipe r = library.get(recipe);
-        Params.stage(r, edit);
-        edit[R_QUAL] = recipeQuality(r);
+        Params.stage(r, rows);
+        rows[R_QUAL] = recipeQuality(r);
     }
 
     /** quality from the two stored bytes; falls back to the runtime value when the slots are not known yet */
@@ -761,13 +812,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * they replace the staged recipe — same look, so ACTIVE, and not the recipe's own, so EDITED. On opening the app and
      * on coming back to it with the wheel or the brand list; a camera changed since shows the recipe as before.
      */
-    private void restoreAppliedEdit() {
+    private void restoreAppliedEdit(int[] rows) {
         if (Params.showsAppliedEdit(prefs.getString("appliedRecipe", null), Params.rowsFrom(prefs.getString("appliedRows", null)),
-                Favorites.key(recipe, library), cur)) System.arraycopy(cur, 0, edit, 0, N);
+                Favorites.key(recipe, library), cur)) System.arraycopy(cur, 0, rows, 0, N);
     }
 
     /** a recipe to look at — the wheel, the brand list, a neighbour: staged, with its applied edits when the camera holds them */
-    private void showRecipe() { stageRecipe(); restoreAppliedEdit(); }
+    private void showRecipe() { showRecipe(edit); }
+    private void showRecipe(int[] rows) { stageRecipe(rows); restoreAppliedEdit(rows); }
 
     /** selecting another recipe in the brand list lets go of the applied edits: coming back shows the recipe's own values */
     private void forgetAppliedEdit() { prefs.edit().remove("appliedRecipe").remove("appliedRows").commit(); }
@@ -930,6 +982,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 labels[i] = app ? DevTools.appLabel(i) : DevTools.rowLabel(i, snapshotTaken, settleIdx);
                 details[i] = app ? DevTools.appDetail(i) : DevTools.rowDetail(i, snapshotTaken);
                 values[i] = app ? DevTools.appValue(i, overlay, langChoice) : DevTools.rowValue(i, settleIdx);
+                if (!app && i == DevTools.ROW_MOVIE_PREVIEW) values[i] = Lang.t(moviePreview ? "value_on" : "value_off");
             }
             if (app) faces[DevTools.APP_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));   // 简体中文 in its own font, whatever the menu's
             boolean value = values[menuSel] != null;
@@ -977,6 +1030,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case DevTools.ROW_SAMPLES: closeMenu(); startRun(); break;
             case DevTools.ROW_SETTLE: stepMenuValue(+1); break;
             case DevTools.ROW_KEYS: closeMenu(); startLogger(); break;
+            case DevTools.ROW_MOVIE_PREVIEW: closeMenu(); toggleMoviePreview(); break;
         }
     }
 
@@ -987,6 +1041,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             langChoice = Lang.nextChoice(langChoice, dir);
             prefs.edit().putString("language", Lang.choiceCode(langChoice)).commit();
             applyLanguage();                                     // the menu redraws in it straight away, the panel under it too
+        } else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_MOVIE_PREVIEW) {
+            closeMenu(); toggleMoviePreview(); return true;
         } else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
             settleIdx = DevTools.nextSettle(settleIdx, dir);
             prefs.edit().putInt("settle", settleIdx).commit();
@@ -1310,6 +1366,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** shoot one frame per recipe, in table order: the gallery of issue #17, and a preview-pipeline test */
     private void startRun() {
+        if (moviePreview) return; // the movie session only previews; it never captures
         if (camera == null || !previewOk) { showToast(DevTools.noPreview(), 5000); return; }
         running = true; runFrame = 0; runReturnTo = recipe;
         runLog = new StringBuilder(DevTools.manifestHeader(Recipes.ALL.length, settleMs())).append('\n');
@@ -1378,9 +1435,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         catch (RuntimeException t) { log(CardLog.FAIL, "shutter: " + t); throw t; }
     }
 
-    /** the shutter key: a frame with the recipe on screen; a refusal is logged, as it was always swallowed */
+    /** the shutter key: a frame with the recipe on screen — in the brand list that is the highlight the camera has not
+     * been brought to yet, so it is brought to it first; a refusal is logged, as it was always swallowed */
     private void shootKey() {
-        flushPreview();
+        if (moviePreview) return; // the movie session only previews; it never captures
+        settleBrowser();
+        flushPreview(); // only if settling the list did not already supersede the pending preview
         try { shoot(Recipes.displayName(library.get(recipe)) + (dirty() ? " (preview)" : "")); } catch (Throwable t) {}
     }
 
@@ -1516,6 +1576,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * shutter after a few seconds — the photo it takes is read instead, and stays on the card.
      */
     private void openScan() {
+        if (moviePreview) return; // the movie session only previews; it never captures
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return; }
         if (camera == null) { showToast(Lang.t("qr_no_photo", previewErr), 0); return; }
         qrOpen = true; scanning = true; scanShutter = false; scanBusy = false; scanFrames = 0; scanFound = null;
@@ -1889,7 +1950,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             // unmarked inside the Favorites list: the highlight moves to a neighbour, or back to the brand column when the list is empty
             int next = Favorites.afterRemoval(favs, pos);
             if (next < 0) browserCol = COL_GROUPS;
-            else { recipe = next; showRecipe(); applyPreview(); }
+            else { recipe = next; showRecipe(browserWheel.stage(edit)); }
         }
         render();
     }
@@ -2040,7 +2101,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             prefs.edit().putString("appliedRecipe", Favorites.CUSTOM_PREFIX + name).commit();   // its applied edit moves with it
         reloadCustoms();
         follow(name);
-        stageRecipe();
+        if (overlay == OV_BROWSER) showRecipe(browserWheel.stage(edit));
+        else stageRecipe();
         showToast(Lang.t("custom_renamed", name), 3000);
     }
 
@@ -2061,7 +2123,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (next < 0) browserCol = COL_GROUPS; else recipe = next;
         } else if (library.customCount() > 0) recipe = Library.BASE + Math.min(k, library.customCount() - 1);
         else if (overlay == OV_BROWSER && browserGroup == Favorites.CUSTOM) browserCol = COL_GROUPS;   // nothing left to highlight
-        showRecipe(); applyPreview();
+        if (overlay == OV_BROWSER) showRecipe(browserWheel.stage(edit));
+        else { showRecipe(); applyPreview(); }
         showToast(Lang.t("custom_deleted", e.recipe.name), 3000);
         render();
     }
@@ -2139,7 +2202,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // ------------------------------------------------------------ live preview (runtime params)
     /**
      * The wheel's preview: the camera's parameters take longer to set than a fast spin takes per click, so a spin
-     * moves the panel or list at once and sets the camera when the wheel rests (PREVIEW_SETTLE_MS).
+     * moves the live panel at once and sets the camera when the wheel rests (PREVIEW_SETTLE_MS).
      */
     private void previewLater() { handler.removeCallbacks(previewSoon); handler.postDelayed(previewSoon, PREVIEW_SETTLE_MS); previewPending = true; }
 
@@ -2148,25 +2211,61 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void applyPreview() {
         handler.removeCallbacks(previewSoon); previewPending = false;   // this one supersedes a wheel's pending one
-        if (camera == null) return;
+        if (camera == null || (moviePreview && !previewStarted)) return;
         try {
-            Map<String, String> wanted = Params.preview(edit);
+            Map<String, String> wanted = moviePreview ? Params.moviePreview(edit) : Params.preview(edit);
             if (previewOk && wanted.equals(previewSent)) return;  // only profile rows moved: the camera already has the rest
             previewSent = null;
-            Camera.Parameters p = camera.getParameters();
-            for (Map.Entry<String, String> e : wanted.entrySet()) p.set(e.getKey(), e.getValue());
-            camera.setParameters(p);
-            previewOk = true;
-            previewSent = wanted;
+            movieReadback = "";
+            Map<String, String> applied = wanted;
+            boolean lookOnly = false;
+            try { sendPreviewParams(wanted); }
+            catch (RuntimeException rejected) {
+                if (!moviePreview) throw rejected;
+                // Older video sessions may reject ancillary WB/DRO controls in the same request.
+                applied = Params.movieLookOnly(edit, wanted);
+                if (applied.equals(wanted)) throw rejected;
+                sendPreviewParams(applied);
+                lookOnly = true;
+            }
             Camera.Parameters back = camera.getParameters();     // what the camera kept: a dropped value throws nothing (#104)
             Map<String, String> got = new java.util.HashMap<String, String>();
             for (String k : wanted.keySet()) got.put(k, back.get(k));
+            Map<String, String> diff = Params.droppedLook(applied, got);
+            boolean retry = false;
+            Camera.Parameters retryParams = diff.isEmpty() || !moviePreview ? back : previewParams();
+            for (Map.Entry<String, String> e : diff.entrySet()) {
+                if (got.get(e.getKey()) == null) continue;
+                retryParams.set(e.getKey(), e.getValue());
+                retry = true;
+            }
+            if (retry) {
+                // One bounded retry from the camera's fresh state; no scene-mode or settings-store writes.
+                camera.setParameters(retryParams);
+                back = camera.getParameters();
+                for (String k : wanted.keySet()) got.put(k, back.get(k));
+                diff = Params.droppedLook(applied, got);
+            }
+            if (moviePreview) {
+                String k = "off".equals(wanted.get("picture-effect")) ? "color-mode" : "picture-effect";
+                movieReadback = wanted.get(k) + " > " + got.get(k);
+                if (lookOnly) logPreview("Movie accepted style/effect only; WB/DRO were refused");
+            }
+            previewPartial = diff.isEmpty() ? "" : Lang.t("meta_preview_partial", diff.keySet().iterator().next());
+            previewOk = true;         // the surface still works even if a look selector was refused
+            previewSent = wanted;     // don't hammer a permanently refused control on ISP-only edits
             String dropped = CardLog.previewDropped(wanted, got);
             if (dropped.length() > 0) logPreview(Recipes.displayName(library.get(recipe)) + ": not kept  " + dropped);
             String mode = back.get(CardLog.MODE_KEY);              // read anyway: a dial turned with the app open costs nothing more
             if (mode != null && !mode.equals(lastMode)) { log(CardLog.INFO, "mode " + lastMode + " > " + mode); lastMode = mode; }
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t.getMessage()); logPreview("parameters refused: " + previewErr); }
         finally { ispSync(false); }                              // the profile rows: the image processor, a moment later
+    }
+
+    private void sendPreviewParams(Map<String, String> values) throws Exception {
+        Camera.Parameters p = previewParams();
+        for (Map.Entry<String, String> e : values.entrySet()) p.set(e.getKey(), e.getValue());
+        camera.setParameters(p);
     }
 
     // ------------------------------------------------------------ UI
@@ -2177,13 +2276,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void render() {
+        picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
+        if (overlay == OV_BROWSER) {
+            panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); sponsor.setVisibility(View.GONE);
+            picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null);
+            return;
+        }
         Recipes.Recipe r = library.get(recipe);
         boolean dirty = dirty();
         String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
-        picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
         sponsor.setText(DevTools.sponsorLine());                     // the README's ask, small, over the live view
         sponsor.setVisibility(overlay == OV_FULL ? View.VISIBLE : View.GONE);   // Full only; No keys, Label and Hidden hide it
-        if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
             name.setText(Recipes.displayName(r));
@@ -2202,6 +2305,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             editedBadge.setText(Lang.t("state_edited"));
             editedBadge.setVisibility(edited() ? View.VISIBLE : View.GONE);
             String m = Params.metaLine(edit, previewOk ? null : previewErr);   // warnings only: the values are on the chips
+            if (previewOk && previewPartial.length() > 0) m = m.length() == 0 ? previewPartial : m + "  ·  " + previewPartial;
+            if (moviePreview) {
+                String mv = Lang.t("dev_movie_preview") + (previewStarted ? "" : " […]")
+                        + (movieReadback.isEmpty() ? "" : ": " + movieReadback);
+                m = m.isEmpty() ? mv : mv + "  ·  " + m;
+            }
             meta.setText(m);
             meta.setVisibility(m.isEmpty() ? View.GONE : View.VISIBLE);
             int[] acts = actions();
@@ -2254,7 +2363,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** left / right on the edit buttons, wrapping */
     private void moveAction(int dir) { int n = actions().length; if (n > 0) actionSel = (actionSel + n + dir) % n; render(); }
 
-    /** Fn, or Browse recipes: the brand list, whose highlight previews other recipes — after asking, when that would drop edits */
+    /** Fn, or Browse recipes: the brand list, whose highlight stages other recipes — after asking, when that would drop edits */
     private void browse() { unlessEditsLost(new Runnable() { public void run() { openBrowser(true); } }); }
 
     /** MENU: out of the app — after asking, when that would drop edits */
@@ -2276,19 +2385,25 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     /**
-     * Brand column: the group above / below, its first recipe previewed. An empty Favorites or Custom list leaves the
-     * recipe alone.
+     * Brand column: the group above / below, its first recipe highlighted. An empty Favorites or Custom list leaves the
+     * recipe alone. As in the recipe column, the step moves the highlight only; the camera comes up to it when the
+     * list closes (or the shutter fires).
      */
     private void nextGroup(int dir) {
+        if (BrowserTiming.ENABLED) browserTiming.step(SystemClock.uptimeMillis());
         browserGroup = Favorites.nextGroup(browserGroup, dir);
         int land = Favorites.landing(browserGroup, favs, library);
-        if (land >= 0) { recipe = land; showRecipe(); previewLater(); }
+        if (land >= 0) { recipe = land; showRecipe(browserWheel.stage(edit)); }
         if (browserGroup == Favorites.CUSTOM) reportSkipped();
         render();
     }
 
     private void openBrowser(boolean open) {
-        if (open) panelBefore = overlay;
+        if (open) {
+            flushPreview(); // finish any live-screen turn before the list takes over
+            panelBefore = overlay; browserWheel.opened(); browserTiming.opened();
+        }
+        else settleBrowser();
         overlay = open ? OV_BROWSER : fullPanel(); row = 0; focus = false;
         browserGroup = Favorites.openingGroup(favs, recipe, library, wheelGroup);
         browserCol = COL_RECIPES;
@@ -2296,12 +2411,29 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         render();
     }
 
-    /** recipe column: the next / previous recipe of the group the browser is on, wrapping */
+    /**
+     * The list covered the live view, so its wheel steps moved the highlight only: the camera comes up to the
+     * highlight once, here — or when the shutter fires inside the list — before the panel is drawn over it. What the
+     * burst cost (the gaps between the steps, the redraws, the wait a step endured for its frame) goes to the log
+     * in one line, and the next burst starts fresh.
+     */
+    private void settleBrowser() {
+        if (overlay != OV_BROWSER) return;
+        if (browserWheel.settle(edit)) applyPreview();
+        if (BrowserTiming.ENABLED && browserTiming.steps() > 0) {
+            log(CardLog.INFO, "browser: " + browserTiming.report());
+            browserTiming.opened();
+        }
+    }
+
+    /** recipe column: the next / previous recipe of the group the browser is on, wrapping. The list covers the live
+     * view, so a step moves the highlight only — the camera comes up to it when the list closes (or the shutter fires) */
     private void nextInGroup(int dir) {
         int to = Favorites.nextIn(browserGroup, recipe, dir, favs, library);
         if (to < 0) return;
         recipe = to;
-        showRecipe(); previewLater(); render();
+        if (BrowserTiming.ENABLED) browserTiming.step(SystemClock.uptimeMillis());
+        showRecipe(browserWheel.stage(edit)); render();
     }
 
     /** the recipe column is not reachable while the Favorites or Custom list is empty */
@@ -2418,6 +2550,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent e) {
         int sc = e.getScanCode();
+        if (moviePreview && (sc == K_MOVIE || sc == 637)) return true;
         if (logging) return logKey(e, true);
         if (turn(sc) != 0 && Keys.stale(e.getEventTime(), SystemClock.uptimeMillis())) return true;   // the wheel stopped since: a backlog
         if (e.getRepeatCount() > 0 && oneShot(sc)) return true;  // held Fn / trash / MENU / centre act once
@@ -2465,6 +2598,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent e) {
         int sc = e.getScanCode();
+        if (moviePreview && (sc == K_MOVIE || sc == 637)) return true;
         if (logging) return logKey(e, false);
         // the hold bookkeeping runs on every release, whatever is on screen, or a lost release would block the next press
         if (isTrash(sc)) { handler.removeCallbacks(trashHold); if (trash.up() == Keys.Hold.SHORT) trashPress(); }

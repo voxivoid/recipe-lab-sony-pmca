@@ -31,13 +31,13 @@ final class DevTools {
     static final int IC_BROWSE = 0, IC_NEW = 1, IC_PANEL = 2, IC_LANGUAGE = 3, IC_RESET = 4, IC_ABOUT = 5, IC_DEV = 6,
             IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13, IC_SYNC = 14, IC_QR = 15;
     private static final int[] APP_ICONS = { IC_BROWSE, IC_NEW, IC_QR, IC_TRANSFER, IC_SYNC, IC_PANEL, IC_LANGUAGE, IC_RESET, IC_REPORT, IC_ABOUT, IC_DEV };
-    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS };
+    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS, IC_PANEL };
 
     /** the icon of each row of a level, in row order */
     static int[] icons(int level) { return (level == LEVEL_APP ? APP_ICONS : DEV_ICONS).clone(); }
 
     /** developer menu rows, in display order */
-    static final int ROW_SNAPSHOT = 0, ROW_LOCKS = 1, ROW_SAMPLES = 2, ROW_SETTLE = 3, ROW_KEYS = 4, ROWS = 5;
+    static final int ROW_SNAPSHOT = 0, ROW_LOCKS = 1, ROW_SAMPLES = 2, ROW_SETTLE = 3, ROW_KEYS = 4, ROW_MOVIE_PREVIEW = 5, ROWS = 6;
 
     /**
      * Settle delays to pick from, in ms: how long the preview pipeline gets after a recipe is applied before the
@@ -288,6 +288,7 @@ final class DevTools {
             case ROW_SAMPLES: return Lang.t("dev_shoot_samples", Recipes.ALL.length);
             case ROW_SETTLE: return Lang.t("dev_settle_delay");
             case ROW_KEYS: return Lang.t("dev_key_logger");
+            case ROW_MOVIE_PREVIEW: return Lang.t("dev_movie_preview");
             default: return "?" + row;
         }
     }
@@ -300,6 +301,7 @@ final class DevTools {
             case ROW_SAMPLES: return Lang.t("dev_samples_detail");
             case ROW_SETTLE: return Lang.t("dev_settle_detail");
             case ROW_KEYS: return Lang.t("dev_keys_detail");
+            case ROW_MOVIE_PREVIEW: return Lang.t("dev_movie_preview_detail");
             default: return "";
         }
     }
