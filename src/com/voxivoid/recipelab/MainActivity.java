@@ -1294,6 +1294,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             new File(dir, "log").delete();
             new File(dir, "lut").delete();                      // the census is the probe's, never an older one
             new File(dir, "lut.new").delete();
+            // a token per request: a resent probe whose request was already answered exits without touching the files
+            FileOutputStream req = new FileOutputStream(new File(dir, "req"));
+            try { req.write(Long.toString(System.currentTimeMillis()).getBytes("US-ASCII")); } finally { req.close(); }
             NativeShell.exec(cmd);
         } catch (Throwable t) { log(CardLog.FAIL, "probe: " + t); return false; }
         probeCmd = cmd; probePolls = 0; probeResends = 0;
