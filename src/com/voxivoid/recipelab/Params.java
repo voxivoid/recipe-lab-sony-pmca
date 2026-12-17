@@ -215,6 +215,12 @@ final class Params {
         for (int i = 0; i < LutMix.COUNT; i++) rows[R_MIX0 + i] = mix == null ? 0 : mix[i];
     }
 
+    /** puts a mix in the rows and sets MIX by it: on whenever a colour or tone is changed, so a live mix never hides */
+    static void loadMix(int[] mix, int[] rows) {
+        putMix(mix, rows);
+        rows[R_MIX] = mix != null && !LutMix.neutral(mix) ? LutMix.SEL_ON : LutMix.SEL_OFF;
+    }
+
     // ------------------------------------------------------------ the picture profile rows
 
     /** whether a row is one of the picture profile's, which the image processor takes rather than the store */
@@ -523,8 +529,7 @@ final class Params {
         edit[R_AB] = r.ab; edit[R_GM] = r.gm;
         edit[R_PE] = r.pe; edit[R_EV] = r.ev; edit[R_DRO] = r.dro; edit[R_SUB] = r.sub;
         putLook(r.look, edit);
-        putMix(r.mix, edit);                                    // a recipe without a mixer resets it: the camera's own LUT
-        edit[R_MIX] = r.mix != null && !LutMix.neutral(r.mix) ? LutMix.SEL_ON : LutMix.SEL_OFF;   // its chips show when it has a mix
+        loadMix(r.mix, edit);                                   // a recipe without a mixer resets it: the camera's own LUT
     }
 
     /**

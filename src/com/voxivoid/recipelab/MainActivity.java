@@ -646,7 +646,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             lutStored = m != null ? m : new int[LutMix.COUNT];
             if (lutLive == null && m != null) lutLive = m.clone();
         }
-        Params.putMix(lutStored, cur); Params.putMix(lutStored, edit);
+        Params.putMix(lutStored, cur); Params.loadMix(lutStored, edit);   // MIX on when the stored mix changes anything
     }
 
     private void stageRecipe() {
@@ -2448,7 +2448,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void storeFactory() {
         overlay = fullPanel(); row = 0; focus = false;
         recipe = Recipes.FACTORY; stageRecipe();
-        Params.putMix(null, edit); edit[Params.R_MIX] = LutMix.SEL_OFF; lutForce = true;   // the colour mixer is part of what Reset undoes: the camera's own LUT again, even when the app thinks it already is
+        Params.loadMix(null, edit); lutForce = true;   // the colour mixer is part of what Reset undoes: the camera's own LUT again, even when the app thinks it already is
         applyPreview(); lutSync(true); render();
         writeAll();
     }
