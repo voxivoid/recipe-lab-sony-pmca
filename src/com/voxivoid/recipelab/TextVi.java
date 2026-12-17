@@ -310,7 +310,6 @@ final class TextVi {
         { "row_phase", "Pha màu" },
         { "row_s_curve", "Đường cong S" },
         { "row_look", "Diện mạo" },
-        { "row_mix", "MIX" },
         { "row_red_hue", "RED HUE" },
         { "row_red_sat", "RED SAT" },
         { "row_red_lum", "RED LUM" },

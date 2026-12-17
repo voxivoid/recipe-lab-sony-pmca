@@ -310,7 +310,6 @@ final class TextJa {
         { "row_phase", "色相" },
         { "row_s_curve", "Sカーブ" },
         { "row_look", "ルック" },
-        { "row_mix", "MIX" },
         { "row_red_hue", "RED HUE" },
         { "row_red_sat", "RED SAT" },
         { "row_red_lum", "RED LUM" },

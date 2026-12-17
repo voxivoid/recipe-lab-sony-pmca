@@ -74,13 +74,6 @@ class LutMixTest {
         for (byte b : LutMix.delta(m)) assertTrue(b >= LutMix.LO && b <= LutMix.HI, "delta " + b);
     }
 
-    @Test void theSelectorShowsEveryEntryOrNone() {
-        for (int i = 0; i < LutMix.COUNT; i++) {
-            assertFalse(LutMix.shows(LutMix.SEL_OFF, i), "off hides row " + i);
-            assertTrue(LutMix.shows(LutMix.SEL_ON, i), "on shows row " + i);
-        }
-    }
-
     @Test void eachEntryChipNamesItsBand() {
         assertEquals("RED HUE", LutMix.chipName(0));
         assertEquals("ORANGE SAT", LutMix.chipName(4));
@@ -113,21 +106,14 @@ class LutMixTest {
         assertEquals(-LutMix.max(1), Params.ROW_MIN[Params.R_MIX0 + 1]);
     }
 
-    @Test void theMixerChipsFollowTheSelector() {
+    @Test void theMixerChipsAlwaysShow() {
         int[] e = new int[Params.N];
-        assertTrue(Params.rowVisible(Params.R_MIX, e));
-        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowVisible(r, e), "off shows no entry");
-        assertEquals("off", Params.fmt(Params.R_MIX, LutMix.SEL_OFF, e));
-        assertFalse(Params.mixRow(Params.nextChip(Params.R_MIX, +1, e)), "off: right of MIX is not an entry");
-        e[Params.R_MIX] = LutMix.SEL_ON;
-        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertTrue(Params.rowVisible(r, e), "on shows every entry");
-        assertEquals("on", Params.fmt(Params.R_MIX, LutMix.SEL_ON, e));
-        assertEquals(Params.R_TONE0, Params.nextChip(Params.R_MIX, +1, e), "the tone points come first");
-        assertEquals(Params.R_MIX, Params.nextChip(Params.R_TONE0, -1, e), "left of the first entry is MIX");
+        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertTrue(Params.rowVisible(r, e), "every entry shows, with no selector");
+        assertEquals(Params.R_TONE0, Params.nextChip(Params.R_SCURVE, +1, e), "the tone points come first, after the profile");
         assertEquals(Params.R_MIX0, Params.nextChip(Params.R_MIXEND, +1, e), "then the colour bands, red first");
         assertEquals(Params.R_MIXEND, Params.nextChip(Params.R_MIX0, -1, e));
-        assertEquals(LutMix.SEL_ON, Params.ROW_MAX[Params.R_MIX], "a toggle: off or on");
-        for (int r = Params.R_MIX; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "never dirty: applied at once");
+        assertEquals(Params.R_TONE0 - 1, Params.nextChip(Params.R_QUAL, -1, e), "the last band closes the strip");
+        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "never dirty: applied at once");
     }
 
     // ---- format 4: the mixer in a recipe file
@@ -188,39 +174,13 @@ class LutMixTest {
         assertEquals("tone-whites", LutMix.key(28));
     }
 
-    @Test void turningMixOffClearsTheMix() {
-        int[] m = zero(); m[1] = 20; m[25] = 7;
-        int[] rows = new int[Params.N];
-        Params.loadMix(m, rows);
-        Params.step(rows, Params.R_MIX, +1, 0);
-        assertEquals(LutMix.SEL_OFF, rows[Params.R_MIX]);
-        assertArrayEquals(zero(), Params.mixOf(rows), "off: every colour and tone back to zero");
-        Params.step(rows, Params.R_MIX, +1, 0);
-        assertEquals(LutMix.SEL_ON, rows[Params.R_MIX]);
-        assertArrayEquals(zero(), Params.mixOf(rows), "on again starts from zero");
-    }
-
-    @Test void aStoredMixLoadedAtStartShowsMixOn() {
-        int[] m = zero(); m[1] = 20; m[25] = 7;
-        int[] rows = new int[Params.N];
-        Params.loadMix(m, rows);
-        assertArrayEquals(m, Params.mixOf(rows));
-        assertEquals(LutMix.SEL_ON, rows[Params.R_MIX], "a changed colour or tone shows MIX on");
-        Params.loadMix(zero(), rows);
-        assertEquals(LutMix.SEL_OFF, rows[Params.R_MIX], "a neutral mix leaves it off");
-        Params.loadMix(null, rows);
-        assertEquals(LutMix.SEL_OFF, rows[Params.R_MIX], "and so does none");
-    }
-
     @Test void theMixerIsStagedWithItsRecipeAndResetByOneWithout() {
         int[] m = zero(); m[2] = 9;
         int[] rows = new int[Params.N];
         Params.stage(withMix(m, null), rows);
         assertArrayEquals(m, Params.mixOf(rows));
-        assertEquals(LutMix.SEL_ON, rows[Params.R_MIX], "a recipe with a mix shows its chips");
         Params.stage(withMix(null, null), rows);
         assertArrayEquals(zero(), Params.mixOf(rows));
-        assertEquals(LutMix.SEL_OFF, rows[Params.R_MIX], "one without hides them");
         assertFalse(Params.differsFromRecipe(withMix(null, null), rows));
         rows[Params.R_MIX0 + 1] = 4;
         assertTrue(Params.differsFromRecipe(withMix(null, null), rows), "a staged mixer is an edit");

@@ -310,7 +310,6 @@ final class TextKo {
         { "row_phase", "색상" },
         { "row_s_curve", "S 커브" },
         { "row_look", "룩" },
-        { "row_mix", "MIX" },
         { "row_red_hue", "RED HUE" },
         { "row_red_sat", "RED SAT" },
         { "row_red_lum", "RED LUM" },
