@@ -914,12 +914,13 @@ static void census_work(struct census_obj *c, int fill)
 /* the av-cam build the mixer writes to (lut_check's body and code signatures), g_off set: its REF0 at STATIC may be
  * mixed, so not stock there doesn't mean moved */
 /*
- * Every body but the A6000 has no trigger yet: its LUT controller's cache byte is not known. There the mixer writes REF0
- * at the body's STATIC address (the updater's, LUT_STATIC) once it finds the owner the camera builds its LUT from, the
- * way the census does: a word pointing at REF0 with kind 1 (3D) at +4 is an owner's RefAdr, at one of LUT_REFADR's
- * offsets, and the owner is real when a ctx points at it (+8) and its LutMode (RefAdr-0x56) is 00. The picture takes the
- * table at the next power-on: Backup unit 0x00030004 is saved at power-off and read at boot (seen on the A6000). The
- * owner found is kept in <dir>/owner (owner VA, RefAdr offset) and checked again before each use, so the scan runs once.
+ * Every body but the A6000: the mixer writes REF0 at the body's STATIC address (the updater's, LUT_STATIC) once it finds
+ * the owner the camera builds its LUT from, the way the census does: a word pointing at REF0 with kind 1 (3D) at +4 is an
+ * owner's RefAdr, at one of LUT_REFADR's offsets, and the owner is real when a ctx points at it (+8) and its LutMode
+ * (RefAdr-0x56) is 00; the ctx's next word (+12) is the work area the rebuild triggers live in (LUT_TRIG). The owner,
+ * RefAdr offset and work found are kept in <dir>/owner and checked again before each use, so the scan runs once.
+ * A plain off/on is only a suspend and rebuilds nothing (A6300 report, dev.30); whether a cold start builds from a REF0
+ * saved at power-off (Backup unit 0x00030004, seen on the A6000) is the LUT test's question.
  * Seen on the A6300 2.01 (owner report 2026-12-17): owner 4402ef20, RefAdr +e0, ctx 441bc1fc and 44260bfc.
  */
 static ul lut_static(void)
@@ -934,12 +935,17 @@ static int lut_owner_ok(ul owner, ul k, ul ref0)
     if (k < 0x56 || k + 8 > sizeof o || !mem_try(va2pa(owner), o, sizeof o)) return 0;
     return le32(o + k) == ref0 && o[k + 4] == 1 && o[k - 0x56] == 0;
 }
-/* the owner of REF0 at va ref0, or 0; *kk its RefAdr offset. keep: read and write <dir>/owner (needs g_off) */
-static ul lut_find_owner(ul ref0, ul base, ul *kk, int keep)
+/*
+ * the owner of REF0 at va ref0, or 0; *kk its RefAdr offset, *wk the work area of the ctx that points at it (the word
+ * after the owner in the ctx: ctx+8 owner, ctx+12 work). keep: read and write <dir>/owner (needs g_off); a file of
+ * another size (an older helper's, without the work area) is scanned again.
+ */
+static ul lut_find_owner(ul ref0, ul base, ul *kk, ul *wk, int keep)
 {
-    ul c2[2];
-    if (keep && read_file(path(g_dir, "owner"), c2, sizeof c2) == sizeof c2 && lut_owner_ok(c2[0], c2[1], ref0)) {
-        *kk = c2[1]; return c2[0];
+    ul c2[3];
+    if (keep && read_file(path(g_dir, "owner"), c2, sizeof c2) == sizeof c2 && lut_owner_ok(c2[0], c2[1], ref0)
+        && rd32(c2[2]) != 0xffffffffUL) {
+        *kk = c2[1]; *wk = c2[2]; return c2[0];
     }
     ul win = g_window, found = 0; g_window = LUT_CENSUS_WINDOW;
     ul ptr[16]; int np = scan_words(&ref0, 1, ptr, 16, base);
@@ -953,10 +959,12 @@ static ul lut_find_owner(ul ref0, ul base, ul *kk, int keep)
     for (int x = 0; x < nx && !found; x++) {
         ul ov = rd32(pa2va(ctx[x]));
         for (int c = 0; c < nc; c++)
-            if (cand[c] == ov && lut_owner_ok(ov, LUT_REFADR[c % 5], ref0)) { found = ov; *kk = LUT_REFADR[c % 5]; break; }
+            if (cand[c] == ov && lut_owner_ok(ov, LUT_REFADR[c % 5], ref0)) {
+                found = ov; *kk = LUT_REFADR[c % 5]; *wk = rd32(pa2va(ctx[x]) + 4); break;
+            }
     }
     g_window = win;
-    if (found && keep) { c2[0] = found; c2[1] = *kk; write_file(path(g_dir, "owner"), c2, sizeof c2); }
+    if (found && keep) { c2[0] = found; c2[1] = *kk; c2[2] = *wk; write_file(path(g_dir, "owner"), c2, sizeof c2); }
     return found;
 }
 static int lut_mixer_build(void)
@@ -992,8 +1000,8 @@ static void lut_census(ul base)
         if (!mem_try(va2pa(va), ref, REF_BYTES)) { out(" unreadable\n"); break; }
         ul h = fnv(ref, REF_BYTES);
         out(" fnv "); outx(h, 8); out(lut_stock(h) ? " stock" : ""); out_planes(ref);
-        ul k;
-        hits[nh++] = va; have_static = lut_stock(h) || lut_mixer_build() || lut_find_owner(va, base, &k, 0);
+        ul k, w;
+        hits[nh++] = va; have_static = lut_stock(h) || lut_mixer_build() || lut_find_owner(va, base, &k, &w, 0);
         break;
     }
 
@@ -1100,6 +1108,34 @@ done:
 #define LUT_OWNER0 0x43ea0788UL
 #define LUT_CTX0 0x43ff3760UL
 
+/*
+ * What makes each body rebuild its 3D LUT, from its updater's av-cam (tools/lut-bodies.py; docs/A6000_3D_LUT.md,
+ * "The trigger on every body"). The LUT controller runs a state machine at work+state: in state 0 it calls the change
+ * check, which compares control bytes with copies it caches at work+idx+c, work+idx+a, ... (idx = owner byte ib) and
+ * starts a rebuild from REF0 when one differs. So a flipped cached copy (c, then a) makes the camera rebuild and write
+ * the copy back, and so does setting the state to 1 (Create). The A6500's copies also move by 2*ctrl[0xe0], tried as
+ * +step. Only the A6000's c is proven on a camera; luttry tries each one and the owner says which shows.
+ */
+static const struct lut_trig { const char *model, *fw; unsigned short state, c, a; u8 ib, step; } LUT_TRIG[] = {
+    { "ILCE-6000", "3.21", 0x8a0, 0x8c4, 0x8c2, 5, 0 }, { "ILCE-5100", "3.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
+    { "ILCE-7S", "3.20", 0x8a0, 0x8c4, 0x8c2, 5, 0 }, { "ILCE-7M2", "4.01", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
+    { "DSC-HX60V", "2.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 }, { "DSC-HX60", "2.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
+    { "DSC-RX100M3", "2.00", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
+    { "ILCE-7", "3.20", 0x89c, 0x8c0, 0x8be, 5, 0 }, { "ILCE-7R", "3.20", 0x89c, 0x8c0, 0x8be, 5, 0 },
+    { "ILCE-6300", "2.01", 0xfac, 0xfd0, 0xfce, 5, 0 },
+    { "ILCE-7RM2", "4.01", 0xf90, 0xfb4, 0xfb2, 5, 0 }, { "DSC-RX100M4", "2.00", 0xf90, 0xfb4, 0xfb2, 5, 0 },
+    { "ILCE-7SM2", "3.01", 0xfa0, 0xfc4, 0xfc2, 5, 0 },
+    { "ILCE-6500", "1.06", 0x1094, 0x10cc, 0x10c8, 6, 2 },
+};
+/* a body whose updater we haven't read (the A5000): the A6000's generation, so its layout */
+static const struct lut_trig LUT_TRIG_GUESS = { "?", "?", 0x8a0, 0x8c4, 0x8c2, 5, 0 };
+static const struct lut_trig *lut_trig(void)
+{
+    for (ul i = 0; i < sizeof LUT_TRIG / sizeof LUT_TRIG[0]; i++)
+        if (streq(LUT_TRIG[i].model, g_model) && streq(LUT_TRIG[i].fw, g_fw)) return &LUT_TRIG[i];
+    return &LUT_TRIG_GUESS;
+}
+
 static ul g_owner, g_work, g_ref0, g_idx;
 static void lut_check(void)
 {
@@ -1114,12 +1150,14 @@ static void lut_check(void)
     if (a6000 && !base) finish("LUT REFUSE sig", 2);
     if (!base) base = g_row ? g_row->base : LUT_BASE_GUESS;   /* the owner pointing at REF0 decides below */
     g_off = base - AV_VA;
-    if (!a6000) {                                      /* no trigger here: g_work 0, the picture takes it at power-on */
-        ul k = 0;
-        g_owner = lut_find_owner(ref0, base, &k, 1);
+    if (!a6000) {                                      /* the owner and work found at run time; the trigger is luttry's question */
+        ul k = 0, w = 0;
+        g_owner = lut_find_owner(ref0, base, &k, &w, 1);
         if (!g_owner) finish("LUT REFUSE owner", 2);
-        g_ref0 = ref0; g_work = 0; g_idx = 0;
-        out("LUT owner "); outx(g_owner, 8); out(" refadr +"); outx(k, 2); out(" ref0 "); outx(g_ref0, 8); out(" no trigger\n");
+        u8 o[0x10];
+        g_ref0 = ref0; g_work = w; g_idx = mem_try(va2pa(g_owner), o, sizeof o) ? o[lut_trig()->ib] : 0;
+        out("LUT owner "); outx(g_owner, 8); out(" refadr +"); outx(k, 2); out(" ref0 "); outx(g_ref0, 8);
+        out(" work "); outx(g_work, 8); out(" idx "); outd((long)g_idx); out("\n");
         return;
     }
     for (int i = 0; i < 3; i++) {
@@ -1239,26 +1277,17 @@ static void cmd_lutload(const char *name)
 /*
  * lutmix <dir>: the app's colour mixer. Adds <dir>/lut.bin (1215 int8 deltas, planes Y Cb Cr) to the camera's own table,
  * which the helper carries (lutstock.h: the one table every ILCE body ships; the HX60's is all zeros), clamps each to
- * [-64, 63], writes the sum into REF0 and triggers a rebuild, waiting only until the camera has taken it (it rebuilds
- * within about 100 ms). An all-zero lut.bin puts the camera's own table back, whatever the card holds: Reset always
- * works, even on another card. The trigger needs live view: without it the answer is LUT NOTRIGGER and REF0 is written
- * anyway, so the next trigger shows it. A body other than the A6000 has no trigger yet: REF0 is written, the answer is
- * LUT NOTRIGGER, and the picture shows it after the next power cycle. A body whose own table we don't carry (RX100 III-V)
- * is refused before anything is written.
+ * [-64, 63], writes the sum into REF0 and makes the camera rebuild its LUT from it, waiting only until it has (within
+ * about 100 ms). An all-zero lut.bin puts the camera's own table back, whatever the card holds: Reset always works, even
+ * on another card. The rebuild needs live view: without it the answer is LUT NOTRIGGER and REF0 is written anyway, so
+ * the next rebuild shows it.
+ *
+ * How to make the camera rebuild is one of luttry's candidates (below): the A6000's is the first, proven; every other
+ * body uses the one the LUT test (the app's developer menu) found, kept in <dir>/trigger as its number. With none, REF0
+ * is written and the answer is LUT NOTRIGGER with "LUT stored, no trigger": what a cold start does with it is the test's
+ * other question. A body whose own table we don't carry (RX100 III-V) is refused before anything is written.
  */
-static void lut_trigger_quick(void)
-{
-    u8 w[1];
-    if (!mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1)) fail("read cache byte");
-    u8 orig = w[0], flip = orig ^ 1;
-    mem_put(va2pa(g_work + g_idx + 0x8c4), &flip, 1);
-    for (int ms = 20; ms <= 1500; ms += 20) {
-        nap_ms(20);
-        if (mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1) && w[0] == orig) { nap_ms(150); finish("OK", 0); }
-    }
-    if (mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1) && w[0] == flip) mem_put(va2pa(g_work + g_idx + 0x8c4), &orig, 1);
-    finish("LUT NOTRIGGER", 3);
-}
+
 /* the camera's own table for this body, or 0 when we don't carry it (the RX100 III, IV and V: the mixer stays off there) */
 static const u8 *lut_own_table(void)
 {
@@ -1267,13 +1296,65 @@ static const u8 *lut_own_table(void)
     if (streq(g_model, "DSC-HX60") || streq(g_model, "DSC-HX60V")) return zero;
     return 0;
 }
-static void cmd_lutmix(void)
+/* the rebuild candidates, in the order luttry tries them: the cached copy c, then a (each +step too), then the state */
+#define LUT_CANDS 5
+static int lut_cand(int n, ul *va, int *is_state)
+{
+    const struct lut_trig *t = lut_trig();
+    ul offs[LUT_CANDS]; int k = 0;
+    offs[k++] = t->c; offs[k++] = t->a;
+    if (t->step) { offs[k++] = t->c + t->step; offs[k++] = t->a + t->step; }
+    if (n < k) { *va = g_work + g_idx + offs[n]; *is_state = 0; return 1; }
+    if (n == k) { *va = g_work + t->state; *is_state = 1; return 1; }
+    return 0;
+}
+/* the candidate the test confirmed, or -1; the A6000's proven one without a file */
+static int lut_trigger_n(void)
+{
+    char b[8]; long n = read_file(path(g_dir, "trigger"), b, sizeof b - 1);
+    if (n > 0) { int v = 0, i = 0; while (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + (b[i++] - '0'); if (i) return v; }
+    return streq(g_model, "ILCE-6000") && streq(g_fw, "3.21") ? 0 : -1;
+}
+/*
+ * Pokes candidate n and watches the camera for up to 1.5 s. A cached copy is flipped: the camera rebuilds and writes it
+ * back. The state is set to 1 from 0: the controller runs Create and moves on. Either is "taken"; a copy the camera
+ * never wrote back is put back here, and so is a state still 1. verbose prints every change of the copy and the state.
+ */
+static int lut_poke(int n, int verbose)
+{
+    ul va; int st;
+    if (!g_work || !lut_cand(n, &va, &st)) return 0;
+    ul sva = g_work + lut_trig()->state;
+    u8 w[1], s0[1];
+    if (!mem_try(va2pa(va), w, 1) || !mem_try(va2pa(sva), s0, 1)) { if (verbose) out("TRY unreadable\n"); return 0; }
+    u8 orig = w[0], poke = st ? 1 : orig ^ 1;
+    if (st && orig != 0) { if (verbose) { out("TRY state busy "); outd(orig); out("\n"); } return 0; }
+    if (verbose) { out("TRY "); outd(n); out(st ? " state +" : " copy +"); outx(va - g_work, 3); out(" at "); outx(va, 8);
+                   out(" was "); outd(orig); out(" state "); outd(s0[0]); out("\n"); }
+    mem_put(va2pa(va), &poke, 1);
+    u8 lw = poke, ls = s0[0]; int taken = 0;
+    for (int ms = 20; ms <= 1500; ms += 20) {
+        nap_ms(20);
+        u8 c[1], z[1];
+        if (!mem_try(va2pa(va), c, 1) || !mem_try(va2pa(sva), z, 1)) continue;
+        if (verbose && (c[0] != lw || z[0] != ls)) { out("T "); outd(ms); out(" byte "); outd(c[0]); out(" state "); outd(z[0]); out("\n"); }
+        lw = c[0]; ls = z[0];
+        if (!st && c[0] == orig) { taken = 1; break; }
+        if (st && c[0] != 1) { taken = 1; break; }
+    }
+    if (!taken) {
+        u8 c[1];
+        if (mem_try(va2pa(va), c, 1) && c[0] == poke) { mem_put(va2pa(va), &orig, 1); if (verbose) out("TRY put back\n"); }
+        return 0;
+    }
+    nap_ms(150);                                       /* the camera publishes the new LUT right after */
+    return 1;
+}
+/* REF0 = the camera's own table + <dir>/lut.bin, clamped; returns whether it is the camera's own table */
+static int lut_write_mix(void)
 {
     static u8 cur[REF_BYTES], d[REF_BYTES + 1], nw[REF_BYTES];
-    read_body();
-    const u8 *base = lut_own_table();                  /* before any write: Reset must always be able to put it back */
-    if (!base) finish("LUT REFUSE no stock table", 2);
-    lut_check();
+    const u8 *base = lut_own_table();
     if (read_file(path(g_dir, "lut.bin"), d, sizeof d) != REF_BYTES) fail("lut.bin missing or not 1215 bytes");
     for (int i = 0; i < REF_BYTES; i++) {
         int v = (signed char)base[i] + (signed char)d[i];
@@ -1281,9 +1362,59 @@ static void cmd_lutmix(void)
     }
     mem_put(va2pa(g_ref0), nw, REF_BYTES);
     if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
-    out(fnv(nw, REF_BYTES) == fnv(base, REF_BYTES) ? "LUT camera's own table\n" : "LUT mix\n");
-    if (!g_work) { out("LUT stored, shown after a power cycle\n"); finish("LUT NOTRIGGER", 3); }   /* every body but the A6000 */
-    lut_trigger_quick();
+    int own = fnv(nw, REF_BYTES) == fnv(base, REF_BYTES);
+    out(own ? "LUT camera's own table\n" : "LUT mix\n");
+    return own;
+}
+static void cmd_lutmix(void)
+{
+    read_body();
+    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);   /* before any write: Reset must always be able to put it back */
+    lut_check();
+    lut_write_mix();
+    int n = lut_trigger_n();
+    if (n < 0) { out("LUT stored, no trigger\n"); finish("LUT NOTRIGGER", 3); }
+    if (lut_poke(n, 0)) finish("OK", 0);
+    finish("LUT NOTRIGGER", 3);
+}
+/*
+ * luttry <dir> <n>: the LUT test's step. Writes the mix (as lutmix) and pokes candidate n, printing what the camera
+ * does: LUT TRIGGERED when it took it, LUT NOTRIGGER when not, LUT TRY END past the last candidate (then nothing is
+ * poked; the mix is still written, so the test's last step can put the camera's own table back the same way).
+ */
+static void cmd_luttry(const char *arg)
+{
+    int n = 0; for (const char *p = arg; *p >= '0' && *p <= '9'; p++) n = n * 10 + (*p - '0');
+    read_body();
+    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);
+    lut_check();
+    const struct lut_trig *t = lut_trig();
+    out("LUT layout "); out(t == &LUT_TRIG_GUESS ? "guess" : "updater"); out(" state +"); outx(t->state, 3);
+    out(" c +"); outx(t->c, 3); out(" a +"); outx(t->a, 3); out(" ib "); outd(t->ib); out(" step "); outd(t->step); out("\n");
+    lut_write_mix();
+    ul va; int st;
+    if (!lut_cand(n, &va, &st)) finish("LUT TRY END", 4);
+    finish(lut_poke(n, 1) ? "LUT TRIGGERED" : "LUT NOTRIGGER", 3);
+}
+/*
+ * lutread <dir>: what REF0 holds now: the camera's own table, the mix in <dir>/lut.bin, or something else. The LUT test
+ * asks it after a cold start, to tell "REF0 not kept at power-off" from "kept, but not what the picture is built from".
+ */
+static void cmd_lutread(void)
+{
+    static u8 cur[REF_BYTES], d[REF_BYTES + 1], nw[REF_BYTES];
+    read_body();
+    const u8 *base = lut_own_table();
+    if (!base) finish("LUT REFUSE no stock table", 2);
+    lut_check();
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
+    int mix = 0;
+    if (read_file(path(g_dir, "lut.bin"), d, sizeof d) == REF_BYTES) {
+        for (int i = 0; i < REF_BYTES; i++) { int v = (signed char)base[i] + (signed char)d[i]; nw[i] = (u8)(v < -64 ? -64 : v > 63 ? 63 : v); }
+        mix = bytes_eq(cur, nw, REF_BYTES);
+    }
+    out("REF0 fnv "); outx(fnv(cur, REF_BYTES), 8); out("\n");
+    finish(bytes_eq(cur, base, REF_BYTES) ? "LUT READ stock" : mix ? "LUT READ mix" : "LUT READ other", 0);
 }
 
 /*
@@ -1377,7 +1508,7 @@ static void cmd_matload(const char *name)
 
 void cmain(int argc, char **argv)
 {
-    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe|lutmix <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
+    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe|lutmix|lutread <dir>, luttry <dir> <n>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
     const char *op = argv[1];
     g_dir = argv[2];
     if (streq(op, "probe") && probe_answered()) sc(SYS_exit, 0, 0, 0, 0, 0);   /* a resend of a request already answered */
@@ -1401,6 +1532,8 @@ void cmain(int argc, char **argv)
     else if (streq(op, "matload") && argc > 3) cmd_matload(argv[3]);
     else if (streq(op, "lutload") && argc > 3) cmd_lutload(argv[3]);
     else if (streq(op, "lutmix")) cmd_lutmix();
+    else if (streq(op, "luttry") && argc > 3) cmd_luttry(argv[3]);
+    else if (streq(op, "lutread")) cmd_lutread();
     fail("unknown command");
 }
 

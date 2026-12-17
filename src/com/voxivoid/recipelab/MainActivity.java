@@ -82,7 +82,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /**
      * the questions the prompt asks: quality change, reset, discard a recipe's edits, a custom recipe's options, delete it
      */
-    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6;
+    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_LUT = 7;
     private Runnable afterDiscard;                               // what the discard question goes on to do when answered Discard
     // the name editor, and what its OK does: keep a recipe's edits as a copy and store it, keep the camera's settings, rename
     private KeyboardView keyboard;
@@ -149,6 +149,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private String lutCmd;                                      // the running helper's command line, sent again when the shell dropped it
     private static final int LUT_SETTLE_MS = 300;
     private final Runnable lutApplySoon = new Runnable() { public void run() { lutSync(true); } };
+    /** the colour mixer test (developer menu) while it runs, else null; the mixer's own syncing waits for it */
+    private LutTest lutTest;
+    private boolean lutTestBusy, lutTestReported;
+    private int lutTestPolls, lutTestResends;
+    private String lutTestCmd;
+    private final Runnable lutTestPoll = new Runnable() { public void run() { lutTestCheck(); } };
+    private final Runnable lutTestRetry = new Runnable() { public void run() { lutTestRun(); } };
     private final Runnable lutPoll = new Runnable() { public void run() { lutCheck(); } };
     // the live-preview parameters last given to this camera object: a step that leaves them as they are (a profile chip)
     // costs no camera round trip. Null after the camera is opened again or the store is written
@@ -521,6 +528,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             prefs.edit().putBoolean("keysNoticeSeen", true).commit();
         }
         if (Params.asksPictureProfileOff(cur)) openPrompt(P_PP, Params.PP_DEFAULT);   // every time: no recipe shows while it runs (#90)
+        resumeLutTest();                                         // a colour mixer test waiting for a cold start picks up here
     }
 
     /** Sony's camera, and the plain Android one inside it the app drives */
@@ -804,6 +812,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_DELETE: prompt.set(CustomRecipes.deleteTitle(r.name), CustomRecipes.deleteBody(library.entry(recipe).file), CustomRecipes.deleteOptions(), promptSel, null); break;
             case P_PP: { String[] q = Params.pictureProfilePrompt(); prompt.set(q[0], q[1], Params.pictureProfileOptions(), promptSel, null); break; }
             case P_ADD: prompt.set(Lang.t("qr_add_title", scanName), scanFound.summary(), CustomRecipes.addOptions(), promptSel, null); break;
+            case P_LUT: if (lutTest != null) prompt.set(LutTest.title(), lutTest.body(CardLog.DIR + "/" + CardLog.REPORT), lutTest.options(), promptSel, null); break;
             default: {
                 String[] q = Params.qualityPrompt(cur, edit);
                 String[] opts = { Lang.t("button_accept"), Lang.t("button_cancel") };
@@ -818,6 +827,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int promptOptions() {
         switch (promptKind) {
             case P_OPTIONS: return CustomRecipes.options().length;
+            case P_LUT: return lutTest == null ? 1 : Math.max(1, lutTest.options().length);
             default: return 2;
         }
     }
@@ -831,6 +841,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 swallowMenuUp = true; closePrompt();
                 if (promptKind == P_DISCARD) afterDiscard = null;
                 if (promptKind == P_ADD) closeQr();
+                if (promptKind == P_LUT) { lutTestMenu(); return true; }
                 render(); return true;
         }
         return true;
@@ -852,6 +863,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 else if (promptSel == CustomRecipes.OPT_DELETE) openPrompt(P_DELETE, CustomRecipes.DELETE_DEFAULT);
                 return;
             case P_DELETE: if (promptSel == 0) deleteCustom(); return;
+            case P_LUT: lutTestAnswer(promptSel); return;
             case P_PP: if (promptSel == Params.PP_OFF) turnPictureProfileOff(); else showToast(Lang.t("status_pp_kept"), 3000); return;
             default: if (promptSel == 0) writeAll(true); else showToast(Lang.t("status_not_picked"), 2000);   // cancel: recipe stays previewed only
         }
@@ -994,6 +1006,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case DevTools.ROW_SAMPLES: closeMenu(); startRun(); break;
             case DevTools.ROW_SETTLE: stepMenuValue(+1); break;
             case DevTools.ROW_KEYS: closeMenu(); startLogger(); break;
+            case DevTools.ROW_LUT_TEST: closeMenu(); startLutTest(); break;
         }
     }
 
@@ -1178,10 +1191,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** brings the LUT to the staged mixer rows, like ispSync does for the profile; {@code now} false waits for the steps to stop */
     private void lutSync(boolean now) {
         handler.removeCallbacks(lutApplySoon);
+        if (lutTest != null) return;                             // the test owns the LUT until it ends, which syncs again
         int[] want = Params.mixOf(edit), have = lutLive != null ? lutLive : new int[LutMix.COUNT];
         if (!lutForce && java.util.Arrays.equals(want, have)) return;
         if (!now) { handler.postDelayed(lutApplySoon, LUT_SETTLE_MS); return; }
-        if (lutRunning || ispRunning || probeCmd != null) { lutQueued = true; return; }   // the shell runs one command at a time
+        if (lutRunning || ispRunning || probeCmd != null || lutTestBusy) { lutQueued = true; return; }   // the shell runs one command at a time
         lutApply(want);
     }
 
@@ -1239,6 +1253,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void lutRestore() {
         handler.removeCallbacks(lutApplySoon); handler.removeCallbacks(lutPoll); lutQueued = false;
+        if (lutTest != null) return;                             // the test's mix stays: a cold start may be its next step
         if (lutRunning) lutWait();
         lutRunning = false;
         int[] want = lutStored != null ? lutStored : new int[LutMix.COUNT], have = lutLive != null ? lutLive : new int[LutMix.COUNT];
@@ -1260,6 +1275,155 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int r = IspProfiles.result(text);
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut on leaving " + LutMix.text(lutRunningMix) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK && !"LUT NOTRIGGER".equals(IspProfiles.resultLine(text))) lutLive = lutBefore;
+    }
+
+    // ------------------------------------------------------------ colour mixer test (developer menu): LutTest decides, this runs it
+    /** the kernel's id for this boot: another one at the next opening means the camera started cold (battery out) */
+    private static String bootId() {
+        try { String s = readSmall(new File("/proc/sys/kernel/random/boot_id")); return s == null ? "" : s.trim(); } catch (Throwable t) { return ""; }
+    }
+
+    private File lutTestFile() { return new File(lutDir(), LutTest.FILE); }
+
+    private void startLutTest() {
+        if (lutTest != null) { lutTestStep(); return; }
+        if (!previewOk) { showToast(Lang.t("lut_test_no_preview"), 5000); return; }
+        lutTest = new LutTest(); lutTestReported = false;
+        new File(lutDir(), "trigger").delete();                 // found again: an old answer must not decide this one
+        log(CardLog.LUTTEST, "start  ·  " + IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' '));
+        lutTestStep();
+    }
+
+    /** an opening: a test waiting for a cold start goes on, one cut short by leaving the app shows its step again */
+    private void resumeLutTest() {
+        if (lutTest == null) {
+            File f = lutTestFile();
+            String s = null;
+            try { s = readSmall(f); } catch (Throwable t) {}
+            if (s == null) return;
+            if (LutTest.format(s) > LutTest.FORMAT) { showToast(Lang.t("lut_test_newer"), 6000); return; }   // left alone
+            lutTest = LutTest.parse(s); lutTestReported = false;
+            if (lutTest == null) { f.delete(); return; }
+        }
+        if (lutTest.kept()) log(CardLog.LUTTEST, lutTest.opened(bootId()));
+        if (!lutTestBusy) lutTestStep();
+    }
+
+    /** shows or runs the test's current step */
+    private void lutTestStep() {
+        LutTest t = lutTest;
+        if (t == null) return;
+        switch (t.todo()) {
+            case LutTest.DO_RUN:
+                if (promptOpen && promptKind == P_LUT) closePrompt();
+                showToast(Lang.t("lut_test_working"), 0);
+                lutTestRun();
+                return;
+            case LutTest.DO_FINISH: endLutTest(); return;
+            case LutTest.DO_WAIT_POWER:
+                t.boot = bootId();
+                saveLutTest();
+                break;
+            default:
+                if (t.step == LutTest.DONE && !lutTestReported) {
+                    lutTestReported = true;
+                    lutTestFile().delete();
+                    log(CardLog.LUTTEST, "summary  ·  " + t.summary());
+                    saveReport();                                // the owner's one file to send
+                }
+        }
+        handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
+        if (menuOpen) closeMenu();
+        openPrompt(P_LUT, 0);
+    }
+
+    private void saveLutTest() {
+        try {
+            File d = lutDir(); d.mkdirs();
+            FileOutputStream o = new FileOutputStream(lutTestFile());
+            try { o.write(lutTest.text().getBytes("US-ASCII")); } finally { o.close(); }
+        } catch (Throwable t) { log(CardLog.FAIL, "lut test: " + t); }
+    }
+
+    private void lutTestAnswer(int opt) {
+        LutTest t = lutTest;
+        if (t == null) return;
+        if (t.todo() == LutTest.DO_WAIT_POWER) { lutTestMenu(); return; }   // its one option: stop
+        String line = t.answer(opt);
+        if (line != null) log(CardLog.LUTTEST, line);
+        if (t.found >= 0) writeTrigger(t.found);
+        lutTestStep();
+    }
+
+    /** MENU, or Stop: the camera's own table back, then out */
+    private void lutTestMenu() {
+        LutTest t = lutTest;
+        if (t == null) return;
+        if (t.step == LutTest.DONE || t.step == LutTest.ASK_START) { t.step = LutTest.ENDED; lutTestStep(); return; }
+        log(CardLog.LUTTEST, "stopped at " + LutTest.name(t.step));
+        t.stop(); lutTestStep();
+    }
+
+    private void writeTrigger(int n) {
+        try {
+            FileOutputStream o = new FileOutputStream(new File(lutDir(), "trigger"));
+            try { o.write(String.valueOf(n).getBytes("US-ASCII")); } finally { o.close(); }
+        } catch (Throwable x) { log(CardLog.FAIL, "lut trigger: " + x); }
+    }
+
+    private void lutTestRun() {
+        LutTest t = lutTest;
+        if (t == null) return;
+        if (lutRunning || ispRunning || probeCmd != null) { handler.postDelayed(lutTestRetry, 300); return; }   // one command at a time
+        File dir = lutDir(), log = new File(dir, "log");
+        String helper = getApplicationInfo().nativeLibraryDir + "/librlisp.so";
+        String cmd = IspProfiles.command(helper, t.op(), dir.getPath());
+        try {
+            if (cmd == null) throw new IllegalStateException("command too long");
+            if (t.arg() != null) cmd += " " + t.arg();
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
+            writeBody(dir);
+            FileOutputStream o = new FileOutputStream(new File(dir, "lut.bin"));
+            try { o.write(LutMix.delta(t.mix())); } finally { o.close(); }
+            log.delete();
+            NativeShell.exec(cmd);
+        } catch (Throwable x) {
+            log(CardLog.LUTTEST, t.result("ERR " + x));
+            lutTestStep();
+            return;
+        }
+        lutTestBusy = true; lutTestPolls = 0; lutTestResends = 0; lutTestCmd = cmd;
+        handler.postDelayed(lutTestPoll, ISP_POLL_MS);
+    }
+
+    private void lutTestCheck() {
+        String text = null;
+        try { text = readSmall(new File(lutDir(), "log")); } catch (Throwable x) {}
+        ++lutTestPolls;
+        if (IspProfiles.resend(text, lutTestPolls, lutTestResends)) {
+            lutTestResends++; lutTestPolls = 0;
+            try { NativeShell.exec(lutTestCmd); } catch (Throwable x) {}
+            handler.postDelayed(lutTestPoll, ISP_POLL_MS); return;
+        }
+        if (IspProfiles.keepWaiting(text, lutTestPolls)) { handler.postDelayed(lutTestPoll, ISP_POLL_MS); return; }
+        lutTestBusy = false;
+        if (lutTest == null) return;
+        String line = IspProfiles.resultLine(text);
+        log(CardLog.LUTTEST, lutTest.result(line) + "  ·  " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
+        lutTestStep();
+    }
+
+    /** the test is over: the mixer goes back to the stored mix (on a body with a trigger now, at once) */
+    private void endLutTest() {
+        boolean stopped = lutTest != null && lutTest.step == LutTest.ENDED && !lutTestReported;
+        lutTest = null; lutTestBusy = false;
+        handler.removeCallbacks(lutTestPoll); handler.removeCallbacks(lutTestRetry);
+        lutTestFile().delete();
+        if (promptOpen && promptKind == P_LUT) closePrompt();
+        handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
+        if (stopped) showToast(Lang.t("lut_test_stopped"), 4000);
+        lutLive = new int[LutMix.COUNT]; lutForce = true; lutSync(true);
+        render();
     }
 
     /** the helper's body file in {@code dir}: which model and firmware this is, so it picks its row of bodies.h */
