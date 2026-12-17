@@ -1224,7 +1224,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + LutMix.text(lutRunningMix) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK) {
             lutLive = lutBefore;                                 // the picture did not take it: tried again at the next step
-            if (!"LUT NOTRIGGER".equals(line)) {                 // that one is only live view not running
+            if (LutMix.neutral(lutRunningMix) && line != null && line.startsWith("LUT REFUSE")) lutLive = lutRunningMix;   // Reset on a body the mixer never touched: nothing to undo
+            else if (!"LUT NOTRIGGER".equals(line)) {             // that one: live view not running, or a body that shows it after a power cycle
                 showToast(r == IspProfiles.R_PENDING ? Lang.t("isp_no_root") : Lang.t("isp_error", String.valueOf(line)), 5000);
                 lutLive = lutRunningMix;
             }
