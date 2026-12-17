@@ -655,12 +655,13 @@ static void out_planes(const u8 *b)
 
 /* every 4-byte-aligned word in the window equal to one of want[0..n), or with n < 0 in [want[0], want[1]): up to max
  * hits (PAs) */
+static ul g_window = 0x4000000UL;              /* the scans' reach from av-cam's base: LUT_WINDOW, the census less */
 static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
 {
     static u8 buf[0x10000];
     int k = 0;
     for (int r = 0; r < g_nram && k < max; r++) {
-        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + g_window - 1 ? g_ram[r][1] : base + g_window - 1;
         for (ul pa = lo & ~0xffffUL; pa <= hi && k < max; pa += 0x10000) {
             if (pa < lo || pa + 0xffff > hi || !mem_try(pa, buf, 0x10000)) continue;
             for (ul i = 0; i < 0x10000 && k < max; i += 4) {
@@ -821,7 +822,9 @@ static void cmd_lutprobe(void)
  * reading of the body's updater av-cam gives (the LUT controller's second GOT literal), which is the only way on the HX60:
  *   STATIC <va> fnv <h> [stock]        the updater's REF0 address for this model and firmware
  *   REF <pa> va <va> fnv <h> [stock]   each hit; stock: all 1215 bytes are a stock table
- *   PTR <pa> va <va> +4 <kind> +5 <f>  every word in av-cam's 64 MB pointing at a hit, with 0x10 bytes before, 0x10 after
+ *   PTR <pa> va <va> +4 <kind> +5 <f>  every word in av-cam's first 20 MB pointing at a hit, 0x10 bytes before, 0x10 after
+ * The anchor pass runs only when the static address holds no stock table: /dev/mem reads of av-cam's RAM are slow (on the
+ * A6000 the first version, with three 64 MB passes, ran past the app's 60 s wait). Each stage prints its time in ms.
  *   OWNER <k> <pa> va <va> lutmode <m> kind <n>   a pointer at RefAdr offset k (0xbc, 0xc4, 0xd4, 0xdc or 0xe0, by
  *                                      av-cam build; kind sits at RefAdr+4, LutMode at RefAdr-0x56) whose owner start has
  *                                      a word pointing at it; the owner's 0x100 bytes follow as OBYTES
@@ -836,6 +839,7 @@ static const struct { ul at; u8 b[16]; ul fnv; } LUT_STOCK[2] = {
     { 1113, { 0x00, 0xfa, 0xea, 0x01, 0x03, 0x05, 0x04, 0x00, 0xfc, 0xf9, 0xf8, 0xf1, 0x06, 0x09, 0x0a, 0x07 }, 0x71e4ba3dUL },  /* ILCE */
     { 469, { 0x00, 0x00, 0x00, 0xfd, 0xf9, 0xed, 0xdf, 0x00, 0x00, 0x00, 0x00, 0xfe, 0xfb, 0xf6, 0xee, 0xe2 }, 0x4c5f7ff5UL },   /* RX100 III-V */
 };
+#define LUT_CENSUS_WINDOW 0x1400000UL     /* 20 MB: every updater's av-cam is under 13.3 MB; the A6000's LUT objects end by 11.2 MB */
 #define LUT_ZERO_FNV 0xb3982747UL              /* 1215 zero bytes: the HX60's stock table */
 /* REF0 in each updater's av-cam (VA at the A6000's link address): static, checked by reading it */
 static const struct { const char *model, *fw; ul va; } LUT_STATIC[] = {
@@ -850,6 +854,8 @@ static int lut_stock(ul h) { return h == LUT_STOCK[0].fnv || h == LUT_STOCK[1].f
 static const ul LUT_REFADR[5] = { 0xd4, 0xdc, 0xe0, 0xc4, 0xbc };
 static const ul LUT_WORKWIN[3][2] = { { 0x380, 0x40 }, { 0x880, 0x60 }, { 0xf80, 0x60 } };
 
+#define SYS_clock_gettime 263
+static long now_ms(void) { long t[2] = { 0, 0 }; sc(SYS_clock_gettime, 1 /*CLOCK_MONOTONIC*/, (long)t, 0, 0, 0); return t[0] * 1000 + t[1] / 1000000; }
 static void nap_ms(long ms) { long t[2] = { ms / 1000, (ms % 1000) * 1000000L }; sc(SYS_nanosleep, (long)t, 0, 0, 0, 0); }
 
 struct census_obj { ul owner, ctx, work; u8 o[0x100], w[3][0x60]; };
@@ -890,9 +896,11 @@ static void lut_census(ul base)
 
     long fd = sc(SYS_open, (long)path(g_dir, "lut"), 1 | 0100 | 01000, 0666, 0, 0);
     if (fd < 0) return;
-    long keep = g_log; g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
+    long keep = g_log, t0 = now_ms(); g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
+    int stock_static = 0;
     g_off = base - AV_VA;
-    out("LUT census base "); outx(base, 8); out(" off "); outx(g_off, 8); out("\n");
+    g_window = LUT_CENSUS_WINDOW;
+    out("LUT census base "); outx(base, 8); out(" off "); outx(g_off, 8); out(" window "); outx(g_window, 8); out("\n");
 
     /* the updater's address for it, read back */
     for (ul i = 0; i < sizeof LUT_STATIC / sizeof LUT_STATIC[0]; i++) {
@@ -902,13 +910,14 @@ static void lut_census(ul base)
         if (!mem_try(va2pa(va), ref, REF_BYTES)) { out(" unreadable\n"); break; }
         ul h = fnv(ref, REF_BYTES);
         out(" fnv "); outx(h, 8); out(lut_stock(h) ? " stock" : ""); out_planes(ref);
-        hits[nh++] = va;
+        hits[nh++] = va; stock_static = lut_stock(h);
         break;
     }
 
-    /* the camera's REF0: a stock table's anchor at any byte, then the whole table read back and hashed */
-    for (int r = 0; r < g_nram && nh < 4; r++) {
-        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+    /* the camera's REF0 when the static address doesn't hold a stock table: a stock table's anchor at any byte, then the
+     * whole table read back and hashed (a byte-wise pass; /dev/mem reads of av-cam's RAM are slow, so only when needed) */
+    for (int r = 0; r < g_nram && nh < 4 && !stock_static; r++) {
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + g_window - 1 ? g_ram[r][1] : base + g_window - 1;
         for (ul pa = lo & ~0xffffUL; pa <= hi && nh < 4; pa += 0x10000) {
             if (pa < lo || pa + 0x10000 + 15 > hi || !mem_try(pa, buf, 0x10000 + 16)) continue;
             for (ul i = 0; i < 0x10000 && nh < 4; i++) {
@@ -925,7 +934,7 @@ static void lut_census(ul base)
             }
         }
     }
-    out("REFS "); outd(nh); out("\n");
+    out("REFS "); outd(nh); out(" ms "); outd(now_ms() - t0); out("\n");
     if (!nh) goto done;
 
     /* who points at them: the GOT slot, the owners' RefAdr, anything else */
@@ -940,7 +949,7 @@ static void lut_census(ul base)
         if (ok && (z[0x14] == 1 || z[0x14] == 2) && z[0x15] <= 1)            /* kind 1 (3D) or 2 (2D), then a flag */
             for (int k = 0; k < 5 && nc < (int)(sizeof cand / sizeof cand[0]); k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
     }
-    out("PTRS "); outd(np); out("\n");
+    out("PTRS "); outd(np); out(" ms "); outd(now_ms() - t0); out("\n");
 
     /* the owners: an owner start some ctx points at (ctx+8), for whichever RefAdr offset this build uses */
     ul ctx[16]; int nx = nc ? scan_words(cand, nc, ctx, 16, base) : 0;
@@ -961,7 +970,7 @@ static void lut_census(ul base)
         census_work(c, 1);
         for (int i = 0; i < 3; i++) { out("WORK+"); outx(LUT_WORKWIN[i][0], 3); out(" "); outhex(c->w[i], LUT_WORKWIN[i][1]); out("\n"); }
     }
-    out("OWNERS "); outd(no); out(" of "); outd(nx); out("\n");
+    out("OWNERS "); outd(no); out(" of "); outd(nx); out(" ms "); outd(now_ms() - t0); out("\n");
 
     /* the same bytes half a second later: what live view moves */
     if (no) {
@@ -973,7 +982,8 @@ static void lut_census(ul base)
         }
     }
 done:
-    out("LUT census end\n");
+    out("LUT census end ms "); outd(now_ms() - t0); out("\n");
+    g_window = LUT_WINDOW;
     sc(SYS_close, fd, 0, 0, 0, 0);
     g_log = keep;
 }
