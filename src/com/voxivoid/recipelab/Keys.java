@@ -68,6 +68,21 @@ final class Keys {
         }
     }
 
+    /** how far behind a turn may arrive and still move anything: past it, the wheel stopped (or reversed) long ago */
+    static final long STALE_MS = 250;
+    /** an age past this is a clock that is not the uptime one, never a backlog: such a turn is taken */
+    static final long CLOCK_MISMATCH_MS = 5000;
+
+    /**
+     * A turn that waited in the queue too long to act on. A fast spin can send clicks faster than a screen handles
+     * them; acted on, the backlog keeps the list moving after the wheel stops, and a turn back only walks once the old
+     * direction has drained. Dropped, the list stops with the hand, and turning back answers at once.
+     */
+    static boolean stale(long eventTime, long now) {
+        long age = now - eventTime;
+        return age > STALE_MS && age < CLOCK_MISMATCH_MS;
+    }
+
     /** trash on bodies that have one, or the second soft key that stands for it on the NEX bodies and possibly the A5000 */
     static boolean isTrash(int scan) { return scan == K_DELETE || scan == K_SK2; }
     static boolean isMenu(int scan) { return scan == K_MENU || scan == K_SK1; }
