@@ -236,7 +236,8 @@ about.
 ### Reading a probe: one report per body
 
 An owner's `RECIPLAB/REPORT.TXT` is meant to settle a body without a second round. Ask for that one file only. It holds
-`===== PROBE =====` (from `rlisp probe`, run by *Save a bug report*) and `===== ISP =====`, which has free space on
+`===== PROBE =====` (from `rlisp probe`, run by *Save a bug report*), `===== LUT =====` (the same run's 3D LUT census, read
+as in [A6000_3D_LUT.md](A6000_3D_LUT.md#the-census-rlisp-probe-every-body)) and `===== ISP =====`, which has free space on
 the app ramdisk, `/data` and the card, the biggest files the app keeps, and the ends of the ramdisk `isp/log`, the card
 `ISP/log` and `ISP/boot.log`.
 

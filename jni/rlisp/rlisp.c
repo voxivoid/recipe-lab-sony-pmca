@@ -11,7 +11,8 @@
  *   rlisp reapply <dir>     like apply, but skip the write if gamma already matches (boot retries)
  *   rlisp off     <dir>     restore the setters; the camera puts its own look back at its next event
  *   rlisp status  <dir>     setter states, first gamma words, the matrix
- *   rlisp probe   <dir>     read only: which row of bodies.h this camera is, where av-cam sits, the live tables
+ *   rlisp probe   <dir>     read only: which row of bodies.h this camera is, where av-cam sits, the live tables, and
+ *                           the 3D LUT census in <dir>/lut (any body)
  *   rlisp lutmix <dir>      the colour mixer: orig0.bin + lut.bin into the 3D LUT (A6000 3.21)
  *   rlisp lutprobe <dir>    read only, A6000 3.21: the 3D LUT's input tables, owners and output slots (research)
  *
@@ -555,6 +556,7 @@ static void probe_scan(const struct body *r)
     out("SCAN "); outd(chunks); out(" chunks "); outd(refused); out(" refused\n");
 }
 
+static void lut_census(ul base);
 /* read only: never writes the setters or the ISP, never drops stop */
 static void cmd_probe(void)
 {
@@ -593,6 +595,7 @@ static void cmd_probe(void)
             ok = 1;                                       /* the signatures decide; the tables are information only */
             out(isp_sane() ? "ISP sane\n" : "ISP gamma over 10 bits (normal before ISP init)\n");
         }
+        lut_census(base);                                 /* its own file, <dir>/lut, written before RESULT */
     }
     finish(ok ? "PROBE ok" : "PROBE fail", 0);
 }
@@ -809,6 +812,172 @@ static void cmd_lutprobe(void)
     finish(owners ? "LUTPROBE ok" : "LUTPROBE partial", 0);
 }
 
+/*
+ * ---- lut census: read only, part of `rlisp probe` on every body (the colour mixer's data for bodies other than the A6000) ----
+ *
+ * Writes <dir>/lut, which the bug report carries as its LUT section. Every updater ships its stock REF0 in Backup unit
+ * 0x00030004: one table on every ILCE body (A5000 to A7S II), another on the RX100 III/IV/V, all zeros on the HX60. The
+ * census finds the camera's REF0 by a 16-byte run of a stock table and its hash, and also reads the address a static
+ * reading of the body's updater av-cam gives (the LUT controller's second GOT literal), which is the only way on the HX60:
+ *   STATIC <va> fnv <h> [stock]        the updater's REF0 address for this model and firmware
+ *   REF <pa> va <va> fnv <h> [stock]   each hit; stock: all 1215 bytes are a stock table
+ *   PTR <pa> va <va> +4 <kind> +5 <f>  every word in av-cam's 64 MB pointing at a hit, with 0x10 bytes before, 0x10 after
+ *   OWNER <k> <pa> va <va> lutmode <m> kind <n>   a pointer at RefAdr offset k (0xbc, 0xc4, 0xd4, 0xdc or 0xe0, by
+ *                                      av-cam build; kind sits at RefAdr+4, LutMode at RefAdr-0x56) whose owner start has
+ *                                      a word pointing at it; the owner's 0x100 bytes follow as OBYTES
+ *   CTX <pa> va <va> ctrl <c> work <w> the object pointing at that owner (+8), its +0..+0x20; then ctrl's first 0xb0 bytes
+ *                                      and three windows of work (0x380, 0x880, 0xf80; the LUT state and cache bytes sit
+ *                                      in one of them, by build)
+ *   LIVE ...                           the same owner and work bytes 500 ms later: the offsets that changed
+ * Nothing here reads MMIO: the ISP banks' addresses are only known on the A6000.
+ */
+/* the stock tables: where in the 1215 bytes the anchor sits, the anchor (unique in its table), the whole table's FNV-1a */
+static const struct { ul at; u8 b[16]; ul fnv; } LUT_STOCK[2] = {
+    { 1113, { 0x00, 0xfa, 0xea, 0x01, 0x03, 0x05, 0x04, 0x00, 0xfc, 0xf9, 0xf8, 0xf1, 0x06, 0x09, 0x0a, 0x07 }, 0x71e4ba3dUL },  /* ILCE */
+    { 469, { 0x00, 0x00, 0x00, 0xfd, 0xf9, 0xed, 0xdf, 0x00, 0x00, 0x00, 0x00, 0xfe, 0xfb, 0xf6, 0xee, 0xe2 }, 0x4c5f7ff5UL },   /* RX100 III-V */
+};
+#define LUT_ZERO_FNV 0xb3982747UL              /* 1215 zero bytes: the HX60's stock table */
+/* REF0 in each updater's av-cam (VA at the A6000's link address): static, checked by reading it */
+static const struct { const char *model, *fw; ul va; } LUT_STATIC[] = {
+    { "ILCE-6000", "3.21", 0x43f9943e }, { "ILCE-5000", "1.10", 0x43e6a491 }, { "ILCE-5100", "3.10", 0x43f701a2 },
+    { "ILCE-6300", "2.01", 0x44151dda }, { "ILCE-6500", "1.06", 0x441c9fce }, { "ILCE-7", "3.20", 0x43f1a172 },
+    { "ILCE-7R", "3.20", 0x43efac59 }, { "ILCE-7S", "3.20", 0x43fa35e7 }, { "ILCE-7M2", "4.01", 0x440373a6 },
+    { "ILCE-7RM2", "4.01", 0x4415d18b }, { "ILCE-7SM2", "3.01", 0x440fe1f5 }, { "DSC-RX100M3", "2.00", 0x43f215cf },
+    { "DSC-RX100M4", "2.00", 0x440db978 }, { "DSC-RX100M5", "2.00", 0x441c01cc }, { "DSC-HX60V", "2.10", 0x43ea05f1 },
+    { "DSC-HX60", "2.10", 0x43ea05f1 },
+};
+static int lut_stock(ul h) { return h == LUT_STOCK[0].fnv || h == LUT_STOCK[1].fnv || h == LUT_ZERO_FNV; }
+static const ul LUT_REFADR[5] = { 0xd4, 0xdc, 0xe0, 0xc4, 0xbc };
+static const ul LUT_WORKWIN[3][2] = { { 0x380, 0x40 }, { 0x880, 0x60 }, { 0xf80, 0x60 } };
+
+static void nap_ms(long ms) { long t[2] = { ms / 1000, (ms % 1000) * 1000000L }; sc(SYS_nanosleep, (long)t, 0, 0, 0, 0); }
+
+struct census_obj { ul owner, ctx, work; u8 o[0x100], w[3][0x60]; };
+
+static void census_dump(const char *tag, ul pa, ul n)
+{
+    u8 b[0x100];
+    if (n > sizeof b) n = sizeof b;
+    out(tag); outx(pa2va(pa), 8);
+    if (mem_try(pa, b, n)) { out(" "); outhex(b, n); } else out(" unreadable");
+    out("\n");
+}
+static void census_diff(const char *tag, ul at, const u8 *a, const u8 *b, ul n)
+{
+    int k = 0;
+    out(tag); outx(at, 8);
+    for (ul i = 0; i < n; i++) if (a[i] != b[i]) { if (k++ < 24) { out(" +"); outx(i, 3); out(":"); outx(a[i], 2); out(">"); outx(b[i], 2); } }
+    if (k > 24) { out(" ... "); outd(k); }
+    if (!k) out(" same");
+    out("\n");
+}
+static void census_work(struct census_obj *c, int fill)
+{
+    for (int i = 0; i < 3; i++) {
+        u8 *dst = c->w[i], tmp[0x60];
+        if (!mem_try(va2pa(c->work + LUT_WORKWIN[i][0]), fill ? dst : tmp, LUT_WORKWIN[i][1])) {
+            if (fill) for (ul j = 0; j < LUT_WORKWIN[i][1]; j++) dst[j] = 0;
+            continue;
+        }
+        if (!fill) { out("LIVE work+"); outx(LUT_WORKWIN[i][0], 3); census_diff(" ", c->work + LUT_WORKWIN[i][0], dst, tmp, LUT_WORKWIN[i][1]); }
+    }
+}
+static void lut_census(ul base)
+{
+    static u8 buf[0x10000 + 16], ref[REF_BYTES];
+    static struct census_obj obj[4];
+    ul hits[4]; int nh = 0, no = 0;
+
+    long fd = sc(SYS_open, (long)path(g_dir, "lut"), 1 | 0100 | 01000, 0666, 0, 0);
+    if (fd < 0) return;
+    long keep = g_log; g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
+    g_off = base - AV_VA;
+    out("LUT census base "); outx(base, 8); out(" off "); outx(g_off, 8); out("\n");
+
+    /* the updater's address for it, read back */
+    for (ul i = 0; i < sizeof LUT_STATIC / sizeof LUT_STATIC[0]; i++) {
+        if (!streq(LUT_STATIC[i].model, g_model) || !streq(LUT_STATIC[i].fw, g_fw)) continue;
+        ul va = LUT_STATIC[i].va;
+        out("STATIC "); outx(va, 8);
+        if (!mem_try(va2pa(va), ref, REF_BYTES)) { out(" unreadable\n"); break; }
+        ul h = fnv(ref, REF_BYTES);
+        out(" fnv "); outx(h, 8); out(lut_stock(h) ? " stock" : ""); out_planes(ref);
+        hits[nh++] = va;
+        break;
+    }
+
+    /* the camera's REF0: a stock table's anchor at any byte, then the whole table read back and hashed */
+    for (int r = 0; r < g_nram && nh < 4; r++) {
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + LUT_WINDOW - 1 ? g_ram[r][1] : base + LUT_WINDOW - 1;
+        for (ul pa = lo & ~0xffffUL; pa <= hi && nh < 4; pa += 0x10000) {
+            if (pa < lo || pa + 0x10000 + 15 > hi || !mem_try(pa, buf, 0x10000 + 16)) continue;
+            for (ul i = 0; i < 0x10000 && nh < 4; i++) {
+                if (buf[i] || (buf[i + 1] != LUT_STOCK[0].b[1] && buf[i + 1] != LUT_STOCK[1].b[1])) continue;   /* both start 00 */
+                int t = bytes_eq(buf + i, LUT_STOCK[0].b, 16) ? 0 : bytes_eq(buf + i, LUT_STOCK[1].b, 16) ? 1 : -1;
+                if (t < 0) continue;
+                ul at = pa + i - LUT_STOCK[t].at, dup = 0;
+                for (int j = 0; j < nh; j++) if (hits[j] == pa2va(at)) dup = 1;
+                if (dup || !mem_try(at, ref, REF_BYTES)) continue;
+                ul h = fnv(ref, REF_BYTES);
+                hits[nh++] = pa2va(at);
+                out("REF "); outx(at, 8); out(" va "); outx(pa2va(at), 8); out(" fnv "); outx(h, 8); out(lut_stock(h) ? " stock" : "");
+                out_planes(ref);
+            }
+        }
+    }
+    out("REFS "); outd(nh); out("\n");
+    if (!nh) goto done;
+
+    /* who points at them: the GOT slot, the owners' RefAdr, anything else */
+    ul ptr[16]; int np = scan_words(hits, nh, ptr, 16, base);
+    ul cand[16 * 5]; int nc = 0;
+    for (int p = 0; p < np; p++) {
+        u8 z[0x24];
+        int ok = mem_try(ptr[p] - 0x10, z, sizeof z);
+        out("PTR "); outx(ptr[p], 8); out(" va "); outx(pa2va(ptr[p]), 8);
+        if (ok) { out(" +4 "); outd(z[0x14]); out(" +5 "); outd(z[0x15]); out(" around "); outhex(z, sizeof z); }
+        out("\n");
+        if (ok && (z[0x14] == 1 || z[0x14] == 2) && z[0x15] <= 1)            /* kind 1 (3D) or 2 (2D), then a flag */
+            for (int k = 0; k < 5 && nc < (int)(sizeof cand / sizeof cand[0]); k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
+    }
+    out("PTRS "); outd(np); out("\n");
+
+    /* the owners: an owner start some ctx points at (ctx+8), for whichever RefAdr offset this build uses */
+    ul ctx[16]; int nx = nc ? scan_words(cand, nc, ctx, 16, base) : 0;
+    for (int x = 0; x < nx && no < 4; x++) {
+        ul ov = rd32(pa2va(ctx[x])), cpa = ctx[x] - 8, k = 0;
+        for (int c = 0; c < nc; c++) if (cand[c] == ov) { k = LUT_REFADR[c % 5]; break; }
+        struct census_obj *c = &obj[no];
+        if (!mem_try(va2pa(ov), c->o, sizeof c->o)) continue;
+        c->owner = ov; c->ctx = pa2va(cpa); c->work = rd32(c->ctx + 12);
+        no++;
+        out("OWNER "); outx(k, 2); out(" "); outx(va2pa(ov), 8); out(" va "); outx(ov, 8);
+        if (k) { out(" lutmode "); outx(c->o[k - 0x56], 2); out(" kind "); outd(c->o[k + 4]); }
+        out("\n");
+        out("OBYTES "); outhex(c->o, sizeof c->o); out("\n");
+        out("CTX "); outx(cpa, 8); out(" va "); outx(c->ctx, 8); out(" ctrl "); outx(rd32(c->ctx), 8); out(" work "); outx(c->work, 8); out("\n");
+        census_dump("CBYTES ", cpa, 0x20);
+        census_dump("CTRL ", va2pa(rd32(c->ctx)), 0xb0);
+        census_work(c, 1);
+        for (int i = 0; i < 3; i++) { out("WORK+"); outx(LUT_WORKWIN[i][0], 3); out(" "); outhex(c->w[i], LUT_WORKWIN[i][1]); out("\n"); }
+    }
+    out("OWNERS "); outd(no); out(" of "); outd(nx); out("\n");
+
+    /* the same bytes half a second later: what live view moves */
+    if (no) {
+        nap_ms(500);
+        for (int i = 0; i < no; i++) {
+            u8 o2[0x100];
+            if (mem_try(va2pa(obj[i].owner), o2, sizeof o2)) census_diff("LIVE owner ", obj[i].owner, obj[i].o, o2, sizeof o2);
+            census_work(&obj[i], 0);
+        }
+    }
+done:
+    out("LUT census end\n");
+    sc(SYS_close, fd, 0, 0, 0, 0);
+    g_log = keep;
+}
+
 
 /*
  * ---- luttrig / lutload: the 3D LUT experiment on the A6000 3.21 (RAM only; writes, unlike lutprobe) ----
@@ -894,7 +1063,6 @@ static void mem_put(ul pa, const void *b, ul n)
     e[i] = 0;
     fail(e);
 }
-static void nap_ms(long ms) { long t[2] = { ms / 1000, (ms % 1000) * 1000000L }; sc(SYS_nanosleep, (long)t, 0, 0, 0, 0); }
 
 struct lutsnap { ul cache, state, pub, n, p94, s0, s1, bank; };
 static void lut_snap(struct lutsnap *z, volatile ul *bank)
