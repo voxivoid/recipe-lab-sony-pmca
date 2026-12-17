@@ -912,8 +912,30 @@ static void census_work(struct census_obj *c, int fill)
 }
 /* the av-cam build the mixer writes to (lut_check's body and code signatures), g_off set: its REF0 at STATIC may be
  * mixed, so not stock there doesn't mean moved */
+/*
+ * Bodies the mixer writes with no trigger, as their LUT controller's cache byte is not known yet: REF0 at the census's
+ * STATIC address, checked through the owner the census found (its RefAdr holds REF0, kind 1 at RefAdr+4, LutMode 00 at
+ * RefAdr-0x56). The picture takes the table at the next power-on: Backup unit 0x00030004 is saved at power-off and read
+ * at boot (seen on the A6000; the owner's test settles it on each of these).
+ *   ILCE-6300 2.01: owner report of 2026-12-17 (1.18.0-dev.25): owner 4402ef20, ctx 441bc1fc and 44260bfc, work 44030e50
+ */
+static const struct { const char *model, *fw; ul ref0, owner, refadr; } LUT_BOOT[] = {
+    { "ILCE-6300", "2.01", 0x44151ddaUL, 0x4402ef20UL, 0xe0 },
+};
+/* this body's LUT_BOOT row when its owner still points at REF0 as the census saw it, else -1 (needs g_off) */
+static int lut_boot_row(void)
+{
+    for (int i = 0; i < (int)(sizeof LUT_BOOT / sizeof LUT_BOOT[0]); i++) {
+        if (!streq(LUT_BOOT[i].model, g_model) || !streq(LUT_BOOT[i].fw, g_fw)) continue;
+        u8 o[0x100]; ul k = LUT_BOOT[i].refadr;
+        if (!mem_try(va2pa(LUT_BOOT[i].owner), o, sizeof o)) return -1;
+        return le32(o + k) == LUT_BOOT[i].ref0 && o[k + 4] == 1 && o[k - 0x56] == 0 ? i : -1;
+    }
+    return -1;
+}
 static int lut_mixer_build(void)
 {
+    if (lut_boot_row() >= 0) return 1;
     if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) return 0;
     for (int i = 0; i < 3; i++) {
         u8 s[16];
@@ -1056,13 +1078,23 @@ static ul g_owner, g_work, g_ref0, g_idx;
 static void lut_check(void)
 {
     read_body();
-    if (!streq(g_model, "ILCE-6000") || !streq(g_fw, "3.21")) finish("LUT REFUSE body", 2);
+    int a6000 = streq(g_model, "ILCE-6000") && streq(g_fw, "3.21"), boot = 0;
+    for (int i = 0; i < (int)(sizeof LUT_BOOT / sizeof LUT_BOOT[0]); i++)
+        if (streq(LUT_BOOT[i].model, g_model) && streq(LUT_BOOT[i].fw, g_fw)) boot = 1;
+    if (!a6000 && !boot) finish("LUT REFUSE body", 2);
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
     ul base = g_row ? find_base(g_row, 1) : 0;
     if (!g_row || !base) finish("LUT REFUSE sig", 2);
     g_off = base - AV_VA;
+    if (boot) {                                        /* no trigger here: g_work 0, the picture takes it at power-on */
+        int r = lut_boot_row();
+        if (r < 0) finish("LUT REFUSE owner state", 2);
+        g_ref0 = LUT_BOOT[r].ref0; g_owner = LUT_BOOT[r].owner; g_work = 0; g_idx = 0;
+        out("LUT owner "); outx(g_owner, 8); out(" ref0 "); outx(g_ref0, 8); out(" no trigger\n");
+        return;
+    }
     for (int i = 0; i < 3; i++) {
         u8 s[16];
         if (!mem_try(va2pa(LUT_SIG[i].va), s, 16) || !bytes_eq(s, LUT_SIG[i].b, 16)) finish("LUT REFUSE build", 2);
@@ -1182,7 +1214,8 @@ static void cmd_lutload(const char *name)
  * <dir>/orig0.bin (saved from REF0 the first time and kept on the card), clamps each to [-64, 63], writes the sum into
  * REF0 and triggers a rebuild, waiting only until the camera has taken it (it rebuilds within about 100 ms). An all-zero
  * lut.bin puts the camera's own table back. The trigger needs live view: without it the answer is LUT NOTRIGGER and
- * REF0 is written anyway, so the next trigger shows it.
+ * REF0 is written anyway, so the next trigger shows it. A LUT_BOOT body has no trigger yet: REF0 is written, the answer
+ * is LUT NOTRIGGER, and the picture shows it after the next power cycle. orig0.bin is only ever saved from a stock table.
  */
 static void lut_trigger_quick(void)
 {
@@ -1203,6 +1236,8 @@ static void cmd_lutmix(void)
     lut_check();
     if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
     if (read_file(path(g_dir, "orig0.bin"), base, sizeof base) != REF_BYTES) {
+        /* the camera's own table only: a mix kept over a power cycle, its orig0.bin gone, would become the base for good */
+        if (!lut_stock(fnv(cur, REF_BYTES))) finish("LUT REFUSE not stock", 2);
         if (write_file(path(g_dir, "orig0.bin"), cur, REF_BYTES)) fail("save orig0.bin");
         for (int i = 0; i < REF_BYTES; i++) base[i] = cur[i];
         out("SAVED orig0.bin\n");
@@ -1214,6 +1249,7 @@ static void cmd_lutmix(void)
     }
     mem_put(va2pa(g_ref0), nw, REF_BYTES);
     if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
+    if (!g_work) { out("LUT stored, shown after a power cycle\n"); finish("LUT NOTRIGGER", 3); }   /* a LUT_BOOT body */
     lut_trigger_quick();
 }
 
