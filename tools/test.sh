@@ -29,6 +29,13 @@ JUNIT_JAR="${JUNIT_JAR:-out/test/junit-platform-console-standalone-$JUNIT_VERSIO
 if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin"; else JAVA="$(dirname "$(command -v javac 2>/dev/null || echo /nonexistent/javac)")"; fi
 [ -x "$JAVA/javac" ] || { echo "test.sh: no javac -- set JAVA_HOME to a JDK 17" >&2; exit 1; }
 
+# The classpath separator the javac / java below take: `;` on Windows, `:` everywhere else. Under git-bash on
+# Windows the JDK tools are Windows programs, and MSYS mangles a `:`-separated list handed to them.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) CP_SEP=';' ;;
+  *) CP_SEP=':' ;;
+esac
+
 # The classes under test, by name on purpose. They are compiled without android.jar, so anything in them that
 # reaches for android.* fails right here. New camera-free logic goes into one of these (or a new file listed here)
 # with a test next to it; MainActivity and the views stay out because they cannot run off the camera.
@@ -36,6 +43,8 @@ UNITS=(
   src/com/voxivoid/recipelab/Recipes.java
   src/com/voxivoid/recipelab/Params.java
   src/com/voxivoid/recipelab/Favorites.java
+  src/com/voxivoid/recipelab/BrowserWheel.java
+  src/com/voxivoid/recipelab/BrowserTiming.java
   src/com/voxivoid/recipelab/CustomRecipes.java
   src/com/voxivoid/recipelab/CardLog.java
   src/com/voxivoid/recipelab/CardGuard.java
@@ -118,12 +127,12 @@ echo "[1/3] javac units (same flags as build.sh, no android.jar)"
 
 echo "[2/3] javac tests"
 find test -name '*.java' | sort > out/test/sources.txt
-"$JAVA/javac" -encoding UTF-8 --release 8 -Xlint:-options -cp "out/test/classes:$JUNIT_JAR" -d out/test/test-classes "@out/test/sources.txt"
+"$JAVA/javac" -encoding UTF-8 --release 8 -Xlint:-options -cp "out/test/classes${CP_SEP}$JUNIT_JAR" -d out/test/test-classes "@out/test/sources.txt"
 
 echo "[3/3] junit"
 # bash 3.2 (macOS) treats an empty "${FILTER[@]}" as unbound under set -u; the + form expands to nothing instead.
 FILTER=()
 [ -n "${1:-}" ] && FILTER=(--include-classname ".*$1.*")
 "$JAVA/java" -jar "$JUNIT_JAR" execute \
-  --class-path "out/test/classes:out/test/test-classes" --scan-class-path \
+  --class-path "out/test/classes${CP_SEP}out/test/test-classes" --scan-class-path \
   --reports-dir out/test/reports --details=tree --disable-banner --fail-if-no-tests ${FILTER[@]+"${FILTER[@]}"}

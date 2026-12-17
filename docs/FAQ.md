@@ -96,6 +96,29 @@ So the in-app view is a preview, and it can differ from the camera's own (some b
 example). Bugs that appear only while shooting inside the app matter less than anything that goes wrong in the stored
 settings, and features such as other shutter modes belong to the camera, not to this app.
 
+## How can I check the live look on an A6300 in Movie M?
+
+Use the same subject and lighting in both tests. Note the original settings. With Picture Profile off, use the
+camera's **P** dial position first: browse between standard colour and a monochrome Creative Style. Then repeat on
+the **Movie** dial with **Manual Exposure** selected in the camera (not the still-photo M dial position).
+Compare the **live image inside Recipe Lab**, the image after applying the recipe and exiting, and, if desired,
+playback of a short neutral test clip. These are three separate results. Restore your original settings afterwards.
+
+If P works but Movie M does not, try **hold MENU → Developer → Movie live view** in Movie M. This
+opens a video-preview session, not a recording and not a change to the mode dial. The lower panel reports the
+camera's requested and returned Creative Style/Picture Effect; the visible live frame is the final check. The
+original still-preview path remains the default; turn this option off to return to it.
+Sony's [Creative Style guide](https://helpguide.sony.net/ilc/1540/v1/en/contents/TP0000818591.html) notes that
+an active Picture Profile or Picture Effect takes precedence. [Some Picture Effects are still-photo only](https://helpguide.sony.net/ilc/1540/v1/en/contents/TP0000818700.html).
+Use regular **Acros** (not a filter variant) for a clean monochrome test.
+
+On startup the app reapplies the staged look after live view starts. If Sony reads back a different active
+style or effect, the app retries the available look controls once without changing the exposure mode. A persistent
+mismatch shows a warning in the full panel. Matching parameter values alone do not prove a visual match.
+If Movie M still looks unchanged, note which recipe and which of the three results differed, then use **hold MENU
+→ Save report** in each mode and keep the two reports separately. A log reporting `scene-mode=auto` alone
+does not identify the physical dial position. No firmware or permanent mode override is used.
+
 ## Why do some recipes have identical settings?
 
 Because the camera has only a handful of knobs to turn: a Creative Style, contrast, saturation, sharpness, white

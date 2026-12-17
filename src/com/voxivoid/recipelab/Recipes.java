@@ -264,9 +264,16 @@ public class Recipes {
     // ---- names on screen: the display language's, where it has one. The canonical English above stays the identifier
     // that favorites, the sample manifest and the tests use, so a change of language never loses a mark.
     /** a recipe's name as the panel and the list show it; a custom recipe's is the user's own, never translated */
-    public static String displayName(Recipe r) { return r.isCustom() ? r.name : Lang.label("recipe_" + Lang.slug(r.name), r.name); }
+    public static String displayName(Recipe r) {
+        // English holds no recipe keys — the canonical name is the display name — so the slug and the lookup are
+        // only worth making in a language that translates them; the browser redraws a row per wheel step
+        return r.isCustom() || Lang.current() == Lang.EN ? r.name : Lang.label("recipe_" + Lang.slug(r.name), r.name);
+    }
     /** the canonical name, shown small under a translated one; null when the display name is the canonical one */
-    public static String originalName(Recipe r) { String d = displayName(r); return d.equals(r.name) ? null : r.name; }
+    public static String originalName(Recipe r) { return displayName(r).equals(r.name) ? null : r.name; }
     /** a brand as the list shows it, or "Custom" for a custom recipe */
-    public static String groupLabel(int g) { return g == CUSTOM ? Lang.t("group_custom") : Lang.label("group_" + Lang.slug(GROUPS[g]), GROUPS[g]); }
+    public static String groupLabel(int g) {
+        return g == CUSTOM ? Lang.t("group_custom")
+                : Lang.current() == Lang.EN ? GROUPS[g] : Lang.label("group_" + Lang.slug(GROUPS[g]), GROUPS[g]);
+    }
 }

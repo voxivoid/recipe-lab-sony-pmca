@@ -558,6 +558,53 @@ final class Params {
         return p;
     }
 
+    /** Movie gets only the look, never still-file settings, exposure mode, or forced EV. */
+    static Map<String, String> moviePreview(int[] rows) {
+        Map<String, String> all = preview(rows), out = new LinkedHashMap<String, String>();
+        String effect = all.get("picture-effect");
+        out.put("picture-effect", effect);
+        for (Map.Entry<String, String> e : all.entrySet()) {
+            String k = e.getKey();
+            if ("picture-effect".equals(k) || "storage-fmt".equals(k) || "jpeg-quality".equals(k)
+                    || "exposure-compensation".equals(k) || "rgb-matrix-mode".equals(k)) continue;
+            if (isStyleAdjust(k) && !"off".equals(effect)) continue;
+            if ("saturation".equals(k) && ("mono".equals(all.get("color-mode")) || "sepia".equals(all.get("color-mode")))) continue;
+            out.put(k, e.getValue());
+        }
+        return out;
+    }
+
+    static Map<String, String> movieLookOnly(int[] rows, Map<String, String> wanted) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        String sub = Recipes.subKey(rows[R_PE]);
+        for (Map.Entry<String, String> e : wanted.entrySet()) {
+            String k = e.getKey();
+            if ("picture-effect".equals(k) || isStyleAdjust(k) || k.equals(sub)) out.put(k, e.getValue());
+        }
+        return out;
+    }
+
+    private static boolean isStyleAdjust(String k) {
+        return "color-mode".equals(k) || "contrast".equals(k) || "saturation".equals(k) || "sharpness".equals(k);
+    }
+
+    /** Only retry look selectors that the camera actually exposes. A Movie session may
+     * accept WB/quality yet ignore a Creative Style; never change exposure mode to fix it. */
+    static Map<String, String> droppedLook(Map<String, String> wanted, Map<String, String> got) {
+        Map<String, String> diff = new LinkedHashMap<String, String>();
+        String effect = wanted.get("picture-effect");
+        String[] keys = "off".equals(effect)
+                ? new String[] { "picture-effect", "color-mode", "contrast", "saturation", "sharpness" }
+                : new String[] { "picture-effect" };
+        for (String k : keys) {
+            String v = wanted.get(k);
+            if ("saturation".equals(k) && ("mono".equals(wanted.get("color-mode")) || "sepia".equals(wanted.get("color-mode")))) continue;
+            if (v != null && !v.equals(got.get(k)) &&
+                    !(got.get(k) == null && "picture-effect".equals(k) && "off".equals(v))) diff.put(k, v);
+        }
+        return diff;
+    }
+
     // ------------------------------------------------------------ chips
     /** which chips make sense for what is staged */
     static boolean rowVisible(int row, int[] edit) {

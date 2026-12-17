@@ -11,11 +11,22 @@ set JAVA=%JAVA_HOME%\bin
 set BT=%ANDROID_SDK%\build-tools\%BUILD_TOOLS%
 set AJ=%PLATFORM_JAR%
 
-REM The platform's errno.h shim is for the libc-less updater build; it shadows the NDK's <errno.h>. Park it.
+REM The platform's errno.h shim is for the libc-less updater build; it shadows the NDK's <errno.h>. Park it, and
+REM restore it whatever the build ended with, as build.sh's EXIT trap does.
 if exist jni\platform\errno.h ren jni\platform\errno.h errno.h.updater_only
+call :build %*
+set RC=%ERRORLEVEL%
+if exist "%~dp0jni\platform\errno.h.updater_only" ren "%~dp0jni\platform\errno.h.updater_only" errno.h
+exit /b %RC%
 
+REM ---- the build itself; every exit /b below returns here, and the park above is undone ----
+:build
+REM -r passes -B to ndk-build: rebuild the native lib even when its stamps say nothing changed
+REM (they miss a header-only touch); the rest of the steps always run.
+set NDK_EXTRA=
+if /i "%~1"=="-r" set NDK_EXTRA=-B
 echo [0/7] ndk-build (armeabi, android-14 headers, runs on Android 2.3.7)
-call "%ANDROID_NDK%\ndk-build.cmd" NDK_PROJECT_PATH="%~dp0." APP_BUILD_SCRIPT="%~dp0jni\Android.mk" NDK_APPLICATION_MK="%~dp0jni\Application.mk" NDK_LIBS_OUT="%~dp0out\libs" NDK_OUT="%~dp0out\obj" -j4 || exit /b 1
+call "%ANDROID_NDK%\ndk-build.cmd" NDK_PROJECT_PATH="%~dp0." APP_BUILD_SCRIPT="%~dp0jni\Android.mk" NDK_APPLICATION_MK="%~dp0jni\Application.mk" NDK_LIBS_OUT="%~dp0out\libs" NDK_OUT="%~dp0out\obj" %NDK_EXTRA% -j4 || exit /b 1
 
 rmdir /s /q out\gen out\classes out\dex out\apklib 2>nul
 mkdir out\gen out\classes out\dex out\apklib\lib\armeabi
@@ -30,11 +41,9 @@ echo [1/7] aapt R.java
 echo [2/7] javac
 "%JAVA%\javac.exe" -encoding UTF-8 --release 8 -Xlint:-options -cp "%AJ%" -d out\classes out\gen\com\voxivoid\recipelab\R.java src\com\voxivoid\recipelab\*.java src\com\voxivoid\recipelab\transfer\*.java src\io\nayuki\qrcodegen\*.java src\com\google\zxing\*.java src\com\google\zxing\common\*.java src\com\google\zxing\common\detector\*.java src\com\google\zxing\common\reedsolomon\*.java src\com\google\zxing\qrcode\*.java src\com\google\zxing\qrcode\decoder\*.java src\com\google\zxing\qrcode\detector\*.java || exit /b 1
 echo [3/7] d8
-setlocal enabledelayedexpansion
-set CLASSES=
-for /r out\classes %%f in (*.class) do set CLASSES=!CLASSES! "%%f"
-"%JAVA%\java.exe" -cp "%BT%\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 10 --lib "%AJ%" --output out\dex !CLASSES! || exit /b 1
-endlocal
+REM the class list goes through a file, as in build.sh: a few hundred paths do not fit one command line
+dir /s /b out\classes\*.class > out\classes.txt
+"%JAVA%\java.exe" -cp "%BT%\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 10 --lib "%AJ%" --output out\dex @out\classes.txt || exit /b 1
 echo [4/7] aapt package + dex + native lib
 "%BT%\aapt.exe" package -f -M AndroidManifest.xml -S res -A assets -I "%AJ%" -F out\unaligned.apk || exit /b 1
 pushd out\dex
@@ -53,3 +62,4 @@ call "%BT%\apksigner.bat" verify --min-sdk-version 10 RecipeLab.apk || exit /b 1
 if not exist dist mkdir dist
 copy /Y RecipeLab.apk dist\RecipeLab.apk >nul
 echo BUILD OK: %~dp0RecipeLab.apk (copied to dist\)
+exit /b 0

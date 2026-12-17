@@ -36,6 +36,7 @@ final class TextEn {
         { "mini_active", "active" },
         { "mini_quality", "quality → %1$s" },
         { "meta_raw_effect_ignored", "RAW is on: effect ignored" },
+        { "meta_preview_partial", "Preview limited: camera ignored %1$s" },
         { "meta_no_preview", "no live preview: %1$s" },
 
         // ---- the two questions
@@ -266,6 +267,8 @@ final class TextEn {
         { "dev_read_only_check", "Read-only check — %1$d slots" },
         { "dev_shoot_samples", "Shoot samples — %1$d recipes" },
         { "dev_settle_delay", "Settle delay" },
+        { "dev_movie_preview", "Movie live view" },
+        { "dev_movie_preview_detail", "Open the video preview session without recording" },
         { "dev_key_logger", "Key logger" },
         { "dev_snapshot_store", "Store the value of every settings id" },
         { "dev_snapshot_compare", "Compare every settings id against the snapshot" },

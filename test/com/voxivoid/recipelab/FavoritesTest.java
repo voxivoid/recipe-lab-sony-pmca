@@ -136,6 +136,17 @@ class FavoritesTest {
         assertEquals(Favorites.GROUP, Favorites.openingGroup(f, Library.BASE, lib, 0), "unless it is a favorite");
     }
 
+    @Test void aCardReloadNeverLetsCentrePickOutsideTheDisplayedGroup() {
+        List<Integer> f = new ArrayList<Integer>();
+        Library card = custom("New");
+        for (int col : new int[] { Params.COL_GROUPS, Params.COL_RECIPES }) {
+            assertEquals(Favorites.ALL, Favorites.resumedGroup(Favorites.CUSTOM, col, 0, f, card, Favorites.ALL));
+            assertEquals(Favorites.CUSTOM, Favorites.resumedGroup(Favorites.CUSTOM, col, Library.BASE, f, card, Favorites.ALL));
+        }
+        assertEquals(Favorites.CUSTOM, Favorites.resumedGroup(Favorites.CUSTOM, Params.COL_GROUPS, 0, f, LIB, Favorites.ALL));
+        assertEquals(Favorites.ALL, Favorites.resumedGroup(Favorites.CUSTOM, Params.COL_RECIPES, 0, f, LIB, Favorites.ALL));
+    }
+
     @Test void onlyANonEmptyGroupHasARecipeColumn() {
         List<Integer> f = favs("Velvia");
         assertTrue(Favorites.hasRecipes(Favorites.GROUP, f, LIB));
