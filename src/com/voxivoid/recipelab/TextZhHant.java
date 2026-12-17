@@ -308,7 +308,6 @@ final class TextZhHant {
         { "row_phase", "色相" },
         { "row_s_curve", "S 曲線" },
         { "row_look", "類型" },
-        { "row_mix", "MIX" },
         { "row_red_hue", "RED HUE" },
         { "row_red_sat", "RED SAT" },
         { "row_red_lum", "RED LUM" },

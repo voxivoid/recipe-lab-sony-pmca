@@ -15,8 +15,6 @@ final class LutMix {
     static final int BANDS = 8, TONE = 5;
     /** the rows' values: a band's three, then the five tone points */
     static final int HUE = 0, SAT = 1, LUM = 2, PER_BAND = 3, COUNT = BANDS * PER_BAND + TONE;
-    /** the selector: off hides the entries' chips, on shows every one (the mix itself is applied either way) */
-    static final int SEL_OFF = 0, SEL_ON = 1;
     /** the bands as the chip names them (canonical, like the gamma names: no language translates them) */
     static final String[] BAND = { "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta" };
     /** the tone points as Studio names them, and as the file keys them (tone-blacks ...): Y 0, 64, 128, 192, 256 */
@@ -49,12 +47,6 @@ final class LutMix {
 
     /** the mix entry of a band's property */
     static int index(int band, int prop) { return band * PER_BAND + prop; }
-
-    /** whether a selector value lets the chips show the {@link #COUNT} entries: all of them when on */
-    static boolean shows(int sel, int i) { return sel != SEL_OFF && i >= 0 && i < COUNT; }
-
-    /** a selector value as the chip shows it */
-    static String selLabel(int sel) { return Lang.t(sel == SEL_OFF ? "value_off" : "value_on"); }
 
     /** the chip name of mix entry {@code i}: RED HUE, RED SAT, RED LUM ... then the tone points (BLACKS ...) */
     static String chipName(int i) {
