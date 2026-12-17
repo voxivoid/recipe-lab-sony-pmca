@@ -10,15 +10,15 @@ import org.junit.jupiter.api.Test;
  * every writer readable by its own reader — so a version added later leaves every file written before it loading.
  */
 class RecipeFormatsTest {
-    /** a version this build does not have yet: reads only a name, under a key formats 1 to 3 do not know */
-    private static final RecipeFormat FAKE_V4 = new RecipeFormat() {
-        public int version() { return 4; }
+    /** a version this build does not have yet: reads only a name, under a key formats 1 to 4 do not know */
+    private static final RecipeFormat FAKE_V5 = new RecipeFormat() {
+        public int version() { return 5; }
         public CustomRecipes.Parsed read(Map<String, String> keys, String fileName) {
             return CustomRecipes.Parsed.ok(CustomRecipes.renamed(Recipes.ALL[Recipes.FACTORY], keys.get("title")));
         }
-        public String write(Recipes.Recipe r, String madeOn) { return "format: 4\ntitle: " + r.name + "\n"; }
+        public String write(Recipes.Recipe r, String madeOn) { return "format: 5\ntitle: " + r.name + "\n"; }
     };
-    private static final RecipeFormat[] WITH_V4 = { new RecipeFormatV1(), new RecipeFormatV2(), new RecipeFormatV3(), FAKE_V4 };
+    private static final RecipeFormat[] WITH_V5 = { new RecipeFormatV1(), new RecipeFormatV2(), new RecipeFormatV3(), new RecipeFormatV4(), FAKE_V5 };
 
     @Test void versionsAreNumberedOneUpInOrderAndTheLastIsWritten() {
         for (int i = 0; i < RecipeFormats.ALL.length; i++) assertEquals(i + 1, RecipeFormats.ALL[i].version(), "version " + (i + 1));
@@ -38,21 +38,21 @@ class RecipeFormatsTest {
     }
 
     @Test void eachFileIsReadByTheVersionItNames() {
-        CustomRecipes.Parsed v4 = RecipeFormats.parse("format: 4\ntitle: From The Future\n", "x.YML", WITH_V4);
-        assertEquals("From The Future", v4.recipe.name, "read by the version 4 reader");
-        CustomRecipes.Parsed v1 = RecipeFormats.parse(new RecipeFormatV1().write(CustomRecipes.renamed(Recipes.ALL[3], "Old File"), null), "x.YML", WITH_V4);
+        CustomRecipes.Parsed v5 = RecipeFormats.parse("format: 5\ntitle: From The Future\n", "x.YML", WITH_V5);
+        assertEquals("From The Future", v5.recipe.name, "read by the version 4 reader");
+        CustomRecipes.Parsed v1 = RecipeFormats.parse(new RecipeFormatV1().write(CustomRecipes.renamed(Recipes.ALL[3], "Old File"), null), "x.YML", WITH_V5);
         assertNull(v1.error);
         assertEquals("Old File", v1.recipe.name, "a version 1 file still reads with the version 1 reader once later versions exist");
         assertEquals(Recipes.ALL[3].style, v1.recipe.style);
     }
 
     @Test void aFileWithoutAFormatLineIsVersionOne() {
-        assertEquals("Plain", RecipeFormats.parse("name: Plain\n", "x.YML", WITH_V4).recipe.name);
+        assertEquals("Plain", RecipeFormats.parse("name: Plain\n", "x.YML", WITH_V5).recipe.name);
     }
 
     @Test void aVersionThisBuildDoesNotKnowIsSkippedWhole() {
-        assertEquals("made by a newer Recipe Lab (format 4): update the app", RecipeFormats.parse("format: 4\ntitle: x\n", "x.YML").error);
-        assertEquals("made by a newer Recipe Lab (format 5): update the app", RecipeFormats.parse("format: 5\n", "x.YML", WITH_V4).error);
+        assertEquals("made by a newer Recipe Lab (format 5): update the app", RecipeFormats.parse("format: 5\ntitle: x\n", "x.YML").error);
+        assertEquals("made by a newer Recipe Lab (format 6): update the app", RecipeFormats.parse("format: 6\n", "x.YML", WITH_V5).error);
         assertEquals("format: 0 is not allowed", RecipeFormats.parse("format: 0\n", "x.YML").error);
         assertEquals("format: two is not allowed", RecipeFormats.parse("format: two\n", "x.YML").error);
     }

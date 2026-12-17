@@ -12,6 +12,7 @@
  *   rlisp off     <dir>     restore the setters; the camera puts its own look back at its next event
  *   rlisp status  <dir>     setter states, first gamma words, the matrix
  *   rlisp probe   <dir>     read only: which row of bodies.h this camera is, where av-cam sits, the live tables
+ *   rlisp lutmix <dir>      the colour mixer: orig0.bin + lut.bin into the 3D LUT (A6000 3.21)
  *   rlisp lutprobe <dir>    read only, A6000 3.21: the 3D LUT's input tables, owners and output slots (research)
  *
  * <dir>/body holds "model\nfirmware\n" (IspBodies.bodyFile). The helper acts only on a body and firmware listed in
@@ -48,6 +49,7 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f)
 #define SYS_write 4
 #define SYS_open 5
 #define SYS_close 6
+#define SYS_munmap 91
 #define SYS_fchmod 94
 #define SYS_llseek 140
 #define SYS_nanosleep 162
@@ -686,7 +688,7 @@ static void cmd_lutprobe(void)
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
-    ul base = g_row ? find_base(g_row) : 0;
+    ul base = g_row ? find_base(g_row, 1) : 0;
     if (!g_row || !base) finish("LUTPROBE REFUSE sig", 2);
     g_off = base - AV_VA;
     out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
@@ -835,7 +837,7 @@ static void lut_check(void)
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
-    ul base = g_row ? find_base(g_row) : 0;
+    ul base = g_row ? find_base(g_row, 1) : 0;
     if (!g_row || !base) finish("LUT REFUSE sig", 2);
     g_off = base - AV_VA;
     for (int i = 0; i < 3; i++) {
@@ -852,11 +854,45 @@ static void lut_check(void)
     g_idx = o[5];
     out("LUT owner "); outx(g_owner, 8); out(" work "); outx(g_work, 8); out(" ref0 "); outx(g_ref0, 8); out(" idx "); outd(g_idx); out("\n");
 }
+/*
+ * Writes n bytes at pa. The bytes go through a stack buffer, 256 at a time: from the app, a write(2) of a static buffer
+ * straight to REF0 came back EFAULT (-14), the kernel failing to read our own source, while the same write worked
+ * before main's larger static buffers moved it. If a chunk still fails, the rest is stored through a cached mmap of the
+ * pages instead. Every caller reads its bytes back.
+ */
 static void mem_put(ul pa, const void *b, ul n)
 {
     if (!in_ram(pa, n)) fail("write outside System RAM");
-    mem_at(pa);
-    if (sc(SYS_write, g_mem, (long)b, n, 0, 0) != (long)n) fail("write /dev/mem");
+    const u8 *s = b;
+    ul done = 0; long r = 0;
+    while (done < n) {
+        volatile u8 c[256]; ul k = n - done < sizeof c ? n - done : sizeof c;
+        for (ul i = 0; i < k; i++) c[i] = s[done + i];
+        mem_at(pa + done);
+        r = sc(SYS_write, g_mem, (long)c, k, 0, 0);
+        if (r != (long)k) break;
+        done += k;
+    }
+    if (done == n) return;
+    out("WRITE pa "); outx(pa + done, 8); out(" n "); outd((long)(n - done)); out(" ret "); outd(r); out(", trying mmap\n");
+    ul first = (pa + done) & ~(PAGE - 1), len = ((pa + n - 1) & ~(PAGE - 1)) - first + PAGE;
+    long fd = sc(SYS_open, (long)"/dev/mem", 2 /*O_RDWR, cached*/, 0, 0, 0);
+    long m = fd < 0 ? fd : sc6(SYS_mmap2, 0, (long)len, 3 /*PROT_READ|PROT_WRITE*/, 1 /*MAP_SHARED*/, fd, (long)(first >> 12));
+    if (fd >= 0) sc(SYS_close, fd, 0, 0, 0, 0);
+    if (fd >= 0 && (ul)m <= (ul)-4096) {
+        volatile u8 *p = (volatile u8 *)m + (pa + done - first);
+        for (ul i = done; i < n; i++) p[i - done] = s[i];
+        sc(SYS_munmap, m, (long)len, 0, 0, 0);
+        out("WRITE mmap ok\n");
+        return;
+    }
+    out("WRITE mmap ret "); outd(m); out("\n");
+    char e[48] = "write /dev/mem ret "; int i = 19; ul v = r < 0 ? (ul)-r : (ul)r; char t[12]; int k = 0;
+    if (r < 0) e[i++] = '-';
+    do { t[k++] = (char)('0' + v % 10); v /= 10; } while (v && k < 11);
+    while (k) e[i++] = t[--k];
+    e[i] = 0;
+    fail(e);
 }
 static void nap_ms(long ms) { long t[2] = { ms / 1000, (ms % 1000) * 1000000L }; sc(SYS_nanosleep, (long)t, 0, 0, 0, 0); }
 
@@ -920,6 +956,46 @@ static void cmd_lutload(const char *name)
 }
 
 /*
+ * lutmix <dir>: the app's colour mixer. Adds <dir>/lut.bin (1215 int8 deltas, planes Y Cb Cr) to the camera's own table,
+ * <dir>/orig0.bin (saved from REF0 the first time and kept on the card), clamps each to [-64, 63], writes the sum into
+ * REF0 and triggers a rebuild, waiting only until the camera has taken it (it rebuilds within about 100 ms). An all-zero
+ * lut.bin puts the camera's own table back. The trigger needs live view: without it the answer is LUT NOTRIGGER and
+ * REF0 is written anyway, so the next trigger shows it.
+ */
+static void lut_trigger_quick(void)
+{
+    u8 w[1];
+    if (!mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1)) fail("read cache byte");
+    u8 orig = w[0], flip = orig ^ 1;
+    mem_put(va2pa(g_work + g_idx + 0x8c4), &flip, 1);
+    for (int ms = 20; ms <= 1500; ms += 20) {
+        nap_ms(20);
+        if (mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1) && w[0] == orig) { nap_ms(150); finish("OK", 0); }
+    }
+    if (mem_try(va2pa(g_work + g_idx + 0x8c4), w, 1) && w[0] == flip) mem_put(va2pa(g_work + g_idx + 0x8c4), &orig, 1);
+    finish("LUT NOTRIGGER", 3);
+}
+static void cmd_lutmix(void)
+{
+    static u8 cur[REF_BYTES], base[REF_BYTES + 1], d[REF_BYTES + 1], nw[REF_BYTES];
+    lut_check();
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
+    if (read_file(path(g_dir, "orig0.bin"), base, sizeof base) != REF_BYTES) {
+        if (write_file(path(g_dir, "orig0.bin"), cur, REF_BYTES)) fail("save orig0.bin");
+        for (int i = 0; i < REF_BYTES; i++) base[i] = cur[i];
+        out("SAVED orig0.bin\n");
+    }
+    if (read_file(path(g_dir, "lut.bin"), d, sizeof d) != REF_BYTES) fail("lut.bin missing or not 1215 bytes");
+    for (int i = 0; i < REF_BYTES; i++) {
+        int v = (signed char)base[i] + (signed char)d[i];
+        nw[i] = (u8)(v < -64 ? -64 : v > 63 ? 63 : v);
+    }
+    mem_put(va2pa(g_ref0), nw, REF_BYTES);
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
+    lut_trigger_quick();
+}
+
+/*
  * ---- matprobe: read only, the Creative Style base matrices (A6000 3.21) ----
  * Backup.bin holds ten 3x3 Q10 matrices, 0x12 bytes each, Standard first (1292 -180 -88 / -44 1340 -272 / -24 -108
  * 1156). matprobe finds the RAM copies by the first two entries, prints all ten, and the live ISP matrix.
@@ -934,7 +1010,7 @@ static void cmd_matprobe(void)
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
-    ul base = g_row ? find_base(g_row) : 0;
+    ul base = g_row ? find_base(g_row, 1) : 0;
     if (!g_row || !base) finish("MAT REFUSE sig", 2);
     g_off = base - AV_VA;
     int nf = 0;
@@ -984,7 +1060,7 @@ static void cmd_matload(const char *name)
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
-    ul base = g_row ? find_base(g_row) : 0;
+    ul base = g_row ? find_base(g_row, 1) : 0;
     if (!g_row || !base) finish("MAT REFUSE sig", 2);
     g_off = base - AV_VA;
     ul pa = va2pa(0x43f78e1aUL);
@@ -1010,7 +1086,7 @@ static void cmd_matload(const char *name)
 
 void cmain(int argc, char **argv)
 {
-    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
+    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe|lutmix <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
     const char *op = argv[1];
     g_dir = argv[2];
     long fd = sc(SYS_open, (long)path(g_dir, "log"), 1 | 0100 | 01000, 0666, 0, 0);
@@ -1032,6 +1108,7 @@ void cmain(int argc, char **argv)
     else if (streq(op, "matprobe")) cmd_matprobe();
     else if (streq(op, "matload") && argc > 3) cmd_matload(argv[3]);
     else if (streq(op, "lutload") && argc > 3) cmd_lutload(argv[3]);
+    else if (streq(op, "lutmix")) cmd_lutmix();
     fail("unknown command");
 }
 

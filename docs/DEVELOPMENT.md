@@ -94,7 +94,7 @@ src/com/voxivoid/recipelab/
                                the live view on the Full panel only (DevTools.sponsorLine, Ko-fi); the About page lists Ko-fi and GitHub Sponsors
   HintBar.java                 legend view under the panel (uses Legend)
   NativeBackup.java            JNI: read / write / attr / sync
-  transfer/                    Transfer to phone (see Transfer to phone): the camera hotspot and the protocol 7 HTTP
+  transfer/                    Transfer to phone (see Transfer to phone): the camera hotspot and the protocol 8 HTTP
                                server for Recipe Lab Studio — no Android in it but Hotspot, HotspotP2p and TransferMode, covered by test/
 jni/jni.cpp                    Backup_read / Backup_write / Backup_sync_all via OpenMemories-Platform
 jni/platform/                  git submodule: ma1co/OpenMemories-Platform
@@ -478,6 +478,10 @@ plus `family`. A recipe with one is written in format 3 (`RecipeFormatV3`): form
 | `knee`, `knee-slope` | `off` or 75 .. 105 (percent); -5 .. +5 | off; 0 |
 | `color-saturation` | -32 .. +32 | 0 |
 | `color-phase`, `s-curve` | -7 .. +7 | 0 |
+| `mixer-<band>-hue` | format 4 only; `<band>` is `red orange yellow green aqua blue purple magenta`. -30 .. +30, one step is one degree of hue on the camera's Cb/Cr wheel (grid step 32, so bands under about 25° do not separate) | 0 |
+| `mixer-<band>-saturation` | format 4 only; -20 .. +20, one step is 4% of the colour's chroma | 0 |
+| `mixer-<band>-luminance` | format 4 only; -20 .. +20, one step is 2.4 units of Y (of 256), weighted by how coloured the colour is, so grey stays put | 0 |
+| `tone-blacks`, `tone-shadows`, `tone-midtones`, `tone-highlights`, `tone-whites` | format 4 only; -20 .. +20, one step is 3 units of Y at Y 0, 64, 128, 192 and 256 (every colour at that level) | 0 |
 
 Quality is not part of a recipe: it follows the Factory base like every other recipe.
 
@@ -498,6 +502,11 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
   family line in a format 1 file would let a Canon recipe be read as Sony's on v1.11.1. Those apps skip a format 2
   file instead. The cost: a card from a newer camera, or recipes Studio sends, are not read by v1.11.1 or earlier —
   protocol 5 is how Studio knows a camera reads them.
+- Format 4 exists for the colour mixer and tone points, which the camera writes into its 3D LUT (`LutMix`, `rlisp lutmix`,
+  docs/A6000_3D_LUT.md): format 3's keys plus the `mixer-*` and `tone-*` ones, written only when not 0. A recipe with one is
+  written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
+  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A QR code cannot carry a mixer yet. The mixer is applied the moment
+  a chip changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
 - Format 3 exists for the picture profile: an older app, or a Studio that predates it, would read a profile recipe's
   Creative Style keys and drop the rest — another look under the same name. They skip a format 3 file instead, and a
   recipe without a profile stays format 2 so they keep reading it. Protocol 6 is how Studio knows a camera reads them.
@@ -636,8 +645,8 @@ It began as *Photo Studio Link*, a separate PMCA app speaking protocol 1; moving
 2, which adds the JPEGs and the recipe files. Protocol 3 adds one request, `PUT` of a custom recipe file, and
 changes nothing else; protocol 4 adds `DELETE` of one; protocol 5 changes nothing on the wire but says the camera reads
 format 2 recipe files; protocol 6 likewise says it reads format 3 (a picture profile); protocol 7 lists and previews MP4 clips and changes
-nothing else on the wire. The phone app takes photos from any of them, clips from 7 on, sends recipes from 5 on (it writes format 2, which 3 and 4 take but skip), a recipe with a picture profile
-from 6 on, and deletes them from 4 on. A phone app that predates a protocol refuses the camera (*Update both*), so
+nothing else on the wire; protocol 8 changes nothing on the wire but says the camera reads format 4 (a colour mixer or tone points). The phone app takes photos from any of them, clips from 7 on, sends recipes from 5 on (it writes format 2, which 3 and 4 take but skip), a recipe with a picture profile
+from 6 on, a recipe with a colour mixer or tone points from 8 on, and deletes them from 4 on. A phone app that predates a protocol refuses the camera (*Update both*), so
 Studio ships the new number first.
 
 **Hold MENU → Sync recipes** is the same hotspot and the same server under its own title, with the phone's other way
@@ -686,7 +695,7 @@ in 32 KB chunks and never held whole. Paths are relative to the card root, with 
 
 | request | response |
 |---|---|
-| `GET /api/info` | `{"app":"recipe-lab","protocol":7,"model":"ILCE-6000","name":"Sony α6000"}` — non-ASCII `\u` escaped, so `"Sony \u03b16000"` on the wire |
+| `GET /api/info` | `{"app":"recipe-lab","protocol":8,"model":"ILCE-6000","name":"Sony α6000"}` — non-ASCII `\u` escaped, so `"Sony \u03b16000"` on the wire |
 | `GET /api/files` | `{"files":[{"path":"DCIM/100MSDCF/DSC01542.ARW","size":25624576,"modified":1507981649000,"type":"arw"}, …]}`: every `.ARW`, `.JPG`, `.JPEG` and `.MP4` (any case) outside `PRIVATE/`, `AVF_INFO/`, `RECIPES/` and dot-folders, plus the `.MP4` clips directly in `PRIVATE/M4ROOT/CLIP` (XAVC S) and the `.MTS` clips directly in `PRIVATE/AVCHD/BDMV/STREAM` (AVCHD; nothing else under `PRIVATE/` is listed, and `.MTS` nowhere else), newest first (equal times by path, descending), `modified` in epoch ms, `type` `arw`, `jpg`, `mp4` or `mts` (`mp4` from protocol 7; `mts` joined 7 too, as a phone app passes over a type it does not know, and Studio rewraps it into an MP4 on import) |
 | `GET /api/preview?path=<rel>&size=small\|large` | `image/jpeg` with `X-Orientation: 1–8`; `size` defaults to `large`. **ARW:** the JPEG embedded in it (about 1616×1080 large, 160×120 small; falls back to the other if one is missing). **JPEG:** `small` is its Exif thumbnail (IFD1, 160×120 on the A6000) — 404 when it has none; `large` is the file itself. The orientation is IFD0's 0x0112, 1 when absent. **MP4:** for `M4ROOT/CLIP/Cnnnn.MP4`, both sizes are `M4ROOT/THMBNL/CnnnnT01.JPG` (orientation 1); for an MP4-mode clip (`MP_ROOT/100ANV01/MAHnnnnn.MP4`), the `MAHnnnnn.THM` beside it (older builds of the camera app 404 it). A missing thumbnail or an AVCHD `.MTS` (the card keeps none; Studio decodes the clip's head) is a 404 `no preview`. Protocol 7 |
 | `GET /api/recipes` | `{"files":[{"path":"RECIPES/GOLDENHO.YML","size":214,"modified":1507981649000}, …]}`: every `*.YML` (any case) directly in the `RECIPES` folder (any case) at the card root, by path; `{"files":[]}` when there is none. The path is the card's own spelling, ready for `/files/` |
@@ -963,7 +972,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `LibraryTest` | one index over the table and the custom recipes: the wheel walks into them and wraps, the panel counts them in the total |
 | `NameEntryTest` | the name editor: the placeholder the first character replaces, capitals, delete, the length limit, walking the grid with the four-way and the wheel |
 | `TransferStateTest` | Transfer to phone's page state: the hotspot starting, up with its network and password (quotes off), failing and why, the start timeout |
-| `LinkServerTest` | the protocol 7 server on an ephemeral port against a temporary card, over real sockets: DELETE of a recipe file (removed, refused, missing), PUT of a recipe file (new, replaced, refused, too large, a folder that links out), `/api/info`, the ARW and JPEG listing, ARW and JPEG previews (the Exif thumbnail, the file itself, none), the clip listing, thumbnails and a ranged clip download, `/api/recipes` in any case, ranges, HEAD, 405, path traversal and symlinks that lead out, concurrent downloads, the counters |
+| `LinkServerTest` | the protocol 8 server on an ephemeral port against a temporary card, over real sockets: DELETE of a recipe file (removed, refused, missing), PUT of a recipe file (new, replaced, refused, too large, a folder that links out), `/api/info`, the ARW and JPEG listing, ARW and JPEG previews (the Exif thumbnail, the file itself, none), the clip listing, thumbnails and a ranged clip download, `/api/recipes` in any case, ranges, HEAD, 405, path traversal and symlinks that lead out, concurrent downloads, the counters |
 | `FileIndexTest`, `ArwPreviewTest` | the photo listing (ARW and JPEG, `type`, newest first, `PRIVATE` / `AVF_INFO` / `RECIPES` / dot-folders skipped) and the recipe listing; the TIFF walk on synthetic ARWs and on JPEGs with an Exif thumbnail (both byte orders, kept inside the segment). `RECIPELAB_TEST_ARW=/path/to/A6000.ARW` adds checks against a real file |
 | `HttpRequestTest`, `ByteRangeTest`, `StorageRootTest`, `SmallPartsTest` | request parsing, `Range`, the path rules, JSON escaping, the info document, the rate meter |
 | `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes; a generated code read back from a live view frame, a photo, small and off centre, light on dark; what a code holds; which pictures a press added and which to read; the photo's read size |

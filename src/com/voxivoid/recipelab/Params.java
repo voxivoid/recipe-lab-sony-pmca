@@ -62,28 +62,63 @@ final class Params {
      * the effect left (0: none yet, which lands on the first).
      */
     static final int R_LOOK = 25;
+    /**
+     * The colour mixer and tone rows ({@link LutMix}): the camera's 3D LUT, written by the root helper like the profile.
+     * R_MIX shows or hides the chips after it (on or off; the mix applies either way); a band's hue, saturation
+     * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot and
+     * are never dirty: a change goes to the LUT at once and is kept ({@link #mixOf}).
+     */
+    static final int R_MIX = 26, R_MIX0 = 27, R_TONE0 = R_MIX0 + LutMix.BANDS * LutMix.PER_BAND, R_MIXEND = R_MIX0 + LutMix.COUNT - 1;
     /** ROW_ID markers for rows without a fixed slot */
     static final int NO_SLOT = 0, SUB_SLOT = -1 /* depends on the staged effect */, QUALITY_SLOTS = -2 /* two slots, each mirrored */, ISP = -3 /* the image processor, not the store */;
-    static final String[] ROW_NAME = { "RECIPE", "STYLE", "SAT", "CON", "SHARP", "PP", "EFFECT", "SUB", "WB", "KELVIN", "A-B", "G-M", "EV", "DRO", "QUALITY",
-            "GAMMA", "COLOR", "BLACK", "B.GAMMA", "B.RANGE", "KNEE", "SLOPE", "C.SAT", "PHASE", "S-CURVE", "LOOK" };
+    static final String[] ROW_NAME = withMixNames(new String[] { "RECIPE", "STYLE", "SAT", "CON", "SHARP", "PP", "EFFECT", "SUB", "WB", "KELVIN", "A-B", "G-M", "EV", "DRO", "QUALITY",
+            "GAMMA", "COLOR", "BLACK", "B.GAMMA", "B.RANGE", "KNEE", "SLOPE", "C.SAT", "PHASE", "S-CURVE", "LOOK",
+            "MIX" });
     static final int[] ROW_ID = { NO_SLOT, ID_STYLE, ID_SAT, ID_CON, ID_SHARP, ID_PP_NO, ID_PE, SUB_SLOT, ID_WB_MODE, ID_WB_TEMP, ID_WB_AB, ID_WB_GM, ID_EV, ID_DRO, QUALITY_SLOTS,
-            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT };
-    static final int[] ROW_MIN = { 0, 1, -3, -3, -3, 0, 0, 0, 0, 25, -7, -7, -15, 0, 0,
-            IspProfiles.OFF, 0, -IspProfiles.BLACK_MAX, -IspProfiles.BGAMMA_MAX, 0, IspProfiles.KNEE_OFF, -IspProfiles.SLOPE_MAX, -IspProfiles.SAT_MAX, -IspProfiles.PHASE_MAX, -IspProfiles.CONTRAST_MAX, 0 };
-    static final int[] ROW_MAX = { 0, 14, 3, 3, 3, 1, 13, 4, 20, 99, 7, 7, 15, 6, 3,
-            IspProfiles.CURVES - 1, IspProfiles.GAMUTS - 1, IspProfiles.BLACK_MAX, IspProfiles.BGAMMA_MAX, IspProfiles.RANGE_CODES.length - 1, IspProfiles.KNEE_MAX, IspProfiles.SLOPE_MAX, IspProfiles.SAT_MAX, IspProfiles.PHASE_MAX, IspProfiles.CONTRAST_MAX, Recipes.PE_KEYS.length - 1 };
+            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT,
+            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT,
+            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT,
+            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT };
+    static final int[] ROW_MIN = mixRange(false, new int[] { 0, 1, -3, -3, -3, 0, 0, 0, 0, 25, -7, -7, -15, 0, 0,
+            IspProfiles.OFF, 0, -IspProfiles.BLACK_MAX, -IspProfiles.BGAMMA_MAX, 0, IspProfiles.KNEE_OFF, -IspProfiles.SLOPE_MAX, -IspProfiles.SAT_MAX, -IspProfiles.PHASE_MAX, -IspProfiles.CONTRAST_MAX, 0 });
+    static final int[] ROW_MAX = mixRange(true, new int[] { 0, 14, 3, 3, 3, 1, 13, 4, 20, 99, 7, 7, 15, 6, 3,
+            IspProfiles.CURVES - 1, IspProfiles.GAMUTS - 1, IspProfiles.BLACK_MAX, IspProfiles.BGAMMA_MAX, IspProfiles.RANGE_CODES.length - 1, IspProfiles.KNEE_MAX, IspProfiles.SLOPE_MAX, IspProfiles.SAT_MAX, IspProfiles.PHASE_MAX, IspProfiles.CONTRAST_MAX, Recipes.PE_KEYS.length - 1 });
     static final int N = ROW_ID.length;
+
+    /** the chip order with the mixer's entries after its selector: the tone points first, then the colour bands */
+    private static int[] withMixEntries(int[] order) {
+        int[] r = java.util.Arrays.copyOf(order, order.length + LutMix.COUNT);
+        int k = order.length;
+        for (int i = 0; i < LutMix.TONE; i++) r[k++] = R_TONE0 + i;
+        for (int i = R_MIX0; i < R_TONE0; i++) r[k++] = i;
+        return r;
+    }
+
+    /** the rows' range with the mixer's after it: the selector, then each entry's own */
+    private static int[] mixRange(boolean max, int[] base) {
+        int[] r = java.util.Arrays.copyOf(base, base.length + 1 + LutMix.COUNT);
+        r[base.length] = max ? LutMix.SEL_ON : 0;
+        for (int i = 0; i < LutMix.COUNT; i++) r[base.length + 1 + i] = max ? LutMix.max(i) : -LutMix.max(i);
+        return r;
+    }
+
+    /** the English names of the rows: the fixed ones, then the mixer's entries (RED HUE ... WHITES) */
+    private static String[] withMixNames(String[] base) {
+        String[] r = java.util.Arrays.copyOf(base, base.length + LutMix.COUNT);
+        for (int i = 0; i < LutMix.COUNT; i++) r[base.length + i] = LutMix.chipName(i);
+        return r;
+    }
 
     /** a row's name as its chip shows it, in the display language; ROW_NAME is the English */
     static String rowName(int row) { return Lang.label("row_" + Lang.slug(ROW_NAME[row]), ROW_NAME[row]); }
     /** a quality as the chip and the messages show it, in the display language; Q_LABEL is the English */
     static String qualityLabel(int q) { return q >= 0 && q < Q_LABEL.length ? Lang.label("quality_" + Lang.slug(Q_LABEL[q]), Q_LABEL[q]) : "?" + q; }
     /** chip display / navigation order (quality first) */
-    static final int[] ORDER = { R_QUAL, R_LOOK, R_STYLE, R_SAT, R_CON, R_SHARP, R_PE, R_SUB, R_WBMODE, R_KELVIN, R_AB, R_GM, R_EV, R_DRO,
-            R_GAMMA, R_GAMUT, R_BLACK, R_BGAMMA, R_BRANGE, R_KNEE, R_KSLOPE, R_CSAT, R_PHASE, R_SCURVE };   // R_PP has no chip
+    static final int[] ORDER = withMixEntries(new int[] { R_QUAL, R_LOOK, R_STYLE, R_SAT, R_CON, R_SHARP, R_PE, R_SUB, R_WBMODE, R_KELVIN, R_AB, R_GM, R_EV, R_DRO,
+            R_GAMMA, R_GAMUT, R_BLACK, R_BGAMMA, R_BRANGE, R_KNEE, R_KSLOPE, R_CSAT, R_PHASE, R_SCURVE, R_MIX });   // R_PP has no chip; the mixer's entries follow R_MIX, tone first
 
     /** the chip groups a separator sets apart: quality, the look (style or effect), white balance, exposure, the picture profile */
-    static final int G_QUALITY = 0, G_LOOK = 1, G_WB = 2, G_EXPOSURE = 3, G_PROFILE = 4;
+    static final int G_QUALITY = 0, G_LOOK = 1, G_WB = 2, G_EXPOSURE = 3, G_PROFILE = 4, G_MIX = 5;
 
     static int chipGroup(int row) {
         switch (row) {
@@ -91,7 +126,7 @@ final class Params {
             case R_LOOK: case R_STYLE: case R_SAT: case R_CON: case R_SHARP: case R_PE: case R_SUB: return G_LOOK;
             case R_WBMODE: case R_KELVIN: case R_AB: case R_GM: return G_WB;
             case R_EV: case R_DRO: return G_EXPOSURE;
-            default: return G_PROFILE;
+            default: return mixRow(row) ? G_MIX : G_PROFILE;
         }
     }
     /** the overlay MainActivity is in: the full panel, the pill, nothing, the browser, or the full panel without its key legend */
@@ -165,6 +200,19 @@ final class Params {
         int off = id - ID_STYLE_ADJ;
         if (off < 0 || off >= 3 * STYLE_ADJ_RUN) return -1;
         return off < STYLE_ADJ_RUN ? R_CON : off < 2 * STYLE_ADJ_RUN ? R_SAT : R_SHARP;
+    }
+
+    // ------------------------------------------------------------ the colour mixer and tone rows (LutMix)
+
+    /** whether a row is the mixer's: its selector or one of its entries */
+    static boolean mixRow(int row) { return row >= R_MIX && row <= R_MIXEND; }
+
+    /** the {@link LutMix#COUNT} entries the rows hold */
+    static int[] mixOf(int[] rows) { return java.util.Arrays.copyOfRange(rows, R_MIX0, R_MIX0 + LutMix.COUNT); }
+
+    /** puts a mix in the rows; null is every entry at 0 */
+    static void putMix(int[] mix, int[] rows) {
+        for (int i = 0; i < LutMix.COUNT; i++) rows[R_MIX0 + i] = mix == null ? 0 : mix[i];
     }
 
     // ------------------------------------------------------------ the picture profile rows
@@ -475,6 +523,8 @@ final class Params {
         edit[R_AB] = r.ab; edit[R_GM] = r.gm;
         edit[R_PE] = r.pe; edit[R_EV] = r.ev; edit[R_DRO] = r.dro; edit[R_SUB] = r.sub;
         putLook(r.look, edit);
+        putMix(r.mix, edit);                                    // a recipe without a mixer resets it: the camera's own LUT
+        edit[R_MIX] = r.mix != null && !LutMix.neutral(r.mix) ? LutMix.SEL_ON : LutMix.SEL_OFF;   // its chips show when it has a mix
     }
 
     /**
@@ -494,7 +544,7 @@ final class Params {
      */
     static boolean sameLook(int[] a, int[] b) {
         for (int i = 1; i < N; i++) {
-            if (i == R_QUAL || i == R_PP || i == R_LOOK) continue;
+            if (i == R_QUAL || i == R_PP || i == R_LOOK || i == R_MIX) continue;   // the mixer's selector is only where the chips look
             if (i == R_KELVIN && a[R_WBMODE] != WB_KELVIN) continue;
             if (i == R_SUB && Recipes.subValues(a[R_PE]) == null) continue;
             if (ispRow(i) && !ispRowMatters(i, a)) continue;
@@ -569,12 +619,13 @@ final class Params {
             case R_SUB: return pe && Recipes.subId(edit[R_PE]) != 0;
             case R_KELVIN: return edit[R_WBMODE] == WB_KELVIN;
             case R_GAMMA: return true;                          // on every body: one that cannot run it says why (IspBodies)
-            default: return !ispRow(row) || ispRowMatters(row, edit);
+            case R_MIX: return true;
+            default: return mixRow(row) ? LutMix.shows(edit[R_MIX], row - R_MIX0) : !ispRow(row) || ispRowMatters(row, edit);
         }
     }
 
     /** enumerated rows (names, not numbers) scroll endlessly */
-    static boolean isChoice(int row) { return row == R_LOOK || row == R_STYLE || row == R_PE || row == R_SUB || row == R_QUAL || row == R_DRO || row == R_WBMODE || row == R_GAMMA || row == R_GAMUT || row == R_BRANGE; }
+    static boolean isChoice(int row) { return row == R_LOOK || row == R_STYLE || row == R_PE || row == R_SUB || row == R_QUAL || row == R_DRO || row == R_WBMODE || row == R_GAMMA || row == R_GAMUT || row == R_BRANGE || row == R_MIX; }
 
     /**
      * One step on the focused chip: choices wrap, numbers clamp, GAMMA brings its colour mode, WB toggles auto/kelvin, LOOK toggles style/effect,
@@ -698,6 +749,7 @@ final class Params {
             case R_GAMUT: return IspProfiles.gamutLabel(v);
             case R_BRANGE: return IspProfiles.rangeLabel(v);
             case R_KNEE: return IspProfiles.kneeLabel(v);
+            case R_MIX: return LutMix.selLabel(v);
             default: return (v > 0 ? "+" : "") + v;
         }
     }

@@ -144,7 +144,7 @@ final class CardLog {
         StringBuilder sb = new StringBuilder();
         for (int i = 1; i < rows.length && i < Params.ROW_NAME.length; i++) {
             if (i == Params.R_LOOK) continue;   // no setting of its own: EFFECT says it
-            sb.append(sb.length() > 0 ? " " : "").append(Params.ROW_NAME[i]).append('=').append(rows[i]);
+            sb.append(sb.length() > 0 ? " " : "").append(Params.ROW_NAME[i].replace(' ', '_')).append('=').append(rows[i]);   // one token a row: RED_HUE=3
         }
         return sb.toString();
     }

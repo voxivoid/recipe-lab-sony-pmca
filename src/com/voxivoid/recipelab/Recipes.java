@@ -19,6 +19,8 @@ public class Recipes {
         public final int group; public final String name; public final int style, sat, con, sharp, wbMode, kelvin, ab, gm, pe, ev, dro, sub;
         /** the picture profile the recipe applies on top ({@link IspProfiles}); null for a recipe without one */
         public final IspProfiles.Look look;
+        /** the colour mixer and tone points ({@link LutMix#COUNT} entries, never all 0); null for a recipe without one */
+        public final int[] mix;
         Recipe(int group, String name, int style, int sat, int con, int sharp, int wbMode, int kelvin, int ab, int gm) {
             this(group, name, style, sat, con, sharp, wbMode, kelvin, ab, gm, 0, 0, DRO_AUTO);
         }
@@ -29,13 +31,18 @@ public class Recipes {
             this(group, name, style, sat, con, sharp, wbMode, kelvin, ab, gm, pe, ev, dro, sub, null);
         }
         Recipe(int group, String name, int style, int sat, int con, int sharp, int wbMode, int kelvin, int ab, int gm, int pe, int ev, int dro, int sub, IspProfiles.Look look) {
-            this.sub = sub; this.look = look;
+            this(group, name, style, sat, con, sharp, wbMode, kelvin, ab, gm, pe, ev, dro, sub, look, null);
+        }
+        Recipe(int group, String name, int style, int sat, int con, int sharp, int wbMode, int kelvin, int ab, int gm, int pe, int ev, int dro, int sub, IspProfiles.Look look, int[] mix) {
+            this.sub = sub; this.look = look; this.mix = mix == null || LutMix.neutral(mix) ? null : mix.clone();
             this.group = group; this.name = name; this.style = style; this.sat = sat; this.con = con; this.sharp = sharp;
             this.wbMode = wbMode; this.kelvin = kelvin; this.ab = ab; this.gm = gm; this.pe = pe; this.ev = ev; this.dro = dro;
         }
         public boolean isEffect() { return pe != 0; }
         /** a recipe with a picture profile: it writes the image processor's curve and matrix as well as the settings store */
         public boolean hasProfile() { return look != null; }
+        /** a recipe with a colour mixer or tone points: it writes the camera's 3D LUT as well */
+        public boolean hasMix() { return mix != null; }
         /** a recipe the user made, kept on the memory card ({@link CustomRecipes}), rather than one of the table below */
         public boolean isCustom() { return group == CUSTOM; }
         /** one-line summary for lists, in the display language: "Neutral  -4/-1  A1" */
