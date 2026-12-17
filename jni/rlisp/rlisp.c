@@ -130,9 +130,24 @@ static int write_file(const char *p, const void *buf, ul n)
     return w == (long)n ? 0 : -1;
 }
 
+/*
+ * The app resends a command whose log does not show up within a second, and the shell may still run the first: two
+ * probes, the second emptying the log and the lut the app is reading. The app writes a fresh token to <dir>/req for
+ * each request; the probe copies it to <dir>/done before its RESULT, and a probe whose req is already done exits at
+ * once, touching nothing.
+ */
+static u8 g_req[40]; static long g_nreq;
+static int probe_answered(void)
+{
+    u8 done[40];
+    g_nreq = read_file(path(g_dir, "req"), g_req, sizeof g_req);
+    long nd = read_file(path(g_dir, "done"), done, sizeof done);
+    return g_nreq > 0 && nd == g_nreq && bytes_eq(g_req, done, (ul)g_nreq);
+}
 static int g_sync;                             /* the probe's log goes to the card before an owner plugs in USB */
 static void finish(const char *result, int code)
 {
+    if (g_sync && g_nreq > 0) write_file(path(g_dir, "done"), g_req, (ul)g_nreq);
     out("RESULT "); out(result); out("\n");
     if (g_log != 1) { if (g_sync) sc(SYS_fsync, g_log, 0, 0, 0, 0); sc(SYS_close, g_log, 0, 0, 0, 0); }
     sc(SYS_exit, code, 0, 0, 0, 0);
@@ -1280,6 +1295,7 @@ void cmain(int argc, char **argv)
     if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe|lutmix <dir>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
     const char *op = argv[1];
     g_dir = argv[2];
+    if (streq(op, "probe") && probe_answered()) sc(SYS_exit, 0, 0, 0, 0, 0);   /* a resend of a request already answered */
     long fd = sc(SYS_open, (long)path(g_dir, "log"), 1 | 0100 | 01000, 0666, 0, 0);
     if (fd >= 0) { g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0); }
     out("RLISP 2 "); out(op); out("\n");
