@@ -50,6 +50,8 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f)
 #define SYS_write 4
 #define SYS_open 5
 #define SYS_close 6
+#define SYS_rename 38
+#define SYS_fsync 118
 #define SYS_munmap 91
 #define SYS_fchmod 94
 #define SYS_llseek 140
@@ -128,10 +130,11 @@ static int write_file(const char *p, const void *buf, ul n)
     return w == (long)n ? 0 : -1;
 }
 
+static int g_sync;                             /* the probe's log goes to the card before an owner plugs in USB */
 static void finish(const char *result, int code)
 {
     out("RESULT "); out(result); out("\n");
-    if (g_log != 1) sc(SYS_close, g_log, 0, 0, 0, 0);
+    if (g_log != 1) { if (g_sync) sc(SYS_fsync, g_log, 0, 0, 0, 0); sc(SYS_close, g_log, 0, 0, 0, 0); }
     sc(SYS_exit, code, 0, 0, 0, 0);
 }
 static void fail(const char *why) { char b[96]; ul i = 0; const char *p = "ERR "; while (*p) b[i++] = *p++; while (*why && i < 95) b[i++] = *why++; b[i] = 0; finish(b, 1); }
@@ -562,6 +565,7 @@ static void cmd_probe(void)
 {
     const struct body *same;
     int ok = 0;
+    g_sync = 1;
     read_body();
     out("BODY "); out(g_model[0] ? g_model : "?"); out(" "); out(g_fw[0] ? g_fw : "?"); out("\n");
     read_ram();
@@ -894,8 +898,10 @@ static void lut_census(ul base)
     static struct census_obj obj[4];
     ul hits[4]; int nh = 0, no = 0;
 
-    long fd = sc(SYS_open, (long)path(g_dir, "lut"), 1 | 0100 | 01000, 0666, 0, 0);
-    if (fd < 0) return;
+    /* written as lut.new and renamed when complete: a second probe (the app resends a command the shell seems to have
+     * dropped) then never empties a finished lut while the app reads it */
+    long fd = sc(SYS_open, (long)path(g_dir, "lut.new"), 1 | 0100 | 01000, 0666, 0, 0);
+    if (fd < 0) { out("LUT census cannot write\n"); return; }
     long keep = g_log, t0 = now_ms(); g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
     int stock_static = 0;
     g_off = base - AV_VA;
@@ -984,8 +990,15 @@ static void lut_census(ul base)
 done:
     out("LUT census end ms "); outd(now_ms() - t0); out("\n");
     g_window = LUT_WINDOW;
+    sc(SYS_fsync, fd, 0, 0, 0, 0);                    /* on the card before an owner plugs in USB */
     sc(SYS_close, fd, 0, 0, 0, 0);
     g_log = keep;
+    static char from[256];
+    const char *f = path(g_dir, "lut.new"); int i = 0;
+    while (f[i] && i < 255) { from[i] = f[i]; i++; }
+    from[i] = 0;
+    long r = sc(SYS_rename, (long)from, (long)path(g_dir, "lut"), 0, 0, 0);
+    out(r ? "LUT census rename failed\n" : "LUT census ok ms "); if (!r) { outd(now_ms() - t0); out("\n"); }
 }
 
 
