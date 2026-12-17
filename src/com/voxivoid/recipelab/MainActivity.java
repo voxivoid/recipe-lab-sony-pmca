@@ -136,6 +136,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int ispPolls, ispResends;
     private String ispCmd;                                      // the running helper's command line, sent again when the shell dropped it
     private final Runnable ispApplySoon = new Runnable() { public void run() { ispSync(true); } };
+    /** the live look a moment after the wheel stops: a spin sends the camera only the recipe it stopped on */
+    private final Runnable previewSoon = new Runnable() { public void run() { applyPreview(); render(); } };
+    private static final int PREVIEW_SETTLE_MS = 150;
+    private boolean previewPending;                            // previewSoon posted and not yet run
     // the live-preview parameters last given to this camera object: a step that leaves them as they are (a profile chip)
     // costs no camera round trip. Null after the camera is opened again or the store is written
     private Map<String, String> previewSent;
@@ -570,7 +574,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         closeQr();
         if (promptOpen && promptKind >= P_DISCARD) { closePrompt(); afterDiscard = null; }   // about this recipe: the card is read again on the way back
         stopLogger();
-        handler.removeCallbacks(restartPreview);
+        handler.removeCallbacks(restartPreview); handler.removeCallbacks(previewSoon); previewPending = false;
         handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);   // gone with its timer, or it stays on coming back
         handler.removeCallbacks(enterHold); handler.removeCallbacks(menuHold); handler.removeCallbacks(trashHold);
         enter.reset(); menuKeyHold.reset(); trash.reset();
@@ -1376,6 +1380,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** the shutter key: a frame with the recipe on screen; a refusal is logged, as it was always swallowed */
     private void shootKey() {
+        flushPreview();
         try { shoot(Recipes.displayName(library.get(recipe)) + (dirty() ? " (preview)" : "")); } catch (Throwable t) {}
     }
 
@@ -2132,7 +2137,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     // ------------------------------------------------------------ live preview (runtime params)
+    /**
+     * The wheel's preview: the camera's parameters take longer to set than a fast spin takes per click, so a spin
+     * moves the panel or list at once and sets the camera when the wheel rests (PREVIEW_SETTLE_MS).
+     */
+    private void previewLater() { handler.removeCallbacks(previewSoon); handler.postDelayed(previewSoon, PREVIEW_SETTLE_MS); previewPending = true; }
+
+    /** a preview still waiting goes to the camera now: before a shot, which must take the look on screen */
+    private void flushPreview() { if (previewPending) applyPreview(); }
+
     private void applyPreview() {
+        handler.removeCallbacks(previewSoon); previewPending = false;   // this one supersedes a wheel's pending one
         if (camera == null) return;
         try {
             Map<String, String> wanted = Params.preview(edit);
@@ -2233,7 +2248,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void stepValue(int dir) {
         if (row == 0) return;
         if (Params.step(edit, row, dir, recipeQuality(library.get(recipe)))) qualityChanged();
-        applyPreview(); render();
+        previewLater(); render();
     }
 
     /** left / right on the edit buttons, wrapping */
@@ -2256,7 +2271,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void nextRecipe(final int dir) {
         unlessEditsLost(new Runnable() { public void run() {
-            recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); applyPreview(); render();
+            recipe = Favorites.wheel(wheelGroup, recipe, dir, favs, library); showRecipe(); previewLater(); render();
         } });
     }
 
@@ -2267,7 +2282,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void nextGroup(int dir) {
         browserGroup = Favorites.nextGroup(browserGroup, dir);
         int land = Favorites.landing(browserGroup, favs, library);
-        if (land >= 0) { recipe = land; showRecipe(); applyPreview(); }
+        if (land >= 0) { recipe = land; showRecipe(); previewLater(); }
         if (browserGroup == Favorites.CUSTOM) reportSkipped();
         render();
     }
@@ -2286,7 +2301,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int to = Favorites.nextIn(browserGroup, recipe, dir, favs, library);
         if (to < 0) return;
         recipe = to;
-        showRecipe(); applyPreview(); render();
+        showRecipe(); previewLater(); render();
     }
 
     /** the recipe column is not reachable while the Favorites or Custom list is empty */
@@ -2404,6 +2419,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     public boolean onKeyDown(int keyCode, KeyEvent e) {
         int sc = e.getScanCode();
         if (logging) return logKey(e, true);
+        if (turn(sc) != 0 && Keys.stale(e.getEventTime(), SystemClock.uptimeMillis())) return true;   // the wheel stopped since: a backlog
         if (e.getRepeatCount() > 0 && oneShot(sc)) return true;  // held Fn / trash / MENU / centre act once
         if (isMenu(sc) && menuKeyHold.isDown()) return true;     // still the press that opened the menu: not a second press
         if (isTrash(sc) && trash.isDown()) return true;          // still the press that hid the panel

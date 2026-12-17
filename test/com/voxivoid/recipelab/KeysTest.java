@@ -20,6 +20,23 @@ class KeysTest {
             Keys.H_MENU_TOP, Keys.H_MENU_SUB, Keys.H_PAGE, Keys.H_LOGGER, Keys.H_MENU_TOP_VALUE, Keys.H_MENU_SUB_VALUE,
             Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER };
 
+    // ---- wheel backlog
+    @Test void aFreshTurnIsTaken() {
+        assertFalse(Keys.stale(1000, 1000));
+        assertFalse(Keys.stale(1000, 1000 + Keys.STALE_MS));
+    }
+
+    @Test void aTurnThatWaitedPastTheLimitIsDropped() {
+        assertTrue(Keys.stale(1000, 1000 + Keys.STALE_MS + 1));
+        assertTrue(Keys.stale(1000, 1000 + Keys.CLOCK_MISMATCH_MS - 1));
+    }
+
+    @Test void aTimeOnAnotherClockIsNeverABacklog() {
+        assertFalse(Keys.stale(0, 1_000_000));                    // no event time at all
+        assertFalse(Keys.stale(2000, 1000));                      // from the future
+        assertFalse(Keys.stale(1000, 1000 + Keys.CLOCK_MISMATCH_MS));
+    }
+
     // ---- press / hold
     @Test void aPressReleasedBeforeTheHoldIsShort() {
         Keys.Hold h = new Keys.Hold();
