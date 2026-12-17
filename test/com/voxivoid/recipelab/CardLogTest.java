@@ -194,6 +194,18 @@ class CardLogTest {
         assertTrue(CardLog.report(dir, "now", "h", "a", "s", null, probe).contains("===== PROBE =====\nBODY ILCE-6000 3.21\nRESULT PROBE ok\n"));
     }
 
+    @Test void theReportCarriesTheLutCensusNextToTheProbe() throws IOException {
+        File dir = CardLog.dir(root), probe = new File(new File(root, "RECIPLAB/ISP/PROBE"), "log");
+        assertTrue(CardLog.report(dir, "now", "h", "a", "s", null, null).contains("===== LUT =====\n(none)\n"));
+        probe.getParentFile().mkdirs();
+        java.nio.file.Files.write(probe.toPath(), "RESULT PROBE ok\n".getBytes());
+        assertTrue(CardLog.report(dir, "now", "h", "a", "s", null, probe).contains("===== LUT =====\n(none)\n"));
+        java.nio.file.Files.write(new File(probe.getParentFile(), "lut").toPath(), "LUT census base 83541000\nREFS 1\n".getBytes());
+        String r = CardLog.report(dir, "now", "h", "a", "s", null, probe);
+        assertTrue(r.contains("===== LUT =====\nLUT census base 83541000\nREFS 1\n"), r);
+        assertTrue(r.indexOf("===== PROBE =====") < r.indexOf("===== LUT ====="), r);
+    }
+
     @Test void theReportCarriesTheIspSideSoOneReportIsEnough() throws IOException {
         File dir = CardLog.dir(root), isp = new File(root, "RECIPLAB/ISP"), boot = new File(isp, "boot.log"),
              log = new File(isp, "log"), missing = new File(root, "data/isp/log");

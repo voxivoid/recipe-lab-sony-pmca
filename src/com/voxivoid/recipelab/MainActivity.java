@@ -1289,6 +1289,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             dir.mkdirs();
             writeBody(dir);
             new File(dir, "log").delete();
+            new File(dir, "lut").delete();                      // the census is the probe's, never an older one
             NativeShell.exec(cmd);
         } catch (Throwable t) { log(CardLog.FAIL, "probe: " + t); return false; }
         probeCmd = cmd; probePolls = 0; probeResends = 0;

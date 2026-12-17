@@ -196,7 +196,7 @@ final class CardLog {
     /** the one file a bug report needs, beside LOGS rather than in it, so it is the first thing seen in the folder */
     static final String REPORT = "REPORT.TXT";
     /** how much of each file the report keeps, from the end: the newest lines are the ones that explain a bug */
-    static final int REPORT_LOG = 48 * 1024, REPORT_TOOL = 8 * 1024;
+    static final int REPORT_LOG = 48 * 1024, REPORT_TOOL = 8 * 1024, REPORT_LUT = 16 * 1024;
 
     /** where the report goes under a card root; null without a card */
     static File reportDir(File cardRoot) { return cardRoot == null ? null : new File(cardRoot, DIR); }
@@ -227,6 +227,8 @@ final class CardLog {
         section(sb, "KEYS", tail(null, new File(logs, KEYS), REPORT_TOOL));
         section(sb, "PARAMS", flat != null ? paramsFile(now, flat) : tail(null, new File(logs, PARAMS), REPORT_LOG));
         section(sb, "PROBE", tail(null, probe, REPORT_TOOL));   // the picture-profile helper's read-only look at this camera
+        // the helper's 3D LUT census, written next to the probe's log: the colour mixer's data for this body
+        section(sb, "LUT", tail(null, probe == null ? null : new File(probe.getParentFile(), "lut"), REPORT_LUT));
         StringBuilder i = new StringBuilder(isp == null ? "" : isp);
         for (File f : ispLogs) {
             String t = tail(null, f, REPORT_TOOL);

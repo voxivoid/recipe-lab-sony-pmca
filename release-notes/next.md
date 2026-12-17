@@ -6,4 +6,5 @@ Fixed
 
 Please try
 - A6000: set a few mixer colours, store the recipe, leave the app and check the colours stay, before and after turning the camera off and on. Then pick a recipe without a mixer and check the camera's own colours come back.
+- A5000, A5100, A6300, A6500, A7, A7R, A7S, A7 II, A7R II, A7S II, RX100 III, IV and V, HX60: hold MENU, pick Save a bug report, and attach RECIPLAB/REPORT.TXT to a GitHub issue. It now also reads (never changes) what the colour mixer needs on your camera, so it can come to your body next.
 - Spin the wheel fast through the recipes, on the main screen and in the recipe list: it should stop as soon as you do, turning back should move the other way at once, and the live view should show the recipe you stopped on. Take a picture right after a turn and check it has the look on screen.
