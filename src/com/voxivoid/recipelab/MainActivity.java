@@ -2630,6 +2630,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void storeFactory() {
         overlay = fullPanel(); row = 0; focus = false;
         recipe = Recipes.FACTORY; stageRecipe();
+        wheelGroup = Favorites.ALL;                              // the wheel loops through All again, not the folder it was in
+        prefs.edit().putString("wheelGroup", Favorites.wheelKey(wheelGroup)).commit();
         Params.putMix(null, edit); lutForce = true;   // the colour mixer is part of what Reset undoes: the camera's own LUT again, even when the app thinks it already is
         applyPreview(); lutSync(true); render();
         writeAll();

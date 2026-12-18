@@ -3,6 +3,7 @@ New
 
 Fixed
 - Turning the wheel or dial fast no longer keeps scrolling after you stop, on the main screen, in the recipe list and while changing a value. The list now stops with your hand, turning back answers at once, and the live view takes the look a moment after the wheel rests. Not tried on a camera yet.
+- Reset to factory settings now takes the recipe list back to All, so scrolling no longer jumps back to the folder you were in. Not tried on a camera yet.
 
 Please try
 - A6000: set a few mixer colours, store the recipe, leave the app and check the colours stay, before and after turning the camera off and on. Then pick a recipe without a mixer and check the camera's own colours come back.

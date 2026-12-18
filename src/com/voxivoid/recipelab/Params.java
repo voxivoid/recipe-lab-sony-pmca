@@ -65,8 +65,8 @@ final class Params {
     /**
      * The colour mixer and tone rows ({@link LutMix}): the camera's 3D LUT, written by the root helper like the profile.
      * Every chip shows, with no selector before them; a band's hue, saturation
-     * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot and
-     * are never dirty: a change goes to the LUT at once and is kept ({@link #mixOf}).
+     * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot: a change
+     * goes to the LUT at once, and is dirty — Apply shows — until it is kept ({@link #mixOf}), but writes no store byte.
      */
     static final int R_MIX0 = 26, R_TONE0 = R_MIX0 + LutMix.BANDS * LutMix.PER_BAND, R_MIXEND = R_MIX0 + LutMix.COUNT - 1;
     /** ROW_ID markers for rows without a fixed slot */
@@ -342,6 +342,7 @@ final class Params {
      * only consulted for R_SUB, so callers may pass anything for other rows.
      */
     static boolean rowDirty(int row, int[] cur, int[] edit, int storedSub) {
+        if (mixRow(row)) return edit[row] != cur[row];   // live at once, but not kept until applied: it is the LUT's, never a store byte
         if (row == R_QUAL) return edit[row] != cur[row];
         if (row == R_LOOK) return (edit[R_PE] != 0) != (cur[R_PE] != 0);   // shown changed, never written: R_PE is what is stored
         if ((row == R_AB || row == R_GM) && edit[R_WBMODE] != cur[R_WBMODE]) return true;   // new WB mode → its own fine-tune pair must be written
@@ -380,7 +381,7 @@ final class Params {
         for (int i = 1; i < N; i++) {
             int adj = perStyle ? styleAdjSlot(i, edit[R_STYLE]) : 0;
             if (adj != 0 && (styleMoved || rowDirty(i, cur, edit, storedSub))) { w.add(new Write(adj, edit[i])); continue; }
-            if (ispRow(i) || i == R_LOOK || !rowDirty(i, cur, edit, storedSub)) continue;   // the profile is the image processor's, not the store's
+            if (ispRow(i) || mixRow(i) || i == R_LOOK || !rowDirty(i, cur, edit, storedSub)) continue;   // the profile is the image processor's, not the store's
             int v = edit[i];
             if (i == R_QUAL) {
                 w.add(new Write(ID_QFMT, Q_FMT_CODE[v])); w.add(new Write(ID_QFMT2, Q_FMT_CODE[v]));

@@ -113,7 +113,14 @@ class LutMixTest {
         assertEquals(Params.R_MIX0, Params.nextChip(Params.R_MIXEND, +1, e), "then the colour bands, red first");
         assertEquals(Params.R_MIXEND, Params.nextChip(Params.R_MIX0, -1, e));
         assertEquals(Params.R_TONE0 - 1, Params.nextChip(Params.R_QUAL, -1, e), "the last band closes the strip");
-        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "never dirty: applied at once");
+        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "same as stored: not dirty");
+    }
+
+    @Test void aMixerEditIsDirtyUntilKeptAndWritesNoStoreByte() {
+        int[] cur = new int[Params.N], e = cur.clone();
+        e[Params.R_MIX0] = 5;
+        assertTrue(Params.rowDirty(Params.R_MIX0, cur, e, 0), "Apply must show for a mixer-only edit");
+        assertTrue(Params.writes(cur, e, 0).isEmpty(), "the LUT is not the store");
     }
 
     // ---- format 4: the mixer in a recipe file
