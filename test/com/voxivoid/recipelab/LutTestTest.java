@@ -53,6 +53,23 @@ class LutTestTest {
         assertTrue(t.kept());
     }
 
+    @Test void aNoAtIsItBackDropsTheCandidateAndTriesTheNext() {
+        LutTest t = new LutTest();
+        t.answer(YES);
+        t.result("LUT TRIGGERED");
+        t.answer(YES);
+        assertEquals(0, t.found);
+        t.result("LUT TRIGGERED");
+        t.answer(NO);
+        assertEquals(-1, t.found, "not the trigger after all");
+        assertEquals(LutTest.TRYING, t.step);
+        assertEquals("luttry", t.op()); assertEquals("1", t.arg());
+        assertArrayEquals(LutTest.blueMix(), t.mix());
+        t.result("LUT TRY END");
+        assertEquals(LutTest.ARMING, t.step, "no candidate left: the cold start, with no trigger");
+        assertTrue(t.summary().startsWith("trigger none"));
+    }
+
     @Test void noCandidateLeftGoesStraightToTheColdStart() {
         LutTest t = new LutTest();
         t.answer(YES);

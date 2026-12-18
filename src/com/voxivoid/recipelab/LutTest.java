@@ -10,7 +10,8 @@ package com.voxivoid.recipelab;
  *     state set) is tried with a strong blue mix. One the camera never took (the helper's {@code LUT NOTRIGGER}: the copy
  *     came back unread) is passed over; for one it took, the owner says whether the blue turned pale. A yes is undone with
  *     the same candidate and the owner says whether the blue came back: that candidate is the body's trigger, kept for
- *     the mixer ({@code LUT/trigger}).</li>
+ *     the mixer ({@code LUT/trigger}). A no to "is the blue back?" means it was not the trigger after all (or the owner
+ *     misjudged the first answer): the candidate is dropped and the next one is tried.</li>
  * <li>The mix is stored and the camera switched off, its battery out and back: a cold start. The app sees the next
  *     opening by a new kernel boot id, and asks the helper what REF0 holds ({@code lutread}: kept or not) and the owner
  *     whether the blue is pale (the camera built its LUT from it, or not).</li>
@@ -121,7 +122,10 @@ final class LutTest {
         switch (step) {
             case ASK_START: if (opt == 0) step = TRYING; else { step = ENDED; log = "not started"; } break;
             case ASK_CHANGED: if (opt == 0) { found = cand; step = RESETTING; } else { cand++; step = TRYING; } break;
-            case ASK_BACK: step = ARMING; if (opt != 0) log += " (the picture may keep the mix until a cold start)"; break;
+            case ASK_BACK:
+                if (opt == 0) step = ARMING;
+                else { found = -1; cand++; step = TRYING; log += " (this candidate did not undo it: not the trigger, the next one is tried)"; }
+                break;
             case ASK_POWER: shown = opt == 0; step = RESTORING; break;
             case DONE: step = ENDED; log = null; break;
             default: break;
