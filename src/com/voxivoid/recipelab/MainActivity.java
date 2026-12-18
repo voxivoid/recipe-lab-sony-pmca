@@ -805,6 +805,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void renderPrompt() {
         Recipes.Recipe r = library.get(recipe);
+        placePrompt(promptKind == P_LUT);
         switch (promptKind) {
             case P_RESET: prompt.set(DevTools.resetTitle(), DevTools.resetBody(), DevTools.resetOptions(), promptSel, null); break;
             case P_DISCARD: prompt.set(CustomRecipes.discardTitle(Recipes.displayName(r)), CustomRecipes.discardBody(), CustomRecipes.discardOptions(), promptSel, null); break;
@@ -820,6 +821,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
         }
         prompt.setVisibility(View.VISIBLE);
+    }
+
+    /** the colour mixer test's questions sit small at the bottom, over the recipe name and settings, so the blue stays in view */
+    private void placePrompt(boolean compact) {
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) prompt.getLayoutParams();
+        int g = compact ? android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL : android.view.Gravity.CENTER;
+        if (lp.gravity != g) { lp.gravity = g; prompt.setLayoutParams(lp); }
+        prompt.setCompact(compact);
     }
 
     private void closePrompt() { prompt.setVisibility(View.GONE); promptOpen = false; }

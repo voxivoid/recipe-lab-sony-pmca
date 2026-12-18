@@ -26,6 +26,9 @@ public class PromptView extends View {
     private String titleText = "", bodyText = "", noteText = null;
     private String[] options = new String[0];
     private int selected = 0;
+    private float k = 1f;                                   // text and box scale: 1, or COMPACT
+    /** the compact box: smaller, wide, and meant to sit at the bottom, so the live view stays clear (the colour mixer test) */
+    static final float COMPACT = 0.8f;
     private final List<String> titleLines = new ArrayList<String>(), bodyLines = new ArrayList<String>();
 
     public PromptView(Context c, AttributeSet a) {
@@ -50,19 +53,29 @@ public class PromptView extends View {
         requestLayout(); invalidate();                          // a different question needs a different box
     }
 
-    private float titleStep() { return 19 * d; }
-    private float bodyStep() { return 15 * d; }
+    /** compact: the box is drawn at COMPACT scale, as wide as the screen allows; the caller puts it at the bottom */
+    public void setCompact(boolean on) {
+        float nk = on ? COMPACT : 1f;
+        if (nk == k) return;
+        k = nk;
+        title.setTextSize(15 * d * k); body.setTextSize(12 * d * k); note.setTextSize(10 * d * k);
+        requestLayout(); invalidate();
+    }
+
+    private float titleStep() { return 19 * d * k; }
+    private float bodyStep() { return 15 * d * k; }
 
     @Override
     protected void onMeasure(int w, int hh) {
-        float max = Math.min(MeasureSpec.getSize(w) - 32 * d, 360 * d), pad = 16 * d;
+        float max = Math.min(MeasureSpec.getSize(w) - (k < 1f ? 16 : 32) * d, (k < 1f ? 560 : 360) * d), pad = 16 * d * k;
         float wd = Math.max(title.measureText(titleText), body.measureText(bodyText)) + 2 * pad;
-        float ow = 0; for (String o : options) ow += opt.measureText(o) + 36 * d;
+        float ow = 0; for (String o : options) ow += opt.measureText(o) + 36 * d * k;
         wd = Math.min(Math.max(wd, ow + 20 * d), max);
+        if (k < 1f) wd = max;                                // the compact box is a strip: wide, so its text wraps in few lines
         wrap(titleText, title, wd - 2 * pad, titleLines);
         wrap(bodyText, body, wd - 2 * pad, bodyLines);
-        float h = 14 * d + titleLines.size() * titleStep() + bodyLines.size() * bodyStep() + 12 * d + 30 * d + 14 * d
-                + (noteText != null ? 14 * d : 0);
+        float h = (14 * d + 12 * d + 30 * d + 14 * d) * k + titleLines.size() * titleStep() + bodyLines.size() * bodyStep()
+                + (noteText != null ? 14 * d * k : 0);
         setMeasuredDimension((int) wd, (int) h);
     }
 
@@ -89,39 +102,39 @@ public class PromptView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), pad = 16 * d;
+        float w = getWidth(), h = getHeight(), pad = 16 * d * k;
         r.set(0, 0, w, h); c.drawRoundRect(r, 8 * d, 8 * d, bg); c.drawRoundRect(r, 8 * d, 8 * d, edge);
-        float y = 14 * d + 15 * d;
+        float y = (14 * d + 15 * d) * k;
         for (String l : titleLines) { c.drawText(l, pad, y, title); y += titleStep(); }
-        y -= titleStep() - 18 * d;                              // the gap under the title, as before
+        y -= titleStep() - 18 * d * k;                          // the gap under the title, as before
         for (String l : bodyLines) { c.drawText(l, pad, y, body); y += bodyStep(); }
-        y -= bodyStep() - 12 * d;
+        y -= bodyStep() - 12 * d * k;
 
         // option pills, centred, smaller when they would not fit
-        float k = 1f, total;
+        float fit = k, total;
         while (true) {
-            opt.setTextSize(13 * d * k);
-            total = 0; for (String o : options) total += opt.measureText(o) + 28 * d * k;
-            total += (options.length - 1) * 8 * d * k;
-            if (total <= w - 2 * 8 * d || k <= 0.6f) break;
-            k -= 0.05f;
+            opt.setTextSize(13 * d * fit);
+            total = 0; for (String o : options) total += opt.measureText(o) + 28 * d * fit;
+            total += (options.length - 1) * 8 * d * fit;
+            if (total <= w - 2 * 8 * d || fit <= 0.6f * k) break;
+            fit -= 0.05f * k;
         }
-        float x = (w - total) / 2, ph = 24 * d, py = y + 3 * d;
+        float x = (w - total) / 2, ph = 24 * d * k, py = y + 3 * d * k;
         for (int i = 0; i < options.length; i++) {
-            float pw = opt.measureText(options[i]) + 28 * d * k;
+            float pw = opt.measureText(options[i]) + 28 * d * fit;
             r.set(x, py, x + pw, py + ph);
             pill.setColor(i == selected ? ACCENT : 0x33FFFFFF);
             c.drawRoundRect(r, 5 * d, 5 * d, pill);
             opt.setColor(i == selected ? INK : 0xFFFFFFFF);
             c.drawText(options[i], x + pw / 2, py + ph / 2 - (opt.ascent() + opt.descent()) / 2, opt);
-            x += pw + 8 * d * k;
+            x += pw + 8 * d * fit;
         }
-        opt.setTextSize(13 * d);
-        y = py + ph + 14 * d;
+        opt.setTextSize(13 * d * k);
+        y = py + ph + 14 * d * k;
         if (noteText != null) {
-            float ns = 10 * d, avail = w - 2 * pad;
-            while (note.measureText(noteText) > avail && ns > 7 * d) { ns -= 0.5f * d; note.setTextSize(ns); }
-            c.drawText(noteText, pad, y, note); note.setTextSize(10 * d); y += 14 * d;
+            float ns = 10 * d * k, avail = w - 2 * pad;
+            while (note.measureText(noteText) > avail && ns > 7 * d * k) { ns -= 0.5f * d; note.setTextSize(ns); }
+            c.drawText(noteText, pad, y, note); note.setTextSize(10 * d * k); y += 14 * d * k;
         }
     }
 }
