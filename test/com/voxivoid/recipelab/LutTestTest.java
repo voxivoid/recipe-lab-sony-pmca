@@ -124,6 +124,7 @@ class LutTestTest {
 
     @Test void withATriggerTheRestoreIsAtOnce() {
         LutTest t = waiting(0);
+        t.retried = true;                                       // the second cold start: its answer counts
         t.opened("bbbb");
         t.result("LUT READ stock");
         t.answer(NO);
@@ -134,11 +135,57 @@ class LutTestTest {
 
     @Test void nothingKeptNeedsNoSecondColdStart() {
         LutTest t = waiting(-1);
+        t.retried = true;
         t.opened("bbbb");
         t.result("LUT READ stock");
         t.answer(NO);
         t.result("LUT NOTRIGGER");
         assertEquals(LutTest.DONE, t.step);
+    }
+
+    @Test void aColdStartWithTheOwnTableIsAskedOnceMore() {
+        LutTest t = waiting(0);
+        t.opened("bbbb");
+        String log = t.result("LUT READ stock");
+        assertTrue(t.retried);
+        assertEquals(LutTest.ARMING, t.step, "the mix is stored again, no question");
+        assertEquals("", t.kept);
+        assertArrayEquals(LutTest.blueMix(), t.mix());
+        assertTrue(log.contains("one more cold start"));
+        t.result("OK");
+        assertEquals(LutTest.POWER, t.step);
+        assertTrue(t.body("R").startsWith(Lang.t("lut_test_again")));
+        t.boot = "bbbb";
+        t.opened("cccc");
+        assertEquals(LutTest.READING, t.step);
+        t.result("LUT READ mix");
+        assertEquals(LutTest.ASK_POWER, t.step, "the second answer counts");
+        t.answer(YES);
+        t.result("OK");
+        assertEquals(LutTest.DONE, t.step);
+        assertTrue(t.summary().contains("cold start REF0 mix"));
+        assertTrue(t.summary().contains("first cold start REF0 stock, asked again"));
+    }
+
+    @Test void theOwnTableTwiceIsTheAnswer() {
+        LutTest t = waiting(0);
+        t.retried = true;
+        t.opened("bbbb");
+        t.result("LUT READ stock");
+        assertEquals(LutTest.ASK_POWER, t.step, "asked once more only");
+        assertEquals("stock", t.kept);
+    }
+
+    @Test void theRetryIsKeptAcrossThePowerCycle() {
+        LutTest t = waiting(0);
+        t.retried = true;
+        LutTest back = LutTest.parse(t.text());
+        assertTrue(back.retried);
+        String old = t.text().replace("retried: yes\n", "");   // a test.txt written before the line joined format 1
+        LutTest first = LutTest.parse(old);
+        assertNotNull(first);
+        assertFalse(first.retried);
+        assertEquals(LutTest.POWER, first.step);
     }
 
     @Test void stopPutsTheOwnTableBack() {

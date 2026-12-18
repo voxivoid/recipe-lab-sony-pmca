@@ -275,6 +275,7 @@ final class TextEn {
         { "lut_test_ask_changed", "Try %1$d: did the blue in live view just turn pale or grey?" },
         { "lut_test_ask_back", "Is the blue back to how it was at the start?" },
         { "lut_test_slept", "The camera only went to sleep: the battery has to come out." },
+        { "lut_test_again", "The camera came back with its own colours: the battery may have come out while it was still saving. Once more, please." },
         { "lut_test_power", "Nothing to press here. Now a cold start. 1) Turn the camera off and wait for the screen to go dark, then 10 seconds more: the camera is still saving. 2) Take the battery out for 10 seconds and put it back. 3) Turn it on, open Recipe Lab and point at the blue object again. Change no settings in between." },
         { "lut_test_ask_power", "Look at the blue object: is it pale or grey in live view?" },
         { "lut_test_power_restore", "Nothing to press here. One more cold start puts the camera's own colours back: turn it off, wait 10 seconds after the screen goes dark, take the battery out for 10 seconds, put it back, then turn it on and open Recipe Lab." },

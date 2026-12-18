@@ -1415,12 +1415,19 @@ static int lut_cand(int n, ul *va, int *is_state, ul *sva)
     if (!unknown && k == n) { *va = *sva = g_work + fam[0]->state; *is_state = 1; return 1; }
     return 0;
 }
-/* the candidate the test confirmed, or -1; the A6000's proven one without a file */
+/* the bodies whose trigger an owner's LUT test proved (took, undid, kept over a cold start): no test needed on them */
+static const struct { const char *model, *fw; int n; } LUT_PROVEN[] = {
+    { "ILCE-6000", "3.21", 0 },                          /* the user's camera, 2026-12-16 and dev.34 */
+    { "ILCE-6300", "2.01", 0 },                          /* owner test, dev.35, 2026-12-18 */
+};
+/* the candidate the test confirmed, or -1; a proven body's without a file */
 static int lut_trigger_n(void)
 {
     char b[8]; long n = read_file(path(g_dir, "trigger"), b, sizeof b - 1);
     if (n > 0) { int v = 0, i = 0; while (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + (b[i++] - '0'); if (i) return v; }
-    return streq(g_model, "ILCE-6000") && streq(g_fw, "3.21") ? 0 : -1;
+    for (unsigned i = 0; i < sizeof LUT_PROVEN / sizeof LUT_PROVEN[0]; i++)
+        if (streq(g_model, LUT_PROVEN[i].model) && streq(g_fw, LUT_PROVEN[i].fw)) return LUT_PROVEN[i].n;
+    return -1;
 }
 /*
  * Pokes candidate n and watches the camera for up to 1.5 s. A cached copy is flipped: the camera rebuilds and writes it
