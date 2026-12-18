@@ -15,10 +15,14 @@ package com.voxivoid.recipelab;
  * <li>The mix is stored and the camera switched off, its battery out and back: a cold start. The app sees the next
  *     opening by a new kernel boot id, and asks the helper what REF0 holds ({@code lutread}: kept or not) and the owner
  *     whether the blue is pale (the camera built its LUT from it, or not).</li>
+ * <li>A cold start that comes back with the camera's own table (REF0 stock) is asked for once more, the mix stored again:
+ *     the battery may have come out while the camera was still saving (an A6300 showed "Recovering…" and kept nothing,
+ *     then kept the mix on the next try). The second answer is the one that counts.</li>
  * <li>The camera's own table goes back: at once with a trigger, else with one more cold start when anything was kept.
  *     Then the report is saved for the owner to send.</li>
  * </ol>
  * The step is kept in {@code LUT/test.txt} on the card ({@link #text}, format 1), since a power cycle is part of it.
+ * Its {@code retried} line joined format 1 later: a reader that passes over it starts a fresh count, absent means no.
  */
 final class LutTest {
     /** the test mix: Aqua and Blue saturation at the minimum, so blue and light blue objects turn grey */
@@ -50,6 +54,8 @@ final class LutTest {
     /** what REF0 held after the cold start (stock, mix, other; "" before), and whether the owner saw the blue pale */
     String kept = "";
     boolean shown;
+    /** a cold start already came back with the camera's own table, and one more was asked for */
+    boolean retried;
     /** the same boot id came back: the camera only slept */
     boolean slept;
     /** why the test ended early: the helper's answer, or "" */
@@ -105,7 +111,10 @@ final class LutTest {
                 break;
             case READING:
                 kept = l.equals("LUT READ stock") ? "stock" : l.equals("LUT READ mix") ? "mix" : refused ? "unread" : "other";
-                step = ASK_POWER;
+                if (kept.equals("stock") && !retried) {           // maybe not saved yet when the battery came out: once more
+                    retried = true; kept = ""; step = ARMING;
+                    log += " (the camera's own table came back: the mix is stored again for one more cold start)";
+                } else step = ASK_POWER;
                 break;
             case RESTORING:
                 step = l.equals("OK") || !(kept.equals("mix") || shown) ? DONE : POWER_RESTORE;
@@ -148,6 +157,7 @@ final class LutTest {
     String summary() {
         return "trigger " + (found >= 0 ? String.valueOf(found) : "none") + "  ·  cold start REF0 " + (kept.length() > 0 ? kept : "untested")
                 + "  ·  picture after cold start " + (kept.length() > 0 ? (shown ? "pale" : "unchanged") : "untested")
+                + (retried ? "  ·  first cold start REF0 stock, asked again" : "")
                 + (error.length() > 0 ? "  ·  ended: " + error : "");
     }
 
@@ -159,7 +169,7 @@ final class LutTest {
             case ASK_START: return Lang.t("lut_test_intro");
             case ASK_CHANGED: return Lang.t("lut_test_ask_changed", cand + 1);
             case ASK_BACK: return Lang.t("lut_test_ask_back");
-            case POWER: return (slept ? Lang.t("lut_test_slept") + " " : "") + Lang.t("lut_test_power");
+            case POWER: return (slept ? Lang.t("lut_test_slept") + " " : retried ? Lang.t("lut_test_again") + " " : "") + Lang.t("lut_test_power");
             case ASK_POWER: return Lang.t("lut_test_ask_power");
             case POWER_RESTORE: return (slept ? Lang.t("lut_test_slept") + " " : "") + Lang.t("lut_test_power_restore");
             case DONE: return (error.length() > 0 ? Lang.t("lut_test_failed", error) + " " : "") + Lang.t("lut_test_done", reportPath);
@@ -181,7 +191,7 @@ final class LutTest {
     /** test.txt: written in the newest format only */
     String text() {
         return "format: " + FORMAT + "\nstep: " + name(step) + "\ncand: " + cand + "\nfound: " + found + "\nboot: " + boot
-                + "\nkept: " + kept + "\nshown: " + (shown ? "yes" : "no") + "\n";
+                + "\nkept: " + kept + "\nshown: " + (shown ? "yes" : "no") + "\nretried: " + (retried ? "yes" : "no") + "\n";
     }
 
     /** a test.txt's format, 1 when it has none (the first) */
@@ -203,6 +213,7 @@ final class LutTest {
         t.boot = orEmpty(field(text, "boot"));
         t.kept = orEmpty(field(text, "kept"));
         t.shown = "yes".equals(field(text, "shown"));
+        t.retried = "yes".equals(field(text, "retried"));
         return t;
     }
 
