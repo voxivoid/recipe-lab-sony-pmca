@@ -578,6 +578,8 @@ static void probe_scan(const struct body *r)
 static void lut_census(ul base);
 /* av-cam's load PA in every CXD90014 updater read (13 bodies): the census's base on a body with no row yet */
 #define LUT_BASE_GUESS 0x83541000UL
+static int is_nex(void);
+static ul nex_base(void);
 /* read only: never writes the setters or the ISP, never drops stop */
 static void cmd_probe(void)
 {
@@ -593,7 +595,8 @@ static void cmd_probe(void)
     if (!g_row) {
         out(same ? "ROW fw-differs want " : "ROW none\n"); if (same) { out(same->fw); out("\n"); }
         probe_scan(0);
-        lut_census(LUT_BASE_GUESS);                       /* no row: the base every CXD90014 updater loads av-cam at */
+        if (is_nex()) { ul nb = nex_base(); out("NEX base "); outx(nb, 8); out("\n"); if (nb) lut_census(nb); }
+        else lut_census(LUT_BASE_GUESS);                  /* no row: the base every CXD90014 updater loads av-cam at */
         finish("PROBE fail", 0);
     }
     ul base;
@@ -657,7 +660,7 @@ static const struct { const char *name; ul slot, img; } LUT_GOT[4] = {
 #define D2_BYTES (3 * 0xa2)
 #define LUT_WINDOW 0x4000000UL                 /* the scans stay within 64 MB from av-cam's base */
 
-static ul g_off;                               /* base - AV_VA */
+static ul g_off;                               /* base - the link VA (AV_VA; NEX_VA on the NEX) */
 static ul va2pa(ul va) { return va + g_off; }
 static ul pa2va(ul pa) { return pa - g_off; }
 static ul rd32(ul va) { ul w = 0; if (!mem_try(va2pa(va), &w, 4)) return 0xffffffffUL; return w; }
@@ -696,6 +699,44 @@ static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
     }
     return k;
 }
+
+/*
+ * The NEX-5R, 5T and 6 (CXD4132, latest firmware 1.03, 1.01, 1.03) link av-cam at 0xc34b1000, not 0x43541000, and its
+ * load address in RAM is not known from the updaters: it is found by the image's first 16 bytes (the same on all three)
+ * at a page start, checked by the LUT change check's first 16 bytes at its offset in each build, and kept in <dir>/nexbase.
+ * Their 3D LUT is the CXD90014's design (docs/A6000_3D_LUT.md, "The NEX"): owner RefAdr +0xa0, one work area per owner.
+ */
+#define NEX_VA 0xc34b1000UL
+static const u8 NEX_HDR[16] = { 0x28, 0xf0, 0x8f, 0xe2, 0x4f, 0x52, 0x49, 0x4c, 0x04, 0x00, 0x00, 0x00, 0x50, 0x10, 0x4b, 0xc3 };
+static const u8 NEX_CHK[16] = { 0xf0, 0xb5, 0x87, 0xb0, 0x04, 0x46, 0x01, 0x68, 0x00, 0x26, 0x07, 0x22, 0x06, 0x91, 0x05, 0x91 };
+static const struct { const char *model, *fw; ul chk; } NEX_BUILD[] = {
+    { "NEX-6", "1.03", 0x3625f8 }, { "NEX-5R", "1.03", 0x366120 }, { "NEX-5T", "1.01", 0x3675b8 },
+};
+static int is_nex(void) { return g_model[0] == 'N' && g_model[1] == 'E' && g_model[2] == 'X' && g_model[3] == '-'; }
+static int nex_fits(ul base, ul chk)
+{
+    u8 b[16];
+    return mem_try(base, b, 16) && bytes_eq(b, NEX_HDR, 16) && mem_try(base + chk, b, 16) && bytes_eq(b, NEX_CHK, 16);
+}
+static ul nex_base(void)
+{
+    ul chk = 0, cached = 0, found = 0; int n = 0;
+    for (ul i = 0; i < sizeof NEX_BUILD / sizeof NEX_BUILD[0]; i++)
+        if (streq(NEX_BUILD[i].model, g_model) && streq(NEX_BUILD[i].fw, g_fw)) chk = NEX_BUILD[i].chk;
+    if (!chk) return 0;
+    if (read_file(path(g_dir, "nexbase"), &cached, sizeof cached) == (long)sizeof cached && cached && nex_fits(cached, chk))
+        return cached;
+    for (int k = 0; k < g_nram && n < 2; k++)
+        for (ul pa = (g_ram[k][0] + PAGE - 1) & ~(PAGE - 1); pa + chk + 16 <= g_ram[k][1] && n < 2; pa += PAGE) {
+            u8 b[16];
+            if (!mem_try(pa, b, 16) || !bytes_eq(b, NEX_HDR, 16) || !nex_fits(pa, chk)) continue;
+            found = pa; n++;
+        }
+    if (n != 1) return 0;
+    write_file(path(g_dir, "nexbase"), &found, sizeof found);
+    return found;
+}
+static ul lut_link(void) { return is_nex() ? NEX_VA : AV_VA; }
 
 static volatile ul *mmio_ro(ul page)
 {
@@ -872,9 +913,11 @@ static const struct { const char *model, *fw; ul va; } LUT_STATIC[] = {
     { "ILCE-7RM2", "4.01", 0x4415d18b }, { "ILCE-7SM2", "3.01", 0x440fe1f5 }, { "DSC-RX100M3", "2.00", 0x43f215cf },
     { "DSC-RX100M4", "2.00", 0x440db978 }, { "DSC-RX100M5", "2.00", 0x441c01cc }, { "DSC-HX60V", "2.10", 0x43ea05f1 },
     { "DSC-HX60", "2.10", 0x43ea05f1 },
+    { "NEX-6", "1.03", 0xc3a9b7c4 }, { "NEX-5R", "1.03", 0xc3a9f64c }, { "NEX-5T", "1.01", 0xc3aa101c },   /* .bss: Backup fills it */
 };
 static int lut_stock(ul h) { return h == LUT_STOCK[0].fnv || h == LUT_STOCK[1].fnv || h == LUT_ZERO_FNV; }
-static const ul LUT_REFADR[5] = { 0xd4, 0xdc, 0xe0, 0xc4, 0xbc };
+#define NREFADR 6
+static const ul LUT_REFADR[NREFADR] = { 0xd4, 0xdc, 0xe0, 0xc4, 0xbc, 0xa0 };   /* 0xa0: the NEX-5R, 5T and 6 */
 static const ul LUT_WORKWIN[3][2] = { { 0x380, 0x40 }, { 0x880, 0x60 }, { 0xf80, 0x60 } };
 
 #define SYS_clock_gettime 263
@@ -949,18 +992,18 @@ static ul lut_find_owner(ul ref0, ul base, ul *kk, ul *wk, int keep)
     }
     ul win = g_window, found = 0; g_window = LUT_CENSUS_WINDOW;
     ul ptr[16]; int np = scan_words(&ref0, 1, ptr, 16, base);
-    ul cand[16 * 5]; int nc = 0;
+    ul cand[16 * NREFADR]; int nc = 0;
     for (int p = 0; p < np; p++) {
         u8 z[2];
         if (!mem_try(ptr[p] + 4, z, 2) || z[0] != 1 || z[1] > 1) continue;
-        for (int k = 0; k < 5; k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
+        for (int k = 0; k < NREFADR; k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
     }
     ul ctx[16]; int nx = nc ? scan_words(cand, nc, ctx, 16, base) : 0;
     for (int x = 0; x < nx && !found; x++) {
         ul ov = rd32(pa2va(ctx[x]));
         for (int c = 0; c < nc; c++)
-            if (cand[c] == ov && lut_owner_ok(ov, LUT_REFADR[c % 5], ref0)) {
-                found = ov; *kk = LUT_REFADR[c % 5]; *wk = rd32(pa2va(ctx[x]) + 4); break;
+            if (cand[c] == ov && lut_owner_ok(ov, LUT_REFADR[c % NREFADR], ref0)) {
+                found = ov; *kk = LUT_REFADR[c % NREFADR]; *wk = rd32(pa2va(ctx[x]) + 4); break;
             }
     }
     g_window = win;
@@ -988,7 +1031,7 @@ static void lut_census(ul base)
     if (fd < 0) { out("LUT census cannot write\n"); return; }
     long keep = g_log, t0 = now_ms(); g_log = fd; sc(SYS_fchmod, fd, 0666, 0, 0, 0);
     int have_static = 0;
-    g_off = base - AV_VA;
+    g_off = base - lut_link();
     g_window = LUT_CENSUS_WINDOW;
     out("LUT census base "); outx(base, 8); out(" off "); outx(g_off, 8); out(" window "); outx(g_window, 8); out("\n");
 
@@ -1032,7 +1075,7 @@ static void lut_census(ul base)
 
     /* who points at them: the GOT slot, the owners' RefAdr, anything else */
     ul ptr[16]; int np = scan_words(hits, nh, ptr, 16, base);
-    ul cand[16 * 5]; int nc = 0;
+    ul cand[16 * NREFADR]; int nc = 0;
     for (int p = 0; p < np; p++) {
         u8 z[0x24];
         int ok = mem_try(ptr[p] - 0x10, z, sizeof z);
@@ -1040,7 +1083,7 @@ static void lut_census(ul base)
         if (ok) { out(" +4 "); outd(z[0x14]); out(" +5 "); outd(z[0x15]); out(" around "); outhex(z, sizeof z); }
         out("\n");
         if (ok && (z[0x14] == 1 || z[0x14] == 2) && z[0x15] <= 1)            /* kind 1 (3D) or 2 (2D), then a flag */
-            for (int k = 0; k < 5 && nc < (int)(sizeof cand / sizeof cand[0]); k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
+            for (int k = 0; k < NREFADR && nc < (int)(sizeof cand / sizeof cand[0]); k++) cand[nc++] = pa2va(ptr[p]) - LUT_REFADR[k];
     }
     out("PTRS "); outd(np); out(" ms "); outd(now_ms() - t0); out("\n");
 
@@ -1048,7 +1091,7 @@ static void lut_census(ul base)
     ul ctx[16]; int nx = nc ? scan_words(cand, nc, ctx, 16, base) : 0;
     for (int x = 0; x < nx && no < 4; x++) {
         ul ov = rd32(pa2va(ctx[x])), cpa = ctx[x] - 8, k = 0;
-        for (int c = 0; c < nc; c++) if (cand[c] == ov) { k = LUT_REFADR[c % 5]; break; }
+        for (int c = 0; c < nc; c++) if (cand[c] == ov) { k = LUT_REFADR[c % NREFADR]; break; }
         struct census_obj *c = &obj[no];
         if (!mem_try(va2pa(ov), c->o, sizeof c->o)) continue;
         c->owner = ov; c->ctx = pa2va(cpa); c->work = rd32(c->ctx + 12);
@@ -1114,7 +1157,8 @@ done:
  * check, which compares control bytes with copies it caches at work+idx+c, work+idx+a, ... (idx = owner byte ib) and
  * starts a rebuild from REF0 when one differs. So a flipped cached copy (c, then a) makes the camera rebuild and write
  * the copy back, and so does setting the state to 1 (Create). The A6500's copies also move by 2*ctrl[0xe0], tried as
- * +step. Only the A6000's c is proven on a camera; luttry tries each one and the owner says which shows.
+ * +step (the RX100 V's by 2*ctrl[0xe4]). Only the A6000's c is proven on a camera; luttry tries each one and the owner
+ * says which shows.
  */
 static const struct lut_trig { const char *model, *fw; unsigned short state, c, a; u8 ib, step; } LUT_TRIG[] = {
     { "ILCE-6000", "3.21", 0x8a0, 0x8c4, 0x8c2, 5, 0 }, { "ILCE-5100", "3.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
@@ -1122,12 +1166,16 @@ static const struct lut_trig { const char *model, *fw; unsigned short state, c, 
     { "DSC-HX60V", "2.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 }, { "DSC-HX60", "2.10", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
     { "DSC-RX100M3", "2.00", 0x8a0, 0x8c4, 0x8c2, 5, 0 },
     { "ILCE-7", "3.20", 0x89c, 0x8c0, 0x8be, 5, 0 }, { "ILCE-7R", "3.20", 0x89c, 0x8c0, 0x8be, 5, 0 },
+    { "ILCE-5000", "1.10", 0x89c, 0x8c0, 0x8be, 5, 0 },
     { "ILCE-6300", "2.01", 0xfac, 0xfd0, 0xfce, 5, 0 },
     { "ILCE-7RM2", "4.01", 0xf90, 0xfb4, 0xfb2, 5, 0 }, { "DSC-RX100M4", "2.00", 0xf90, 0xfb4, 0xfb2, 5, 0 },
     { "ILCE-7SM2", "3.01", 0xfa0, 0xfc4, 0xfc2, 5, 0 },
-    { "ILCE-6500", "1.06", 0x1094, 0x10cc, 0x10c8, 6, 2 },
+    { "ILCE-6500", "1.06", 0x1094, 0x10cc, 0x10c8, 6, 2 }, { "DSC-RX100M5", "2.00", 0x1094, 0x10cc, 0x10c8, 6, 2 },
+    /* the NEX: one work area per owner (ib 0xff: no index), state +0x830, copies of ctrl+0x26 at +0x84a, ctrl+0x34 at +0x84b */
+    { "NEX-6", "1.03", 0x830, 0x84a, 0x84b, 0xff, 0 }, { "NEX-5R", "1.03", 0x830, 0x84a, 0x84b, 0xff, 0 },
+    { "NEX-5T", "1.01", 0x830, 0x84a, 0x84b, 0xff, 0 },
 };
-/* a body whose updater we haven't read (the A5000): the A6000's generation, so its layout */
+/* a body whose updater we haven't read (RX1R II, RX10 III, HX90, WX500 have none, or other firmware): lut_cand tries every layout */
 static const struct lut_trig LUT_TRIG_GUESS = { "?", "?", 0x8a0, 0x8c4, 0x8c2, 5, 0 };
 static const struct lut_trig *lut_trig(void)
 {
@@ -1137,25 +1185,62 @@ static const struct lut_trig *lut_trig(void)
 }
 
 static ul g_owner, g_work, g_ref0, g_idx;
+/*
+ * REF0 on a body with no updater address for it (RX1R II, RX10 III, HX90, WX500, other firmware): the census's anchor
+ * scan for a stock table whose address an owner's RefAdr holds. Found once, while REF0 is still stock, and kept in
+ * <dir>/ref0 with which table it was (0 ILCE, 1 RX100), since the mix no longer matches an anchor. An all-zero stock
+ * table (the HX60's) has no anchor: such a body is refused.
+ */
+static int g_stock_t = -1;
+static ul lut_find_ref0(ul base)
+{
+    static u8 buf[0x10000 + 16], ref[REF_BYTES];
+    ul c[2], k, w;
+    if (read_file(path(g_dir, "ref0"), c, sizeof c) == (long)sizeof c && c[1] < 2 && lut_find_owner(c[0], base, &k, &w, 1)) {
+        g_stock_t = (int)c[1]; return c[0];
+    }
+    ul win = g_window; g_window = LUT_CENSUS_WINDOW;
+    for (int r = 0; r < g_nram; r++) {
+        ul lo = g_ram[r][0] > base ? g_ram[r][0] : base, hi = g_ram[r][1] < base + g_window - 1 ? g_ram[r][1] : base + g_window - 1;
+        for (ul pa = lo & ~0xffffUL; pa <= hi; pa += 0x10000) {
+            if (pa < lo || pa + 0x10000 + 15 > hi || !mem_try(pa, buf, 0x10000 + 16)) continue;
+            for (ul i = 0; i < 0x10000; i++) {
+                if (buf[i] || (buf[i + 1] != LUT_STOCK[0].b[1] && buf[i + 1] != LUT_STOCK[1].b[1])) continue;
+                int t = bytes_eq(buf + i, LUT_STOCK[0].b, 16) ? 0 : bytes_eq(buf + i, LUT_STOCK[1].b, 16) ? 1 : -1;
+                if (t < 0) continue;
+                ul at = pa + i - LUT_STOCK[t].at;
+                if (!mem_try(at, ref, REF_BYTES) || fnv(ref, REF_BYTES) != LUT_STOCK[t].fnv) continue;
+                if (!lut_find_owner(pa2va(at), base, &k, &w, 1)) continue;
+                g_window = win; g_stock_t = t; c[0] = pa2va(at); c[1] = (ul)t;
+                write_file(path(g_dir, "ref0"), c, sizeof c);
+                return c[0];
+            }
+        }
+    }
+    g_window = win;
+    return 0;
+}
 static void lut_check(void)
 {
     read_body();
     int a6000 = streq(g_model, "ILCE-6000") && streq(g_fw, "3.21");
     ul ref0 = lut_static();
-    if (!a6000 && !ref0) finish("LUT REFUSE body", 2);
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
     ul base = g_row ? find_base(g_row, 1) : 0;
     if (a6000 && !base) finish("LUT REFUSE sig", 2);
     if (!base) base = g_row ? g_row->base : LUT_BASE_GUESS;   /* the owner pointing at REF0 decides below */
-    g_off = base - AV_VA;
+    if (is_nex() && !(base = nex_base())) finish("LUT REFUSE base", 2);
+    g_off = base - lut_link();
+    if (!a6000 && !ref0 && (is_nex() || !(ref0 = lut_find_ref0(base)))) finish("LUT REFUSE ref0", 2);
     if (!a6000) {                                      /* the owner and work found at run time; the trigger is luttry's question */
         ul k = 0, w = 0;
         g_owner = lut_find_owner(ref0, base, &k, &w, 1);
         if (!g_owner) finish("LUT REFUSE owner", 2);
         u8 o[0x10];
-        g_ref0 = ref0; g_work = w; g_idx = mem_try(va2pa(g_owner), o, sizeof o) ? o[lut_trig()->ib] : 0;
+        u8 ib = lut_trig()->ib;
+        g_ref0 = ref0; g_work = w; g_idx = ib < sizeof o && mem_try(va2pa(g_owner), o, sizeof o) ? o[ib] : 0;
         out("LUT owner "); outx(g_owner, 8); out(" refadr +"); outx(k, 2); out(" ref0 "); outx(g_ref0, 8);
         out(" work "); outx(g_work, 8); out(" idx "); outd((long)g_idx); out("\n");
         return;
@@ -1276,7 +1361,7 @@ static void cmd_lutload(const char *name)
 
 /*
  * lutmix <dir>: the app's colour mixer. Adds <dir>/lut.bin (1215 int8 deltas, planes Y Cb Cr) to the camera's own table,
- * which the helper carries (lutstock.h: the one table every ILCE body ships; the HX60's is all zeros), clamps each to
+ * which the helper carries (lutstock.h: the one table every ILCE body ships, the RX100 III-V's; the HX60's is all zeros), clamps each to
  * [-64, 63], writes the sum into REF0 and makes the camera rebuild its LUT from it, waiting only until it has (within
  * about 100 ms). An all-zero lut.bin puts the camera's own table back, whatever the card holds: Reset always works, even
  * on another card. The rebuild needs live view: without it the answer is LUT NOTRIGGER and REF0 is written anyway, so
@@ -1285,27 +1370,49 @@ static void cmd_lutload(const char *name)
  * How to make the camera rebuild is one of luttry's candidates (below): the A6000's is the first, proven; every other
  * body uses the one the LUT test (the app's developer menu) found, kept in <dir>/trigger as its number. With none, REF0
  * is written and the answer is LUT NOTRIGGER with "LUT stored, no trigger": what a cold start does with it is the test's
- * other question. A body whose own table we don't carry (RX100 III-V) is refused before anything is written.
+ * other question. A body whose own table we don't carry is refused before anything is written.
  */
 
-/* the camera's own table for this body, or 0 when we don't carry it (the RX100 III, IV and V: the mixer stays off there) */
+/* the camera's own table for this body, or 0 when we don't carry it (the mixer stays off there) */
 static const u8 *lut_own_table(void)
 {
     static const u8 zero[REF_BYTES];
     if (g_model[0] == 'I' && g_model[1] == 'L' && g_model[2] == 'C' && g_model[3] == 'E') return LUT_ILCE;
+    if (is_nex()) return LUT_ILCE;                       /* the NEX-5R, 5T and 6 presets carry the same table */
     if (streq(g_model, "DSC-HX60") || streq(g_model, "DSC-HX60V")) return zero;
+    if (streq(g_model, "DSC-RX100M3") || streq(g_model, "DSC-RX100M4") || streq(g_model, "DSC-RX100M5")) return LUT_RX100;
+    if (g_stock_t == 0) return LUT_ILCE;                 /* found by lut_find_ref0 (lut_check first) */
+    if (g_stock_t == 1) return LUT_RX100;
     return 0;
 }
-/* the rebuild candidates, in the order luttry tries them: the cached copy c, then a (each +step too), then the state */
-#define LUT_CANDS 5
-static int lut_cand(int n, ul *va, int *is_state)
+/*
+ * The rebuild candidates, in the order luttry tries them: the cached copy c, then a (each +step too), then the state;
+ * *sva is the state the poke watches. A body whose layout we don't know (no updater to read) gets every CXD90014 layout's
+ * copies in turn, each at its own index, and no state: a copy the camera doesn't write back is put back unseen, while a
+ * state byte of the wrong layout would be some other field.
+ */
+static int lut_cand(int n, ul *va, int *is_state, ul *sva)
 {
-    const struct lut_trig *t = lut_trig();
-    ul offs[LUT_CANDS]; int k = 0;
-    offs[k++] = t->c; offs[k++] = t->a;
-    if (t->step) { offs[k++] = t->c + t->step; offs[k++] = t->a + t->step; }
-    if (n < k) { *va = g_work + g_idx + offs[n]; *is_state = 0; return 1; }
-    if (n == k) { *va = g_work + t->state; *is_state = 1; return 1; }
+    const struct lut_trig *fam[sizeof LUT_TRIG / sizeof LUT_TRIG[0]]; int nf = 0, k = 0;
+    int unknown = lut_trig() == &LUT_TRIG_GUESS;
+    if (!unknown) fam[nf++] = lut_trig();
+    else for (ul i = 0; i < sizeof LUT_TRIG / sizeof LUT_TRIG[0]; i++) {
+        const struct lut_trig *t = &LUT_TRIG[i]; int dup = 0;
+        if (t->ib == 0xff) continue;                     /* the NEX: all three are known */
+        for (int j = 0; j < nf; j++)
+            if (fam[j]->state == t->state && fam[j]->c == t->c && fam[j]->a == t->a && fam[j]->ib == t->ib && fam[j]->step == t->step) dup = 1;
+        if (!dup) fam[nf++] = t;
+    }
+    u8 o[0x10]; int haveo = g_owner && mem_try(va2pa(g_owner), o, sizeof o);
+    for (int f = 0; f < nf; f++) {
+        const struct lut_trig *t = fam[f];
+        ul idx = t->ib < sizeof o && haveo ? o[t->ib] : 0, offs[4]; int m = 0;
+        offs[m++] = t->c; offs[m++] = t->a;
+        if (t->step) { offs[m++] = t->c + t->step; offs[m++] = t->a + t->step; }
+        for (int j = 0; j < m; j++, k++)
+            if (k == n) { *va = g_work + idx + offs[j]; *is_state = 0; *sva = g_work + t->state; return 1; }
+    }
+    if (!unknown && k == n) { *va = *sva = g_work + fam[0]->state; *is_state = 1; return 1; }
     return 0;
 }
 /* the candidate the test confirmed, or -1; the A6000's proven one without a file */
@@ -1322,9 +1429,8 @@ static int lut_trigger_n(void)
  */
 static int lut_poke(int n, int verbose)
 {
-    ul va; int st;
-    if (!g_work || !lut_cand(n, &va, &st)) return 0;
-    ul sva = g_work + lut_trig()->state;
+    ul va, sva; int st;
+    if (!g_work || !lut_cand(n, &va, &st, &sva)) return 0;
     u8 w[1], s0[1];
     if (!mem_try(va2pa(va), w, 1) || !mem_try(va2pa(sva), s0, 1)) { if (verbose) out("TRY unreadable\n"); return 0; }
     u8 orig = w[0], poke = st ? 1 : orig ^ 1;
@@ -1368,9 +1474,8 @@ static int lut_write_mix(void)
 }
 static void cmd_lutmix(void)
 {
-    read_body();
-    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);   /* before any write: Reset must always be able to put it back */
     lut_check();
+    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);   /* before any write: Reset must always be able to put it back */
     lut_write_mix();
     int n = lut_trigger_n();
     if (n < 0) { out("LUT stored, no trigger\n"); finish("LUT NOTRIGGER", 3); }
@@ -1385,15 +1490,14 @@ static void cmd_lutmix(void)
 static void cmd_luttry(const char *arg)
 {
     int n = 0; for (const char *p = arg; *p >= '0' && *p <= '9'; p++) n = n * 10 + (*p - '0');
-    read_body();
-    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);
     lut_check();
+    if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);
     const struct lut_trig *t = lut_trig();
-    out("LUT layout "); out(t == &LUT_TRIG_GUESS ? "guess" : "updater"); out(" state +"); outx(t->state, 3);
+    out("LUT layout "); out(t == &LUT_TRIG_GUESS ? "unknown, every layout's copies" : "updater"); out(" state +"); outx(t->state, 3);
     out(" c +"); outx(t->c, 3); out(" a +"); outx(t->a, 3); out(" ib "); outd(t->ib); out(" step "); outd(t->step); out("\n");
     lut_write_mix();
-    ul va; int st;
-    if (!lut_cand(n, &va, &st)) finish("LUT TRY END", 4);
+    ul va, sva; int st;
+    if (!lut_cand(n, &va, &st, &sva)) finish("LUT TRY END", 4);
     finish(lut_poke(n, 1) ? "LUT TRIGGERED" : "LUT NOTRIGGER", 3);
 }
 /*
@@ -1403,10 +1507,9 @@ static void cmd_luttry(const char *arg)
 static void cmd_lutread(void)
 {
     static u8 cur[REF_BYTES], d[REF_BYTES + 1], nw[REF_BYTES];
-    read_body();
+    lut_check();
     const u8 *base = lut_own_table();
     if (!base) finish("LUT REFUSE no stock table", 2);
-    lut_check();
     if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
     int mix = 0;
     if (read_file(path(g_dir, "lut.bin"), d, sizeof d) == REF_BYTES) {
