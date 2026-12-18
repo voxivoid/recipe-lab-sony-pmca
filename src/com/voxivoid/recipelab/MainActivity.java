@@ -1360,7 +1360,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (t.todo() == LutTest.DO_WAIT_POWER) { lutTestMenu(); return; }   // its one option: stop
         String line = t.answer(opt);
         if (line != null) log(CardLog.LUTTEST, line);
-        if (t.found >= 0) writeTrigger(t.found);
+        if (t.found >= 0) writeTrigger(t.found); else new File(lutDir(), "trigger").delete();   // a candidate dropped at "is it back?" is no trigger
         lutTestStep();
     }
 
