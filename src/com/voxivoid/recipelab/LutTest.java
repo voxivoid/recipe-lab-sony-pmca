@@ -7,7 +7,8 @@ package com.voxivoid.recipelab;
  *
  * <ol>
  * <li>Each rebuild candidate the helper knows for the body ({@code rlisp luttry <n>}: a cached copy flipped, or the LUT
- *     state set) is tried with a strong blue mix, and the owner says whether the blue turned pale. A yes is undone with
+ *     state set) is tried with a strong blue mix. One the camera never took (the helper's {@code LUT NOTRIGGER}: the copy
+ *     came back unread) is passed over; for one it took, the owner says whether the blue turned pale. A yes is undone with
  *     the same candidate and the owner says whether the blue came back: that candidate is the body's trigger, kept for
  *     the mixer ({@code LUT/trigger}).</li>
  * <li>The mix is stored and the camera switched off, its battery out and back: a cold start. The app sees the next
@@ -94,6 +95,7 @@ final class LutTest {
             case TRYING:
                 if (refused) { error = l; step = DONE; }
                 else if (l.equals("LUT TRY END")) step = ARMING;
+                else if (l.equals("LUT NOTRIGGER")) cand++;   // the camera never took it (the copy came back unread): nothing to see, no question
                 else step = ASK_CHANGED;
                 break;
             case RESETTING: step = ASK_BACK; break;
