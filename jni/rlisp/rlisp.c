@@ -1419,6 +1419,7 @@ static int lut_cand(int n, ul *va, int *is_state, ul *sva)
 static const struct { const char *model, *fw; int n; } LUT_PROVEN[] = {
     { "ILCE-6000", "3.21", 0 },                          /* the user's camera, 2026-12-16 and dev.34 */
     { "ILCE-6300", "2.01", 0 },                          /* owner test, dev.35, 2026-12-18 */
+    { "ILCE-7M2", "4.01", 0 },                           /* owner test, dev.38, 2026-12-20 */
 };
 /* the candidate the test confirmed, or -1; a proven body's without a file */
 static int lut_trigger_n(void)
