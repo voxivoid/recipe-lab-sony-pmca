@@ -25,7 +25,8 @@ package com.voxivoid.recipelab;
  * Its {@code retried} line joined format 1 later: a reader that passes over it starts a fresh count, absent means no.
  */
 final class LutTest {
-    /** the test mix: Aqua and Blue saturation at the minimum, so blue and light blue objects turn grey */
+    /** the test mix: Aqua and Blue saturation at the minimum, so blue and light blue objects turn clearly less vivid (they stay blue:
+     *  about a third to 60% of the chroma is left) */
     static int[] blueMix() {
         int[] m = new int[LutMix.COUNT];
         m[LutMix.index(4, LutMix.SAT)] = -LutMix.SAT_MAX;

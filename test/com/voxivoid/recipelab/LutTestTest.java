@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class LutTestTest {
     private static final int YES = 0, NO = 1;
 
-    @Test void theTestMixTurnsBlueGreyAndNothingElse() {
+    @Test void theTestMixFadesBlueAndNothingElse() {
         int[] m = LutTest.blueMix();
         assertEquals(-LutMix.SAT_MAX, m[LutMix.index(5, LutMix.SAT)]);
         assertEquals(-LutMix.SAT_MAX, m[LutMix.index(4, LutMix.SAT)]);
