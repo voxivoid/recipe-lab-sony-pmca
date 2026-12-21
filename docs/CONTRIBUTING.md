@@ -147,7 +147,8 @@ A green build only proves it compiles, and a green `test` only that the app woul
 — not that the camera means the same thing by them. Before asking for a merge:
 
 1. Grab the APK — your PR's workflow artifact, or `RecipeLab-dev.apk` from the `dev` prerelease.
-2. Install it: `pmca-console.py install -d native -f RecipeLab.apk` (or PMCA-GUI → Install App).
+2. Install it with PMCA-RE RELOADED: **Applications → App from file** (or `pmca-console install --apk RecipeLab.apk`).
+   First time: [Installing](../README.md#installing).
 3. Exercise the change, then **power-cycle the camera** and confirm the setting survived. The store is
    written through the backup driver; a look that vanishes after a power cycle was never really stored.
 4. Say in the PR what you tested and on which body/firmware.

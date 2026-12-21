@@ -54,7 +54,8 @@ body:
     attributes:
       label: How did you install it?
       options:
-        - PMCA-GUI
+        - PMCA-RE RELOADED
+        - PMCA-GUI (the older Sony-PMCA-RE)
         - Sony-PMCA-RE command line (pmca-console.py)
         - Other
     validations: { required: true }
@@ -73,7 +74,7 @@ body:
       label: Installer output
       description: >-
         Only if it did not install. The app never ran, so it has no log: paste everything the installer printed
-        (PMCA-GUI's log pane, or the console of pmca-console.py), or attach a screenshot of it.
+        (its status line or log, or the console), or attach a screenshot of it.
   - type: dropdown
     id: tweak
     attributes:

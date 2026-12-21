@@ -28,8 +28,9 @@ camera's own menu.
 
 ## Can this damage or brick my camera?
 
-Installing an app is the mechanism Sony itself shipped: the camera has an app menu, and `Sony-PMCA-RE` talks to it the
-same way Sony's app store did before it closed. No firmware is replaced, nothing is unlocked, no "jailbreak".
+Installing an app is the mechanism Sony itself shipped: the camera has an app menu, and `PMCA-RE RELOADED`
+talks to it the same way Sony's app store did before it closed. No firmware is replaced, nothing is unlocked, no
+"jailbreak".
 
 Recipe Lab then writes only values the menus can already write — Creative Style and its sliders, white balance,
 exposure bias, Picture Effect, DRO, Quality. Any of it can be undone from the camera's own
@@ -161,5 +162,5 @@ file instead of answering a long list of questions:
 
 
 The [Troubleshooting table](../README.md#troubleshooting) covers the common ones. Install and USB problems belong to
-[Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE/issues), which is what puts apps on the camera; anything about
-the recipes or the app itself belongs [here](https://github.com/voxivoid/recipe-lab-sony-pmca/issues).
+[PMCA-RE RELOADED](https://github.com/masterflai/pmca-re-reloaded/issues), which is what puts apps on the camera;
+anything about the recipes or the app itself belongs [here](https://github.com/voxivoid/recipe-lab-sony-pmca/issues).

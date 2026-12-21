@@ -183,51 +183,65 @@ on your camera, no app — so reports of Recipe Lab running on an A6400 or simil
 Takes about ten minutes, once. You need the camera, its USB cable, a memory card and a computer (Windows, Mac or
 Linux).
 
-Rather watch it done? [u/wemax141](https://www.reddit.com/user/wemax141/) made a video walkthrough:
+Rather watch it done? [u/wemax141](https://www.reddit.com/user/wemax141/) made a video walkthrough. It shows the older
+installer, *Sony-PMCA-RE*, so follow the steps below for the computer side; the camera side is much the same.
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=-FpsmLYZcF8"><img src="https://img.youtube.com/vi/-FpsmLYZcF8/hqdefault.jpg"
     alt="How to Install Recipe Lab on a Sony A6000 (or Any Compatible Camera)"></a>
 </p>
 
-**1. Get the installer tool.** It is called *Sony-PMCA-RE*, made by ma1co. It puts apps on Sony cameras the same way
-Sony's own app store did before it closed.
+**1. Get the installer tool.** It is called
+[*PMCA-RE RELOADED*](https://github.com/masterflai/pmca-re-reloaded), made by masterflai. It puts apps on Sony cameras
+the same way Sony's own app store did before it closed. Download it from its
+[latest release](https://github.com/masterflai/pmca-re-reloaded/releases/latest):
 
-- *Windows:* download `pmca-gui.exe` from the
-  [releases page](https://github.com/ma1co/Sony-PMCA-RE/releases). Nothing to install, just run it.
-- *macOS:* the same page has a macOS build, less tested than the Windows one. Close anything that holds USB devices —
-  Photos, Dropbox, Google Drive — or it takes the camera first.
-- *Linux, or if the binary misbehaves:* Python 3 and libusb, then in a terminal:
+- *Windows:* the file ending in `x64-setup.exe`. To run it without installing, take
+  `pmca-gui-portable-x86_64-windows.zip`, unzip all of it and open `pmca-gui.exe`.
+- *macOS:* the file ending in `universal.dmg`. Close anything that holds USB devices — Photos, Dropbox, Google Drive —
+  or it takes the camera first.
+- *Linux:* the `.AppImage` (make it executable, then run it) or the `.deb`. If it cannot open the camera, run
+  [`linux-prepare.sh`](https://github.com/masterflai/pmca-re-reloaded/blob/main/scripts/linux-prepare.sh) from the same
+  project once and reconnect.
 
-  ```
-  git clone https://github.com/ma1co/Sony-PMCA-RE.git
-  cd Sony-PMCA-RE
-  pip install -r requirements.txt
-  ```
+**2. Add the key material.** The installer needs keys that do not come with it. You do this once.
 
-**2. Download the app:** [`RecipeLab.apk`](https://github.com/voxivoid/recipe-lab-sony-pmca/releases/latest/download/RecipeLab.apk)
+1. Open PMCA-RE RELOADED. On **Overview**, scroll down to **Key material needed**.
+2. Paste these two addresses into **Source address (one per line)**:
+
+   ```
+   https://github.com/ma1co/Sony-PMCA-RE
+   https://github.com/ma1co/fwtool.py
+   ```
+
+3. Press **Import**. The two rows that say *app installation* must change from *missing* to *present*. Recipe Lab does
+   not need the others to install.
+
+<p align="center">
+  <img src="docs/install/key-material.png" width="720"
+    alt="PMCA-RE RELOADED, Overview page: the Key material needed panel, with an arrow pointing at the Source address box where the two links go, above the Import button">
+</p>
+
+**3. Download the app:** [`RecipeLab.apk`](https://github.com/voxivoid/recipe-lab-sony-pmca/releases/latest/download/RecipeLab.apk)
 — that link always serves the newest release, so it is the one to use. The
 [releases page](https://github.com/voxivoid/recipe-lab-sony-pmca/releases) has older versions and the
 version-stamped copies.
 
-**3. Prepare the camera.** Battery charged, memory card inside. In the camera menu go to
-`Setup (toolbox icon) → USB Connection` and choose **Mass Storage**. Turn the camera on and plug it into the computer.
-The camera screen should say *USB Mode*.
+**4. Prepare the camera.** Battery charged, memory card inside. With the cable still out, go to
+`Setup (toolbox icon) → USB Connection` in the camera menu and choose **Auto** (on a Mac: **MTP**). Leave the camera
+on and plug it into the computer.
 
-**4. Install.**
+**5. Install from the APK.**
 
-- *GUI:* open `pmca-gui.exe` → **Install app from file** → choose `RecipeLab.apk` → wait.
-- *Terminal,* from the Sony-PMCA-RE folder (Linux: put `sudo` in front):
-
-  ```
-  python pmca-console.py install -f RecipeLab.apk
-  ```
+1. In PMCA-RE RELOADED open **Applications → App from file**.
+2. Press **Browse…** and choose `RecipeLab.apk`, or drop the file on the page.
+3. Press **Install .apk file…** and confirm.
 
 The camera will flicker, go black and switch modes a couple of times on its own. That is normal — do not press
-anything. After about a minute the computer prints `Task completed successfully`. **Go by the computer.** The camera
+anything. After about a minute the computer says `Task completed successfully.` **Go by the computer.** The camera
 is usually left on its own `Application Download / Connecting via USB...` screen, which looks stuck and is not.
 
-**5. Unplug, then turn the camera off and on.** The app now lives under
+**6. Unplug, then turn the camera off and on.** The app now lives under
 `MENU → Application → Application List → Recipe Lab`.
 
 ## How to use
@@ -465,9 +479,9 @@ The common questions — RAW files, damage, LUTs, newer bodies — are in the **
 
 | what you see | what to do |
 |---|---|
-| `No devices found` | USB Connection must be *Mass Storage*; card inserted; camera on and showing *USB Mode*; try another cable or port |
-| Stuck at `Waiting for camera to switch...` | Unplug, turn the camera off and on, reconnect, run again |
-| `UnicodeDecodeError: 'utf-8' codec can't decode byte ...` after `Waiting for camera to switch...`, with `getfqdn` in the traceback | The installer cannot read your computer's name when it has accents or other non-English letters in it. Rename the computer to plain letters and digits (Windows: *Settings → System → About → Rename this PC*), restart, and install again ([#103](https://github.com/voxivoid/recipe-lab-sony-pmca/issues/103)) |
+| `The key material this operation needs is not set up` | Do step 2 of [Installing](#installing): paste both addresses on the **Overview** page and press **Import** |
+| `No camera found` | USB Connection must be *Auto* (on a Mac: *MTP*); card inserted; camera on; try another port, or another cable (some only charge) |
+| Stuck at `Waiting for the camera to reconnect in app-install mode…` | Unplug, turn the camera off and on, reconnect, install again |
 | `Not written — the camera holds these settings read-only` or `WRITE FAILED` | The camera refused the recipe. Install [OpenMemories-Tweak](https://github.com/ma1co/OpenMemories-Tweak), open **Protection**, tick *Unlock protected settings* until it reads *Protection disabled*, then pick the recipe again |
 | Look not applied after picking a recipe | Turn the camera off and on |
 | Look gone after a power cycle, or the recipe will not store, with the mode dial on **MR** / **1** / **2** | Memory Recall loads the settings registered to that position at power-on, over whatever the app stored. Turn the dial to P, A, S or M, store the recipe again, and register it to the MR slot from the camera's menu if you want it there ([#59](https://github.com/voxivoid/recipe-lab-sony-pmca/issues/59)) |
@@ -501,7 +515,11 @@ engineering Sony's PlayMemories camera platform:
   the `ScalarInput` key codes and the `CameraEx` API.
 - The earlier nex-hack community research he built on and kept documented.
 
-He figured out how these cameras work, documented it openly and licensed it permissively — this project just stands
+Thanks also to [masterflai](https://github.com/masterflai) for
+[PMCA-RE RELOADED](https://github.com/masterflai/pmca-re-reloaded), the rewrite of Sony-PMCA-RE that the install guide
+uses.
+
+ma1co figured out how these cameras work, documented it openly and licensed it permissively — this project just stands
 on that.
 
 **Thanks to [ivica00](https://github.com/ivica00)** and [bionz-x-research](https://github.com/ivica00/bionz-x-research)
