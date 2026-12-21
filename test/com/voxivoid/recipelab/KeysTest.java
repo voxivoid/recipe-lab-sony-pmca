@@ -115,6 +115,21 @@ class KeysTest {
         }
     }
 
+    @Test void theHintsAreKeptAndALanguageSwitchEmptiesThem() {
+        assertSame(Keys.hints(Keys.H_BRANDS, NONE), Keys.hints(Keys.H_BRANDS, NONE),
+                "the brand list asks for the same hints every frame: they are kept, not rebuilt");
+        assertNotSame(Keys.hints(Keys.H_BRANDS, NONE), Keys.hints(Keys.H_BRANDS, FN), "a body with Fn keeps its own");
+        assertNotSame(Keys.hints(Keys.H_BRANDS, NONE), Keys.hints(Keys.H_RECIPES, NONE), "every mode keeps its own");
+        Keys.Hints en = Keys.hints(Keys.H_BRANDS, NONE);
+        int was = Lang.current();
+        try {
+            Lang.use(Lang.ZH_HANS);
+            Keys.Hints zh = Keys.hints(Keys.H_BRANDS, NONE);
+            assertNotSame(en, zh, "the language switch emptied what was kept");
+            assertSame(zh, Keys.hints(Keys.H_BRANDS, NONE), "and what the new language builds is kept");
+        } finally { Lang.use(was); }
+    }
+
     @Test void theMainPanelNamesEveryFunctionOnUniversalKeysWithExitLast() {
         for (int mode : new int[] { Keys.H_RECIPE, Keys.H_CHIPS }) {
             for (Keys.Caps caps : new Keys.Caps[] { NONE, FN }) {

@@ -181,8 +181,26 @@ final class Keys {
      * lacks it (or a probe that failed) still reads a complete legend. The order is fixed: pick, browse, fav, menu, hide,
      * exit. Reset (hold trash) is left out on purpose: it asks before it writes, and a hint would invite it. The labels
      * are in the display language ({@link Lang}).
+     *
+     * A hint depends on the mode, whether the body has Fn and the language alone, and the brand list builds one per
+     * frame: they are kept, one slot per mode and Fn answer, and a language switch empties what was kept.
      */
     static Hints hints(int mode, Caps caps) {
+        int lang = Lang.current();
+        if (cacheLang != lang) { cacheLang = lang; java.util.Arrays.fill(cache, null); }
+        int slot = mode < 0 || mode >= MODES ? -1 : mode * 2 + (caps.hasFn() ? 1 : 0);
+        if (slot >= 0 && cache[slot] != null) return cache[slot];
+        Hints h = build(mode, caps);
+        if (slot >= 0) cache[slot] = h;
+        return h;
+    }
+
+    /** every H_ value there is, with room for the ones a new screen may add */
+    private static final int MODES = 24;
+    private static final Hints[] cache = new Hints[MODES * 2];
+    private static int cacheLang = -1;
+
+    private static Hints build(int mode, Caps caps) {
         int fn = caps.hasFn() ? I_FN : I_NONE;
         switch (mode) {
             case H_RECIPE: {

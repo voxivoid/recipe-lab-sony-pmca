@@ -31,7 +31,7 @@ public class Legend {
     }
 
     /** the labels' typeface: the display language's ({@link UiFont}); the key caps keep the camera's */
-    public void setTypeface(Typeface tf) { text.setTypeface(tf); }
+    public void setTypeface(Typeface tf) { text.setTypeface(tf); cachedH = null; layoutH = null; typeVer++; }   // everything below measures text
 
     private static final Path STAR = new Path();
 
@@ -75,24 +75,95 @@ public class Legend {
     /** how many lines a row needs in {@code width} at full size */
     public int lines(float width, Keys.Hints h) { return lineCounts(width, h).length; }
 
+    /**
+     * The counts of the last row measured: the brand list asks for them twice a frame — once for the footer's room,
+     * once to draw — and the same row is asked for again the next frame, so the measuring pass runs only when the
+     * width or the hints change.
+     */
+    private float cachedW = -1;
+    private Keys.Hints cachedH;
+    private int[] cachedCounts;
+
     private int[] lineCounts(float width, Keys.Hints h) {
+        if (h == cachedH && width == cachedW && cachedCounts != null) return cachedCounts;
         setScale(1f);
         float s = 6 * d, gap = WRAP_GAP * d;
         float[] w = new float[h.icons.length];
         for (int i = 0; i < w.length; i++) w[i] = keys(nowhere, h.icons[i], h.alts[i], 0, 0, s, 0, 1f) + 4 * d + text.measureText(h.labels[i]);
-        return Keys.lineCounts(w, width, gap);
+        cachedW = width; cachedH = h;
+        return cachedCounts = Keys.lineCounts(w, width, gap);
+    }
+
+    /**
+     * The wrapped row's items positioned once. A redraw asks the same row at the same width for its positions again
+     * and again, and measuring means drawing every icon into a throwaway canvas: the brand list redraws every wheel
+     * step, so the positions are kept until the width, the row, the typeface or the density changes.
+     */
+    private int typeVer;                                   // bumped by setTypeface
+    private Keys.Hints layoutH;
+    private float layoutW = -1;
+    private int layoutVer = -1;
+    private Row[] layoutRows;
+
+    /** one line's items: icon and label left edges relative to the line, the scale and the text baseline offset */
+    private static final class Row {
+        int[] icons, alts; String[] labels;
+        float[] iconX, labelX;
+        float scale, tyOff;
+    }
+
+    private Row[] layout(float width, Keys.Hints h, int[] counts) {
+        if (layoutRows != null && layoutH == h && layoutW == width && layoutVer == typeVer) return layoutRows;
+        Row[] rows = new Row[counts.length];
+        for (int line = 0, at = 0; line < counts.length; at += counts[line], line++) {
+            int n = counts[line];
+            int[] icons = new int[n], alts = new int[n]; String[] labels = new String[n];
+            System.arraycopy(h.icons, at, icons, 0, n); System.arraycopy(h.alts, at, alts, 0, n); System.arraycopy(h.labels, at, labels, 0, n);
+            rows[line] = layoutRow(width, icons, alts, labels);
+        }
+        layoutH = h; layoutW = width; layoutVer = typeVer;
+        return layoutRows = rows;
+    }
+
+    private Row layoutRow(float width, int[] icons, int[] alts, String[] labels) {
+        int n = icons.length;
+        float scale = 1f, gap = 14 * d, minGap = 5 * d;
+        float need = measure(scale, minGap, icons, alts, labels);
+        if (need > width) scale = Math.max(0.6f, width / need);          // shrink everything, gaps stay minimal
+        float used = scale == 1f ? need : measure(scale, minGap, icons, alts, labels);   // fitting: the second measure is the first
+        if (used < width) gap = Math.min(14 * d, minGap + (width - used) / Math.max(1, n - 1));
+        else gap = minGap;
+        Row r = new Row();
+        r.icons = icons; r.alts = alts; r.labels = labels; r.scale = scale;
+        r.iconX = new float[n]; r.labelX = new float[n];
+        float s = 6 * d * scale;
+        setScale(scale);
+        r.tyOff = -(text.ascent() + text.descent()) / 2f;
+        float x = 0;
+        for (int i = 0; i < n; i++) {
+            r.iconX[i] = x;
+            x += keys(nowhere, icons[i], alts[i], x, 0, s, 0, scale) + 4 * d * scale;
+            r.labelX[i] = x;
+            x += text.measureText(labels[i]) + (i < n - 1 ? gap : 0);
+        }
+        return r;
+    }
+
+    private void drawRow(Canvas c, float x, float cy, Row r) {
+        setScale(r.scale);
+        float s = 6 * d * r.scale, ty = cy + r.tyOff;
+        for (int i = 0; i < r.icons.length; i++) {
+            keys(c, r.icons[i], r.alts[i], x + r.iconX[i], cy, s, ty, r.scale);
+            c.drawText(r.labels[i], x + r.labelX[i], ty, text);
+        }
     }
 
     /** draws a legend row from {@code top}, wrapped onto as many lines as it needs; returns the height used */
     public float drawWrapped(Canvas c, float x, float top, float width, Keys.Hints h) {
         int[] counts = lineCounts(width, h);
+        Row[] rows = layout(width, h, counts);
         float cy = top + height() / 2;
-        for (int line = 0, at = 0; line < counts.length; at += counts[line], line++, cy += LINE_STEP * d) {
-            int n = counts[line];
-            int[] icons = new int[n], alts = new int[n]; String[] labels = new String[n];
-            System.arraycopy(h.icons, at, icons, 0, n); System.arraycopy(h.alts, at, alts, 0, n); System.arraycopy(h.labels, at, labels, 0, n);
-            draw(c, x, cy, width, icons, alts, labels);
-        }
+        for (int line = 0; line < rows.length; line++, cy += LINE_STEP * d) drawRow(c, x, cy, rows[line]);
         return height(counts.length);
     }
 
@@ -106,7 +177,7 @@ public class Legend {
         float scale = 1f, gap = 14 * d, minGap = 5 * d;
         float need = measure(scale, minGap, icons, alts, labels);
         if (need > width) scale = Math.max(0.6f, width / need);          // shrink everything, gaps stay minimal
-        float used = measure(scale, minGap, icons, alts, labels);
+        float used = scale == 1f ? need : measure(scale, minGap, icons, alts, labels);   // fitting: the second measure is the first
         if (used < width) gap = Math.min(14 * d, minGap + (width - used) / Math.max(1, icons.length - 1));
         else gap = minGap;
         setScale(scale);
