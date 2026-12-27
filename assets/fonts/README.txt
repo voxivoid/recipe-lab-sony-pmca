@@ -25,6 +25,26 @@ Generated (Regular weight instanced, static TrueType for Android 2.3):
   RecipeLabCJKjp-Regular.ttf   family "Recipe Lab CJK JP"
   RecipeLabCJKkr-Regular.ttf   family "Recipe Lab CJK KR"
 
+Recipe Lab bundled Thai font
+============================
+
+RecipeLabThai-Regular.ttf  family "Recipe Lab Thai": the Thai the app's Thai text uses (TextTh.java) from Noto Sans
+Thai, joined with the printable ASCII and the English table's characters from Noto Sans (Latin) and the arrows from
+Noto Sans Math, which Noto Sans Thai does not carry. Static TrueType, no hinting (the three cannot keep theirs once
+joined), no OpenType layout.
+
+Upstream:  https://github.com/notofonts/notofonts.github.io
+Commit:    fbe71b8489db71939ab646f91dd3fb6e8d9cdc82
+License:   SIL Open Font License 1.1 (OFL.txt)
+
+Sources (not committed):
+  fonts/NotoSansThai/hinted/ttf/NotoSansThai-Regular.ttf
+    SHA-256 61cf814eec46b294d6ea4401ac295d0cecd5207bd2331dcc5a15e7301d30ee44
+  fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf
+    SHA-256 478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823
+  fonts/NotoSansMath/hinted/ttf/NotoSansMath-Regular.ttf
+    SHA-256 d51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96
+
 No OpenType layout tables are kept (Android 2.3 shapes nothing), and the line metrics are
 set to the camera font's proportions (Droid Sans: ascent 1900, descent 500 per 2048), so a
 Chinese line is no taller than an English one.

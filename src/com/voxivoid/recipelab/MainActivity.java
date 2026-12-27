@@ -20,6 +20,7 @@ import android.view.KeyEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -2171,7 +2172,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     // ------------------------------------------------------------ UI
     private void showToast(String msg, int ms) {
-        toast.setText(msg); toast.setVisibility(View.VISIBLE);
+        float room = getResources().getDisplayMetrics().widthPixels - toast.getPaddingLeft() - toast.getPaddingRight();
+        ViewGroup.MarginLayoutParams at = (ViewGroup.MarginLayoutParams) toast.getLayoutParams();
+        StringBuilder text = new StringBuilder();                  // our own line breaks: a TextView's split words
+        for (String line : TextFit.lines(msg, new TextFit.Width() {
+            public float of(String s, int start, int end) { return toast.getPaint().measureText(s, start, end); }
+        }, room - at.leftMargin - at.rightMargin)) text.append(text.length() > 0 ? "\n" : "").append(line);
+        toast.setText(text); toast.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideToast);
         if (ms > 0) handler.postDelayed(hideToast, ms);
     }

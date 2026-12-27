@@ -25,7 +25,10 @@ import org.junit.jupiter.api.Test;
  * has a glyph for every character its table uses.
  */
 class LangTest {
-    private static final int[] TRANSLATIONS = { Lang.ZH_HANS, Lang.ZH_HANT, Lang.JA, Lang.KO, Lang.VI };
+    private static final int[] TRANSLATIONS = { Lang.ZH_HANS, Lang.ZH_HANT, Lang.JA, Lang.KO, Lang.VI,
+        Lang.DE, Lang.ES, Lang.FR, Lang.ID, Lang.IT, Lang.MS, Lang.NL, Lang.PL, Lang.PT_PT, Lang.TH, Lang.TR };
+    /** the translations the camera's own font draws: Latin with diacritics */
+    private static final int[] LATIN = { Lang.VI, Lang.DE, Lang.ES, Lang.FR, Lang.ID, Lang.IT, Lang.MS, Lang.NL, Lang.PL, Lang.PT_PT, Lang.TR };
     /** the bundled font of each translation; null where the camera's own font draws it */
     private static final String[] FONTS = {
         null,
@@ -33,6 +36,9 @@ class LangTest {
         "assets/fonts/RecipeLabCJKtc-Regular.ttf",
         "assets/fonts/RecipeLabCJKjp-Regular.ttf",
         "assets/fonts/RecipeLabCJKkr-Regular.ttf",
+        null,
+        null, null, null, null, null, null, null, null, null,
+        "assets/fonts/RecipeLabThai-Regular.ttf",
         null,
     };
     private static final Pattern PLACEHOLDER = Pattern.compile("%(?:\\d+\\$)?[a-zA-Z]");
@@ -180,8 +186,13 @@ class LangTest {
         assertEquals(Lang.JA, Lang.nextChoice(Lang.ZH_HANT, +1));
         assertEquals(Lang.KO, Lang.nextChoice(Lang.JA, +1));
         assertEquals(Lang.VI, Lang.nextChoice(Lang.KO, +1));
-        assertEquals(Lang.AUTO, Lang.nextChoice(Lang.VI, +1));
-        assertEquals(Lang.VI, Lang.nextChoice(Lang.AUTO, -1));
+        assertEquals(Lang.DE, Lang.nextChoice(Lang.VI, +1), "the newer languages follow the first six");
+        assertEquals(Lang.PT_PT, Lang.nextChoice(Lang.PL, +1));
+        assertEquals(Lang.TR, Lang.nextChoice(Lang.TH, +1));
+        assertEquals(Lang.AUTO, Lang.nextChoice(Lang.TR, +1));
+        assertEquals(Lang.TR, Lang.nextChoice(Lang.AUTO, -1));
+        assertEquals(Lang.COUNT + 1, Lang.CHOICES.length, "Auto and every language");
+        assertEquals(Lang.COUNT, Lang.CODES.length);
     }
 
     @Test void aChoiceIsStoredByCodeAndAnythingUnknownIsAuto() {
@@ -200,7 +211,21 @@ class LangTest {
         assertEquals(Lang.JA, Lang.resolve(Lang.AUTO, "ja", "JP"));
         assertEquals(Lang.KO, Lang.resolve(Lang.AUTO, "ko", "KR"));
         assertEquals(Lang.VI, Lang.resolve(Lang.AUTO, "vi", "VN"));
-        assertEquals(Lang.EN, Lang.resolve(Lang.AUTO, "fr", "FR"), "no table for it, so English");
+        assertEquals(Lang.DE, Lang.resolve(Lang.AUTO, "de", "AT"));
+        assertEquals(Lang.ES, Lang.resolve(Lang.AUTO, "es", "MX"), "Spain's Spanish for any Spanish");
+        assertEquals(Lang.FR, Lang.resolve(Lang.AUTO, "fr", "CA"));
+        assertEquals(Lang.ID, Lang.resolve(Lang.AUTO, "in", "ID"), "Java's old code for Indonesian");
+        assertEquals(Lang.ID, Lang.resolve(Lang.AUTO, "id", "ID"));
+        assertEquals(Lang.IT, Lang.resolve(Lang.AUTO, "it", "IT"));
+        assertEquals(Lang.MS, Lang.resolve(Lang.AUTO, "ms", "MY"));
+        assertEquals(Lang.NL, Lang.resolve(Lang.AUTO, "nl", "BE"));
+        assertEquals(Lang.PL, Lang.resolve(Lang.AUTO, "pl", "PL"));
+        assertEquals(Lang.PT_PT, Lang.resolve(Lang.AUTO, "pt", "BR"), "Portugal's Portuguese for any Portuguese");
+        assertEquals(Lang.PT_PT, Lang.resolve(Lang.AUTO, "pt", "PT"));
+        assertEquals(Lang.TH, Lang.resolve(Lang.AUTO, "th", "TH"));
+        assertEquals(Lang.TR, Lang.resolve(Lang.AUTO, "tr", "TR"));
+        assertEquals(Lang.EN, Lang.resolve(Lang.AUTO, "sv", "SE"), "no table for it, so English");
+        assertEquals(Lang.EN, Lang.resolve(Lang.AUTO, "pt-pt", ""), "a code, not a language");
         assertEquals(Lang.EN, Lang.resolve(Lang.AUTO, null, null), "a camera that will not say");
         assertEquals(Lang.ZH_HANT, Lang.resolve(Lang.ZH_HANT, "en", "US"), "a choice overrides the camera");
         assertEquals(Lang.EN, Lang.resolve(Lang.EN, "zh", "CN"));
@@ -216,6 +241,18 @@ class LangTest {
         assertEquals("日本語", Lang.choiceLabel(Lang.JA));
         assertEquals("한국어", Lang.choiceLabel(Lang.KO));
         assertEquals("Tiếng Việt", Lang.choiceLabel(Lang.VI));
+        assertEquals("Deutsch", Lang.choiceLabel(Lang.DE));
+        assertEquals("Español", Lang.choiceLabel(Lang.ES));
+        assertEquals("Français", Lang.choiceLabel(Lang.FR));
+        assertEquals("Bahasa Indonesia", Lang.choiceLabel(Lang.ID));
+        assertEquals("Italiano", Lang.choiceLabel(Lang.IT));
+        assertEquals("Bahasa Melayu", Lang.choiceLabel(Lang.MS));
+        assertEquals("Nederlands", Lang.choiceLabel(Lang.NL));
+        assertEquals("Polski", Lang.choiceLabel(Lang.PL));
+        assertEquals("Português", Lang.choiceLabel(Lang.PT_PT));
+        assertEquals("ไทย", Lang.choiceLabel(Lang.TH));
+        assertEquals(Lang.TH, Lang.choiceScript(Lang.TH), "drawn in its own font");
+        assertEquals("Türkçe", Lang.choiceLabel(Lang.TR));
     }
 
     // ---- files stay English
@@ -282,15 +319,15 @@ class LangTest {
         }
     }
 
-    @Test void vietnameseStaysInTheLatinRangesTheCamerasFontDraws() {
-        // the camera's font has Latin, Latin Extended and the Vietnamese letters (U+1EA0..U+1EF9), and nothing from CJK or
-        // Hangul; a Vietnamese string outside those ranges would be drawn as boxes
-        for (String[] kv : Lang.table(Lang.VI))
+    @Test void theLatinLanguagesStayInTheRangesTheCamerasFontDraws() {
+        // the camera's font has Latin, Latin Extended and the Vietnamese letters (U+1EA0..U+1EF9), and nothing from CJK,
+        // Hangul or Thai; a string of a Latin language outside those ranges would be drawn as boxes
+        for (int lang : LATIN) for (String[] kv : Lang.table(lang))
             for (int i = 0; i < kv[1].length(); ) {
                 int c = kv[1].codePointAt(i);
                 i += Character.charCount(c);
                 boolean latin = c < 0x250 || (c >= 0x1EA0 && c <= 0x1EF9) || (c >= 0x2000 && c <= 0x206F) || (c >= 0x2190 && c <= 0x21FF) || (c >= 0x20 && c < 0x7f);
-                assertTrue(latin || c == 0x2014 || c == 0xB7 || c == 0x2192 || c == 0x2013, kv[0] + " uses U+" + Integer.toHexString(c));
+                assertTrue(latin || c == 0x2014 || c == 0xB7 || c == 0x2192 || c == 0x2013, code(lang) + " " + kv[0] + " uses U+" + Integer.toHexString(c));
             }
     }
 
@@ -344,5 +381,17 @@ class LangTest {
         assertTrue(Lang.has(Lang.EN, "dev_title"));
         assertTrue(Lang.has(Lang.ZH_HANT, "dev_title"));
         assertFalse(Lang.has(Lang.EN, "no_such_key"));
+    }
+
+    @Test void capitalsFollowTheMenusLanguage() {
+        int was = Lang.use(Lang.TR);
+        try {
+            assertEquals("BEYAZ DENGESİ", Lang.upper("Beyaz dengesi"));
+            assertEquals("ISI", Lang.upper("ısı"));
+            Lang.use(Lang.EN);
+            assertEquals("TINT", Lang.upper("Tint"));
+        } finally {
+            Lang.use(was);
+        }
     }
 }

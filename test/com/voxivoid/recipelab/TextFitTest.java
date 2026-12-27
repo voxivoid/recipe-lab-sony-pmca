@@ -49,6 +49,29 @@ class TextFitTest {
         assertArrayEquals(new String[] { "abcd", "efgh" }, wrap("abcdefgh", 4, 3), "a word wider than the line is split");
     }
 
+    private static String lines(String s, float max) { return String.join("|", TextFit.lines(s, ONE, max)); }
+
+    @Test void punctuationStaysWithItsWord() {
+        assertEquals("一二|三。四", lines("一二三。四", 3), "no full stop at the start of a line");
+        assertEquals("一二|「三|四」", lines("一二「三四」", 3), "no opening bracket at the end, no closing one at the start");
+    }
+
+    @Test void latinWordsInsideChineseAreNotSplit() {
+        assertEquals("一二：|AB.TXT", lines("一二：AB.TXT", 7));
+        assertEquals("存在|RECIPES/|AB.TXT", lines("存在 RECIPES/AB.TXT", 10));
+    }
+
+    @Test void koreanBreaksAtSpacesOnly() { assertEquals("가나|다라마", lines("가나 다라마", 4)); }
+
+    @Test void aListWithSlashesStaysTogether() { assertEquals("ab|0 / 0 / 0", lines("ab 0 / 0 / 0", 10)); }
+
+    @Test void aThaiMarkStaysWithItsConsonant() {
+        assertEquals("กก|กี่", lines("กกกี่", 3));
+        assertEquals("กก|เก", lines("กกเก", 3), "a leading vowel goes with the consonant after it");
+    }
+
+    @Test void aNewlineStartsALine() { assertEquals("ab|cd", lines("ab\ncd", 10)); }
+
     @Test void whatIsLeftForTheLastLineIsEllipsized() {
         assertArrayEquals(new String[] { "one two", "three f…" }, wrap("one two three four five", 8, 2));
         assertArrayEquals(new String[] { "一二三", "四五…" }, wrap("一二三四五六七八", 3, 2));

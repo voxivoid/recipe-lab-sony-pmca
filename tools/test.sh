@@ -72,6 +72,17 @@ UNITS=(
   src/com/voxivoid/recipelab/TextJa.java
   src/com/voxivoid/recipelab/TextKo.java
   src/com/voxivoid/recipelab/TextVi.java
+  src/com/voxivoid/recipelab/TextDe.java
+  src/com/voxivoid/recipelab/TextEs.java
+  src/com/voxivoid/recipelab/TextFr.java
+  src/com/voxivoid/recipelab/TextId.java
+  src/com/voxivoid/recipelab/TextIt.java
+  src/com/voxivoid/recipelab/TextMs.java
+  src/com/voxivoid/recipelab/TextNl.java
+  src/com/voxivoid/recipelab/TextPl.java
+  src/com/voxivoid/recipelab/TextPtPt.java
+  src/com/voxivoid/recipelab/TextTh.java
+  src/com/voxivoid/recipelab/TextTr.java
   # Transfer to phone: the HTTP server and the page's state -- everything in transfer/ but Hotspot, HotspotP2p and
   # TransferMode, which are the Android half
   src/com/voxivoid/recipelab/transfer/ApiProbe.java
@@ -109,6 +120,9 @@ if ! printf '%s  %s\n' "$JUNIT_SHA256" "$JUNIT_JAR" | sha256sum -c --quiet -; th
   echo "test.sh: $JUNIT_JAR does not match the pinned SHA-256; removed it" >&2
   exit 1
 fi
+
+# the camera's font, for the text-fit tests (ScreenFitTest); without it they skip and say so
+tools/fetch-test-fonts.sh || echo "test.sh: could not fetch the camera's font; the text-fit tests will skip" >&2
 
 rm -rf out/test/classes out/test/test-classes out/test/reports
 mkdir -p out/test/classes out/test/test-classes

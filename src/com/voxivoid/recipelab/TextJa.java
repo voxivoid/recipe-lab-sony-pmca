@@ -58,7 +58,7 @@ final class TextJa {
         { "group_custom", "カスタム" },
         { "custom_empty_title", "カスタムレシピはまだありません" },
         { "custom_empty_hint", "MENUを長押し → 新規レシピ、またはレシピを変更して「新規として保存」" },
-        { "custom_no_card", "メモリーカードがありません——カスタムレシピはカードのRECIPESフォルダに保存されます" },
+        { "custom_no_card", "メモリーカードなし——カスタムレシピはカードのRECIPESに保存" },
         { "custom_options_body", "カスタムレシピ。メモリーカード上の %1$s" },
         { "custom_delete_title", "%1$s を削除しますか？" },
         { "custom_delete_body", "カメラとメモリーカードから %1$s を削除します。元に戻せません。" },
@@ -93,7 +93,7 @@ final class TextJa {
         { "card_color_saturation", "色の濃さ" },
         { "card_color_phase", "色相" },
         { "card_s_curve", "S カーブ" },
-        { "card_look", "ルック" },
+        { "card_look", "レシピ" },
         { "card_picture_profile", "ピクチャープロファイル" },
         { "share_shape", "形" },
         { "share_save", "画像を保存" },
@@ -308,7 +308,7 @@ final class TextJa {
         { "row_c_sat", "色の濃さ" },
         { "row_phase", "色相" },
         { "row_s_curve", "Sカーブ" },
-        { "row_look", "ルック" },
+        { "row_look", "レシピ" },
 
         // ---- Creative Styles, by runtime name
         { "style_standard", "スタンダード" },
@@ -362,7 +362,7 @@ final class TextJa {
 
         // ---- brands
         { "group_sony", "ソニー" },
-        { "group_fuji_sim", "フィルムシミュレーション" },
+        { "group_fuji_sim", "フィルムシミュ" },
         { "group_fuji_film", "富士フイルム" },
         { "group_kodak", "コダック" },
         { "group_cine", "シネマ" },
