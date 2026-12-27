@@ -132,6 +132,12 @@ final class DevTools {
         return PANELS[(pos + PANELS.length + dir) % PANELS.length];
     }
 
+    /** the panel state the app opens in, from the stored one (a Params.OV_* value): full for anything that is not one of {@link #PANELS} */
+    static int restoredPanel(int stored) {
+        for (int p : PANELS) if (p == stored) return p;
+        return Params.OV_FULL;
+    }
+
     /**
      * The About page: {name, value}. The version comes from the installed package at runtime, never from here. The sponsor
      * ask goes under it ({@link #aboutFooter}).

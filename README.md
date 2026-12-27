@@ -262,7 +262,7 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 | **up / down** | move between name, chips and edit buttons |
 | **centre** | pick the recipe · edit a chip · press a button |
 | **hold centre** | favorite on / off |
-| **TRASH** | panel: full → no keys → label → hidden |
+| **TRASH** | panel: full → no keys → label → hidden, kept for the next time you open the app |
 | **hold TRASH** | back to the factory look (asks first) |
 | **MENU** | leave the app · close a list |
 | **hold MENU** | app menu · in the brand list, a custom recipe's options |

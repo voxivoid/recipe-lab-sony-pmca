@@ -94,7 +94,8 @@ final class Params {
             default: return G_PROFILE;
         }
     }
-    /** the overlay MainActivity is in: the full panel, the pill, nothing, the browser, or the full panel without its key legend */
+    /** the overlay MainActivity is in: the full panel, the pill, nothing, the browser, or the full panel without its key legend;
+     *  kept in the preferences ("panel"), so a value never changes meaning */
     static final int OV_FULL = 0, OV_PILL = 1, OV_HIDDEN = 2, OV_BROWSER = 3, OV_QUIET = 4;
     /** whether the overlay shows the full panel, with its chips — with or without the key legend under it */
     static boolean panelUp(int overlay) { return overlay == OV_FULL || overlay == OV_QUIET; }
