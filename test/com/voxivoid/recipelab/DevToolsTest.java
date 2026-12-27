@@ -118,6 +118,17 @@ class DevToolsTest {
         assertEquals(Params.OV_QUIET, DevTools.nextPanel(Params.OV_BROWSER, +1), "never lands on the browser; from it, starts at full");
     }
 
+    @Test void thePanelComesBackAsItWasLeft() {
+        for (int p : DevTools.PANELS) assertEquals(p, DevTools.restoredPanel(p));
+        assertEquals(Params.OV_FULL, DevTools.restoredPanel(Params.OV_BROWSER), "the app never opens in the browser");
+        assertEquals(Params.OV_FULL, DevTools.restoredPanel(-1));
+        assertEquals(Params.OV_FULL, DevTools.restoredPanel(99));
+    }
+
+    @Test void theStoredPanelValuesKeepTheirMeaning() {
+        assertArrayEquals(new int[] { 0, 4, 1, 2 }, DevTools.PANELS, "full, no keys, label, hidden: these numbers are in the preferences");
+    }
+
     @Test void theSettleRowShowsItsDelayAsAValue() {
         assertEquals("Settle delay", DevTools.rowLabel(DevTools.ROW_SETTLE, false, 1));
         assertEquals("1.2 s", DevTools.rowValue(DevTools.ROW_SETTLE, 1));

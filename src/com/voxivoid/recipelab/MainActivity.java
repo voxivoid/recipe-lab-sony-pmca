@@ -212,6 +212,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         favs = Favorites.decode(favStored, library);
         wheelGroup = Favorites.wheelGroup(prefs.getString("wheelGroup", null));
         settleIdx = DevTools.clampSettle(prefs.getInt("settle", DevTools.SETTLE_DEFAULT));
+        overlay = DevTools.restoredPanel(prefs.getInt("panel", OV_FULL));
         langChoice = Lang.parseChoice(prefs.getString("language", null));
         String savedLook = prefs.getString("ispLook", null);
         ispStored = Params.lookFrom(savedLook);
@@ -1022,7 +1023,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** left / right on a row that has a value: change it in place, the menu stays open; false when the row has none */
     private boolean stepMenuValue(int dir) {
-        if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PANEL) overlay = DevTools.nextPanel(overlay, dir);
+        if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PANEL) stepPanel(dir);
         else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
             settleIdx = DevTools.nextSettle(settleIdx, dir);
             prefs.edit().putInt("settle", settleIdx).commit();
@@ -2369,8 +2370,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         writeAll();
     }
 
-    /** trash: full panel → pill → hidden → full; the browser is not in the cycle */
-    private void cycleOverlay() { overlay = DevTools.nextPanel(overlay, +1); render(); }
+    /** trash: full panel → no keys → pill → hidden → full; the browser is not in the cycle */
+    private void cycleOverlay() { stepPanel(+1); render(); }
+
+    /**
+     * The panel state chosen with trash or the menu row, kept for the next opening (issue #203). The full panel that the
+     * browser or a reset brings up is not a choice, so it is not kept.
+     */
+    private void stepPanel(int dir) {
+        overlay = DevTools.nextPanel(overlay, dir);
+        prefs.edit().putInt("panel", overlay).commit();
+    }
 
     /** the full panel to come back to from the browser: without its legend if that is how it was left, else with it */
     private int fullPanel() { return Params.fullPanel(overlay, panelBefore); }
