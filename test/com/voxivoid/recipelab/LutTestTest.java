@@ -197,6 +197,19 @@ class LutTestTest {
         assertEquals(LutTest.DO_FINISH, t.todo());
     }
 
+    @Test void stopBeforeTheYesUndoesWithTheCandidateOnScreen() {
+        LutTest t = new LutTest();
+        t.answer(YES);
+        t.result("LUT NOTRIGGER");
+        t.result("LUT TRIGGERED");
+        t.stop();
+        assertEquals("luttry", t.op(), "no trigger is kept yet, lutmix would not rebuild");
+        assertEquals("1", t.arg());
+        assertArrayEquals(new int[LutMix.COUNT], t.mix());
+        t.result("LUT TRIGGERED");
+        assertEquals(LutTest.DO_FINISH, t.todo());
+    }
+
     @Test void theCardFileKeepsAWaitingTestAcrossAPowerCycle() {
         LutTest t = waiting(2);
         t.kept = "mix"; t.shown = true;

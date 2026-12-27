@@ -59,6 +59,8 @@ final class LutTest {
     boolean retried;
     /** the same boot id came back: the camera only slept */
     boolean slept;
+    /** the candidate that put the test mix on screen when the test was stopped before its yes (-1: none) */
+    int undo = -1;
     /** why the test ended early: the helper's answer, or "" */
     String error = "";
 
@@ -80,10 +82,14 @@ final class LutTest {
             case TRYING: return "luttry";
             case RESETTING: return "luttry";
             case READING: return "lutread";
-            default: return "lutmix";                            // ARMING, RESTORING, STOPPING
+            case STOPPING: return undo >= 0 ? "luttry" : "lutmix";
+            default: return "lutmix";                            // ARMING, RESTORING
         }
     }
-    String arg() { return step == TRYING ? String.valueOf(cand) : step == RESETTING ? String.valueOf(found) : null; }
+    String arg() {
+        int n = step == TRYING ? cand : step == RESETTING ? found : step == STOPPING ? undo : -1;
+        return n >= 0 ? String.valueOf(n) : null;
+    }
 
     /** the mix a DO_RUN step writes (lut.bin): the test mix, or the camera's own table */
     int[] mix() {
@@ -151,8 +157,14 @@ final class LutTest {
         return name(step) + ": cold start";
     }
 
-    /** MENU on a question: stop, putting the camera's own table back */
-    void stop() { step = STOPPING; }
+    /**
+     * MENU on a question: stop, putting the camera's own table back. Before the yes no trigger is kept, so the candidate
+     * that put the mix on screen is poked once more, or live view would keep it until a cold start.
+     */
+    void stop() {
+        undo = step == ASK_CHANGED ? cand : -1;
+        step = STOPPING;
+    }
 
     /** the summary the log ends with */
     String summary() {

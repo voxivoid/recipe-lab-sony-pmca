@@ -1405,7 +1405,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** MENU, or Stop: the camera's own table back, then out */
     private void lutTestMenu() {
         LutTest t = lutTest;
-        if (t == null) return;
+        if (t == null || lutTestBusy) return;                    // a command in flight: its answer belongs to its own step
         if (t.step == LutTest.DONE || t.step == LutTest.ASK_START) { t.step = LutTest.ENDED; lutTestStep(); return; }
         log(CardLog.LUTTEST, "stopped at " + LutTest.name(t.step));
         t.stop(); lutTestStep();
