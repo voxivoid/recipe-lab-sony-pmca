@@ -414,6 +414,17 @@ class ScreenFitTest {
         verdict("menus");
     }
 
+    @Test void everyLanguageNameFitsItsColumnOfTheLanguagePage() {
+        eachLanguage(new Runnable() { public void run() {
+            float column = (W - 2 * MENU_PAD) / Lang.PAGE_COLUMNS;
+            for (int c : Lang.CHOICES) {
+                String name = Lang.choiceLabel(c);
+                fit("language page", Lang.choiceCode(c), name, 14 + ScreenText.width(Lang.choiceScript(c), REGULAR, MENU_TITLE, name), column - 6);
+            }
+        } });
+        verdict("language page");
+    }
+
     @Test void theAboutPageAndTheSponsorLineFit() {
         eachLanguage(new Runnable() { public void run() {
             fit("about header", "about_title", DevTools.aboutTitle(), w(REGULAR, MENU_HEAD, DevTools.aboutTitle()), W - 2 * MENU_PAD);

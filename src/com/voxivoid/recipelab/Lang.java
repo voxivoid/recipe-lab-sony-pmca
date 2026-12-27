@@ -108,14 +108,26 @@ final class Lang {
     }
 
     // ------------------------------------------------------------ the menu choice
-    /** the choices the Language row steps through: follow the camera, then each language */
+    /** the choices the language page lists: follow the camera, then each language */
     static final int[] CHOICES = { AUTO, EN, ZH_HANS, ZH_HANT, JA, KO, VI, DE, ES, FR, ID, IT, MS, NL, PL, PT_PT, TH, TR };
 
-    /** the choice left / right lands on, wrapping */
-    static int nextChoice(int choice, int dir) {
-        int pos = 0;
-        for (int i = 0; i < CHOICES.length; i++) if (CHOICES[i] == choice) pos = i;
-        return CHOICES[(pos + CHOICES.length + dir) % CHOICES.length];
+    /** the language page's columns: enough for every choice to show at once, each column read top to bottom */
+    static final int PAGE_COLUMNS = 2;
+    static final int PAGE_LINES = (COUNT + 1 + PAGE_COLUMNS - 1) / PAGE_COLUMNS;
+
+    /** where a choice is in {@link #CHOICES}; Auto's place for an unknown one */
+    static int indexOf(int choice) {
+        for (int i = 0; i < CHOICES.length; i++) if (CHOICES[i] == choice) return i;
+        return 0;
+    }
+
+    /** up / down or a wheel: the next place in the list, on into the other column and round */
+    static int nextIndex(int index, int dir) { return (index + CHOICES.length + dir) % CHOICES.length; }
+
+    /** left / right: the same line of the column beside, wrapping; the column's last choice where it is shorter */
+    static int sideIndex(int index, int dir) {
+        int column = (index / PAGE_LINES + PAGE_COLUMNS + dir) % PAGE_COLUMNS;
+        return Math.min(column * PAGE_LINES + index % PAGE_LINES, CHOICES.length - 1);
     }
 
     /** the Language row's value: "Auto" in the current language, a language by its own name in its own script */

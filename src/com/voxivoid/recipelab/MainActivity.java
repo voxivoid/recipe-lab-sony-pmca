@@ -127,6 +127,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable scanPollPhoto = new Runnable() { public void run() { scanFindPhoto(); } };
     private int menuLevel = DevTools.LEVEL_APP, menuPage = PAGE_ROWS;   // which menu, and whether it shows rows or a read-only page
     private int menuSel = 0, settleIdx = DevTools.SETTLE_DEFAULT;   // menu: highlighted row · developer menu: chosen settle delay
+    private int langSel = 0;                                        // the language page: highlighted place in Lang.CHOICES
     private int langChoice = Lang.AUTO;                         // the Language row: Lang.AUTO or a language
     // the picture profile (IspProfiles): the staged rows' look goes to the image processor through the root helper
     private boolean ispClear;                                   // a retired profile was saved: the helper must run "off" once
@@ -149,7 +150,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int probePolls, probeResends;
     private String probeCmd;
     private final Runnable probePoll = new Runnable() { public void run() { probeCheck(); } };
-    private static final int PAGE_ROWS = 0, PAGE_ABOUT = 1, PAGE_TRANSFER = 2;
+    private static final int PAGE_ROWS = 0, PAGE_ABOUT = 1, PAGE_TRANSFER = 2, PAGE_LANGUAGE = 3;
     private TransferMode transfer;                              // Transfer to phone, while its page is open (null otherwise)
     private boolean transferSync;                               // the page was opened as Sync recipes: same link, its own words
     private Keys.Caps caps = Keys.Caps.UNKNOWN;                 // the shortcut keys this body reports (KeyProbe)
@@ -922,6 +923,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 KeyProbe.firmware(), KeyProbe.prop("version.platform")), DevTools.aboutFooter(), Keys.hints(Keys.H_PAGE, caps));
         else if (menuPage == PAGE_TRANSFER && transfer != null) menu.setTransfer(transferSync ? DevTools.syncTitle() : DevTools.transferTitle(),
                 DevTools.transferPage(transfer.state(), transfer.stats(), transfer.rate(), transferSync), Keys.hints(Keys.H_TRANSFER, caps));
+        else if (menuPage == PAGE_LANGUAGE) renderLanguages();
         else {
             int n = DevTools.rows(menuLevel);
             boolean app = menuLevel == DevTools.LEVEL_APP, snapshotTaken = !app && snapFile().exists();
@@ -933,11 +935,47 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 values[i] = app ? DevTools.appValue(i, overlay, langChoice) : DevTools.rowValue(i, settleIdx);
             }
             if (app) faces[DevTools.APP_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));   // 简体中文 in its own font, whatever the menu's
-            boolean value = values[menuSel] != null;
+            boolean value = values[menuSel] != null && !(app && menuSel == DevTools.APP_LANG);   // that row's value opens a page
             int legend = app ? (value ? Keys.H_MENU_TOP_VALUE : Keys.H_MENU_TOP) : (value ? Keys.H_MENU_SUB_VALUE : Keys.H_MENU_SUB);
-            menu.set(app ? DevTools.APP_TITLE : DevTools.title(), labels, details, values, faces, DevTools.icons(menuLevel), menuSel, Keys.hints(legend, caps));
+            menu.set(app ? DevTools.APP_TITLE : DevTools.title(), labels, details, values, faces, DevTools.icons(menuLevel), menuSel,
+                    app ? DevTools.APP_LANG : -1, Keys.hints(legend, caps));
         }
         menu.setVisibility(View.VISIBLE);
+    }
+
+    /** every language at once, each by its own name in its own font; the one in use is marked */
+    private void renderLanguages() {
+        int n = Lang.CHOICES.length;
+        String[] names = new String[n];
+        Typeface[] faces = new Typeface[n];
+        for (int i = 0; i < n; i++) {
+            names[i] = Lang.choiceLabel(Lang.CHOICES[i]);
+            faces[i] = UiFont.of(this, Lang.choiceScript(Lang.CHOICES[i]));
+        }
+        menu.setGrid(Lang.t("menu_language"), names, faces, Lang.PAGE_LINES, langSel, Lang.indexOf(langChoice), Keys.hints(Keys.H_MENU_SUB, caps));
+    }
+
+    private void openLanguages() { menuPage = PAGE_LANGUAGE; langSel = Lang.indexOf(langChoice); renderMenu(); }
+
+    /** the centre button on the language page: take that language and go back to the menu, which redraws in it */
+    private void pickLanguage() {
+        langChoice = Lang.CHOICES[langSel];
+        prefs.edit().putString("language", Lang.choiceCode(langChoice)).commit();
+        menuPage = PAGE_ROWS;
+        applyLanguage();                                             // the panel under the menu too
+        renderMenu(); render();
+    }
+
+    /** keys on the language page: up / down and the wheels walk the list, left / right change column, MENU goes back */
+    private boolean languageKey(int sc) {
+        int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);
+        if (dir != 0) langSel = Lang.nextIndex(langSel, dir);
+        else if (sc == K_LEFT || sc == K_RIGHT) langSel = Lang.sideIndex(langSel, sc == K_LEFT ? -1 : +1);
+        else if (sc == K_ENTER) { pickLanguage(); return true; }
+        else if (isMenu(sc)) { swallowMenuUp = true; menuPage = PAGE_ROWS; }
+        else return true;
+        renderMenu();
+        return true;
     }
 
     private void closeMenu() { menu.setVisibility(View.GONE); menuOpen = false; }
@@ -963,7 +1001,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 case DevTools.APP_READ_QR: closeMenu(); openScan(); break;
                 case DevTools.APP_TRANSFER: openTransfer(false); break;
                 case DevTools.APP_SYNC: openTransfer(true); break;
-                case DevTools.APP_PANEL: case DevTools.APP_LANG: stepMenuValue(+1); break;
+                case DevTools.APP_PANEL: stepMenuValue(+1); break;
+                case DevTools.APP_LANG: openLanguages(); break;
                 case DevTools.APP_RESET: closeMenu(); askReset(); break;
                 case DevTools.APP_REPORT: closeMenu(); saveReport(); break;
                 case DevTools.APP_ABOUT: menuPage = PAGE_ABOUT; renderMenu(); break;
@@ -984,11 +1023,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** left / right on a row that has a value: change it in place, the menu stays open; false when the row has none */
     private boolean stepMenuValue(int dir) {
         if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PANEL) overlay = DevTools.nextPanel(overlay, dir);
-        else if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_LANG) {
-            langChoice = Lang.nextChoice(langChoice, dir);
-            prefs.edit().putString("language", Lang.choiceCode(langChoice)).commit();
-            applyLanguage();                                     // the menu redraws in it straight away, the panel under it too
-        } else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
+        else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
             settleIdx = DevTools.nextSettle(settleIdx, dir);
             prefs.edit().putInt("settle", settleIdx).commit();
         } else return false;
@@ -998,6 +1033,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** keys while a menu is up: MENU goes back a level (a page back to its menu, the developer menu back to the app menu), then closes */
     private boolean menuKey(int sc) {
+        if (menuPage == PAGE_LANGUAGE) return languageKey(sc);
         if (menuPage != PAGE_ROWS) {
             if (isMenu(sc)) swallowMenuUp = true;
             if (isMenu(sc) || sc == K_ENTER) { menuPage = PAGE_ROWS; renderMenu(); }

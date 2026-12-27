@@ -179,18 +179,26 @@ class LangTest {
     }
 
     // ---- the menu choice
-    @Test void theChoiceWalksAutoThenEachLanguageAndWraps() {
-        assertEquals(Lang.EN, Lang.nextChoice(Lang.AUTO, +1));
-        assertEquals(Lang.ZH_HANS, Lang.nextChoice(Lang.EN, +1));
-        assertEquals(Lang.ZH_HANT, Lang.nextChoice(Lang.ZH_HANS, +1));
-        assertEquals(Lang.JA, Lang.nextChoice(Lang.ZH_HANT, +1));
-        assertEquals(Lang.KO, Lang.nextChoice(Lang.JA, +1));
-        assertEquals(Lang.VI, Lang.nextChoice(Lang.KO, +1));
-        assertEquals(Lang.DE, Lang.nextChoice(Lang.VI, +1), "the newer languages follow the first six");
-        assertEquals(Lang.PT_PT, Lang.nextChoice(Lang.PL, +1));
-        assertEquals(Lang.TR, Lang.nextChoice(Lang.TH, +1));
-        assertEquals(Lang.AUTO, Lang.nextChoice(Lang.TR, +1));
-        assertEquals(Lang.TR, Lang.nextChoice(Lang.AUTO, -1));
+    @Test void theLanguagePageMovesByLineAndByColumn() {
+        int n = Lang.CHOICES.length, lines = Lang.PAGE_LINES;
+        assertTrue(lines * Lang.PAGE_COLUMNS >= n, "every choice has a place");
+        assertEquals(1, Lang.nextIndex(0, +1));
+        assertEquals(n - 1, Lang.nextIndex(0, -1));
+        assertEquals(0, Lang.nextIndex(n - 1, +1));
+        assertEquals(lines, Lang.sideIndex(0, +1), "the same line, the column beside");
+        assertEquals(0, Lang.sideIndex(lines, -1));
+        assertEquals(lines + 2, Lang.sideIndex(2, -1), "wraps");
+        for (int i = 0; i < n; i++) {
+            int side = Lang.sideIndex(i, +1);
+            assertTrue(side >= 0 && side < n, "on the list from " + i);
+        }
+    }
+
+    @Test void theLanguagePageListsAutoThenEachLanguage() {
+        assertEquals(Lang.AUTO, Lang.CHOICES[0]);
+        assertEquals(Lang.EN, Lang.CHOICES[1]);
+        for (int i = 0; i < Lang.CHOICES.length; i++) assertEquals(i, Lang.indexOf(Lang.CHOICES[i]));
+        assertEquals(0, Lang.indexOf(99), "unknown: Auto");
         assertEquals(Lang.COUNT + 1, Lang.CHOICES.length, "Auto and every language");
         assertEquals(Lang.COUNT, Lang.CODES.length);
     }

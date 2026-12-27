@@ -71,7 +71,7 @@ src/com/voxivoid/recipelab/
                                keys a body has — pure functions, no Android, covered by test/
   KeyProbe.java                asks the camera which keys it has and which model it is (Sony classes by reflection);
                                every answer is null off the camera — no Android, covered by test/
-  Lang.java                    the display language: the Language row's choice, what Auto resolves to, and the lookup
+  Lang.java                    the display language: the language choices, what Auto resolves to, and the lookup
                                every word on screen goes through — no Android, covered by test/ (docs/LOCALIZATION.md)
   TextEn.java                  the English text, key by key: the source, and what every other table falls back to
   TextZhHans.java, TextZhHant.java   Simplified and Traditional Chinese, plus the recipe / brand / style names
@@ -968,7 +968,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `HttpRequestTest`, `ByteRangeTest`, `StorageRootTest`, `SmallPartsTest` | request parsing, `Range`, the path rules, JSON escaping, the info document, the rate meter |
 | `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes; a generated code read back from a live view frame, a photo, small and off centre, light on dark; what a code holds; which pictures a press added and which to read; the photo's read size |
 | `RecipeCardLayoutTest`, `ImageCanvasTest` | the card in each shape: Studio's numbers, nothing overlapping or off the picture, a story inside its safe area, the cells' words; the scaler's steps and the memory checks of a picture into playback |
-| `LangTest` | the display language: every table has every key and keeps English's placeholders, every key the code asks for exists, the Language row's choices and what Auto resolves to, that samples.txt, locks.txt and favorites stay English in any language, and that each bundled font has a glyph for every character its table uses (read from the font's own cmap) |
+| `LangTest` | the display language: every table has every key and keeps English's placeholders, every key the code asks for exists, the language page's choices and moves, what Auto resolves to, that samples.txt, locks.txt and favorites stay English in any language, and that each bundled font has a glyph for every character its table uses (read from the font's own cmap) |
 
 **What is not, and cannot be.** `MainActivity` (key dispatch, overlays, the camera and the JNI store), the
 Canvas views (`PickerView`, `PromptView`, `MenuView`, `KeyboardView`, `HintBar`, `Legend`), `UiFont` and `jni/jni.cpp` need a running camera or an

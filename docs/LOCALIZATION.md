@@ -11,9 +11,10 @@ since #50. A new language goes at the end of `Lang`'s lists, so a stored code ne
 
 ## Choosing the language
 
-**Hold MENU → Language.** Left / right (or centre) steps through *Auto*, *English*, *简体中文*, *繁體中文*, *日本語*,
+**Hold MENU → Language**, centre: a page lists every choice at once, in two columns — *Auto*, *English*, *简体中文*, *繁體中文*, *日本語*,
 *한국어*, *Tiếng Việt*, *Deutsch*, *Español*, *Français*, *Bahasa Indonesia*, *Italiano*, *Bahasa Melayu*, *Nederlands*,
-*Polski*, *Português*, *ไทย* and *Türkçe*, and the app redraws in the new language at once. The choice is kept in the
+*Polski*, *Português*, *ไทย* and *Türkçe*. Up / down and the wheels walk the list, left / right change column, centre picks one (the app redraws in it
+and goes back to the menu) and MENU goes back without a change. The choice is kept in the
 app's preferences (`language`, by code — `auto`, `en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `vi`, `de`, `es`, `fr`, `id`,
 `it`, `ms`, `nl`, `pl`, `pt-PT`, `th`, `tr`), so a power cycle keeps it and an uninstall does not.
 
@@ -59,7 +60,7 @@ All of it is camera-free and covered by `tools/test.sh`:
 
 | | |
 |---|---|
-| `Lang.java` | the current language, the Language row's choices, what *Auto* resolves to, and the lookup: `Lang.t(key, args…)` for text, `Lang.label(key, canonical)` for names |
+| `Lang.java` | the current language, the language page's choices, what *Auto* resolves to, and the lookup: `Lang.t(key, args…)` for text, `Lang.label(key, canonical)` for names |
 | `TextEn.java` | the English source, one `{ key, text }` row per string. Every other table falls back to it |
 | `TextZhHans.java`, `TextZhHant.java`, `TextJa.java`, `TextKo.java`, `TextVi.java` | the translations: the same keys and placeholders, plus the names below |
 | `UiFont.java` | Android side: the typeface each language is drawn in, applied to every view |
