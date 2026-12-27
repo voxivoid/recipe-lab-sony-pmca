@@ -306,7 +306,8 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 - **Transfer to phone** sends your photos and videos to the phone over Wi-Fi — see [Transfer to phone](#transfer-to-phone).
 - **Sync recipes** opens the same Wi-Fi link for custom recipes: [Recipe Lab Studio](https://recipelab.io/studio) copies the ones the phone lacks
   and sends the ones the card lacks. Leave the page with MENU and they are under Custom.
-- Languages: *Auto*, English, 简体中文, 繁體中文, 日本語, 한국어, Tiếng Việt.
+- **Language** opens a page of them: *Auto*, English, 简体中文, 繁體中文, 日本語, 한국어, Tiếng Việt, Deutsch, Español, Français,
+  Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português, ไทย, Türkçe.
 
 ## Picture profiles
 

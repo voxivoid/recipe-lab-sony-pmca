@@ -200,19 +200,9 @@ public class QrView extends View {
         return y;
     }
 
-    /** {@code text} broken into lines no wider than {@code width}, at spaces where there are any, else anywhere */
-    private static List<String> wrap(String text, Paint p, float width) {
-        List<String> out = new ArrayList<String>();
-        if (text == null) return out;
-        String rest = text.trim();
-        while (!rest.isEmpty()) {
-            int n = p.breakText(rest, true, width, null);
-            if (n >= rest.length()) { out.add(rest); break; }
-            int sp = rest.lastIndexOf(' ', n);
-            int cut = sp > 0 ? sp : Math.max(1, n);
-            out.add(rest.substring(0, cut).trim());
-            rest = rest.substring(cut).trim();
-        }
-        return out;
+    private static List<String> wrap(String text, final Paint p, float width) {
+        return TextFit.lines(text, new TextFit.Width() {
+            public float of(String s, int start, int end) { return p.measureText(s, start, end); }
+        }, width);
     }
 }

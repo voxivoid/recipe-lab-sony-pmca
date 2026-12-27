@@ -79,7 +79,7 @@ public class PickerView extends View {
         head.setColor(column == 0 ? ACCENT : 0x99FFFFFF);
         c.drawText(Lang.t("picker_brand"), pad, pad + 7 * d, head);
         head.setColor(column == 1 ? ACCENT : 0x99FFFFFF);
-        c.drawText(Favorites.groupName(g).toUpperCase() + "  ·  " + Favorites.groupCount(g, favs, lib), colX + pad, pad + 7 * d, head);
+        c.drawText(Favorites.upperName(Favorites.groupName(g)) + "  ·  " + Favorites.groupCount(g, favs, lib), colX + pad, pad + 7 * d, head);
         head.setColor(0x99FFFFFF);
         c.drawLine(colX, pad, colX, h - pad, rule);
         c.drawLine(pad, top + 3 * d, w - pad, top + 3 * d, rule);

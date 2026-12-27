@@ -59,7 +59,7 @@ public class KeyboardView extends View {
         float w = getWidth(), h = getHeight(), pad = 16 * d;
         float legTop = h - pad - legend.height(legend.lines(w - 2 * pad, hints)) + 2 * d;   // the legend, on as many lines as it needs
         c.drawRect(0, 0, w, h, bg);
-        c.drawText(title.toUpperCase(), pad, pad + 7 * d, head);
+        c.drawText(Lang.upper(title), pad, pad + 7 * d, head);
         float top = pad + 14 * d;
         c.drawLine(pad, top, w - pad, top, rule);
 

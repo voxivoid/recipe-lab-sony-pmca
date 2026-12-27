@@ -58,7 +58,7 @@ final class CardPainter {
         float m = RecipeCardLayout.MARGIN;
         logo(c, m, l.headerTop, 80);
         line(c, "RECIPE LAB", m + 104, l.headerTop + 4, 40, INK, WORDMARK, 0, false);
-        line(c, Lang.t("card_heading").toUpperCase(java.util.Locale.US), m + 106, l.headerTop + 52, 22, MUTED, PLATE, 0, false);
+        line(c, Lang.upper(Lang.t("card_heading")), m + 106, l.headerTop + 52, 22, MUTED, PLATE, 0, false);
 
         float[] name = l.nameRect();
         line(c, recipe.name, name[0], name[1], 64, INK, TITLE, name[2] - name[0], false);
@@ -66,7 +66,7 @@ final class CardPainter {
         String[] titles = RecipeCardLayout.groupTitles(l.groups.length);
         for (int i = 0; i < titles.length; i++) {
             float[] g = l.groups[i];
-            line(c, titles[i].toUpperCase(java.util.Locale.US), g[0], g[1] + RecipeCardLayout.TITLE_TOP, RecipeCardLayout.TITLE_SIZE, DUSK[0], PLATE, g[2] - g[0] - 24, false);
+            line(c, Lang.upper(titles[i]), g[0], g[1] + RecipeCardLayout.TITLE_TOP, RecipeCardLayout.TITLE_SIZE, DUSK[0], PLATE, g[2] - g[0] - 24, false);
         }
         String[][] cells = RecipeCardLayout.cells(recipe);
         for (int i = 0; i < cells.length && i < l.cells.length; i++) {

@@ -1,15 +1,22 @@
 # Localization
 
 Recipe Lab speaks English, Simplified Chinese (简体中文), Traditional Chinese (繁體中文), Japanese (日本語), Korean
-(한국어) and Vietnamese (Tiếng Việt). The first Chinese translations came from Cysita
-([#50](https://github.com/voxivoid/recipe-lab-sony-pmca/pull/50)). The Japanese, Korean and Vietnamese tables were written
-for the languages the website offers and are waiting on a native speaker's review, as is every string added since #50.
+(한국어), Vietnamese (Tiếng Việt), German (Deutsch), Spanish from Spain (Español), French (Français), Indonesian (Bahasa
+Indonesia), Italian (Italiano), Malay (Bahasa Melayu), Dutch (Nederlands), Polish (Polski), Portuguese from Portugal
+(Português), Thai (ไทย) and Turkish (Türkçe). The first Chinese translations came from Cysita
+([#50](https://github.com/voxivoid/recipe-lab-sony-pmca/pull/50)). The other tables were written for the languages the
+website offers, the last eleven from the context in [l10n-context.md](l10n-context.md) and Studio's glossaries
+(`../recipe-lab-studio/docs/l10n/glossary/`), and are waiting on a native speaker's review, as is every string added
+since #50. A new language goes at the end of `Lang`'s lists, so a stored code never moves.
 
 ## Choosing the language
 
-**Hold MENU → Language.** Left / right (or centre) steps through *Auto*, *English*, *简体中文*, *繁體中文*, *日本語*,
-*한국어* and *Tiếng Việt*, and the app redraws in the new language at once. The choice is kept in the app's preferences
-(`language`, by code — `auto`, `en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `vi`), so a power cycle keeps it and an uninstall does not.
+**Hold MENU → Language**, centre: a page lists every choice at once, in two columns — *Auto*, *English*, *简体中文*, *繁體中文*, *日本語*,
+*한국어*, *Tiếng Việt*, *Deutsch*, *Español*, *Français*, *Bahasa Indonesia*, *Italiano*, *Bahasa Melayu*, *Nederlands*,
+*Polski*, *Português*, *ไทย* and *Türkçe*. Up / down and the wheels walk the list, left / right change column, centre picks one (the app redraws in it
+and goes back to the menu) and MENU goes back without a change. The choice is kept in the
+app's preferences (`language`, by code — `auto`, `en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `vi`, `de`, `es`, `fr`, `id`,
+`it`, `ms`, `nl`, `pl`, `pt-PT`, `th`, `tr`), so a power cycle keeps it and an uninstall does not.
 
 *Auto* follows the camera's own language (its Android locale):
 
@@ -20,6 +27,10 @@ for the languages the website offers and are waiting on a native speaker's revie
 | `ja` | Japanese |
 | `ko` | Korean |
 | `vi` | Vietnamese |
+| `de`, `fr`, `it`, `ms`, `nl`, `pl`, `th`, `tr` | that language |
+| any `es` | Spanish (Spain's) |
+| any `pt` | Portuguese (Portugal's) |
+| `in` or `id` | Indonesian (`in` is what Java reports for it) |
 | anything else | English |
 
 Each language is named in its own script and drawn in its own font, so whoever lands in a language they cannot read
@@ -49,7 +60,7 @@ All of it is camera-free and covered by `tools/test.sh`:
 
 | | |
 |---|---|
-| `Lang.java` | the current language, the Language row's choices, what *Auto* resolves to, and the lookup: `Lang.t(key, args…)` for text, `Lang.label(key, canonical)` for names |
+| `Lang.java` | the current language, the language page's choices, what *Auto* resolves to, and the lookup: `Lang.t(key, args…)` for text, `Lang.label(key, canonical)` for names |
 | `TextEn.java` | the English source, one `{ key, text }` row per string. Every other table falls back to it |
 | `TextZhHans.java`, `TextZhHant.java`, `TextJa.java`, `TextKo.java`, `TextVi.java` | the translations: the same keys and placeholders, plus the names below |
 | `UiFont.java` | Android side: the typeface each language is drawn in, applied to every view |
@@ -74,12 +85,14 @@ Renaming a recipe therefore renames its key: `LangTest` names the table that is 
 
 The camera's firmware font has no Chinese, Japanese or Hangul glyphs, so the APK carries four: Noto Sans CJK SC, TC, JP
 and KR (SIL Open Font License), each cut down to the characters its table uses plus printable ASCII and the English
-table's characters — 56 to 123 KB each. One per script, so each gets its own glyph forms. Vietnamese is Latin with
-diacritics and needs no font of its own; `LangTest` checks its letters stay in the ranges the firmware font draws. Their line metrics are set to the camera
+table's characters — 56 to 123 KB each. One per script, so each gets its own glyph forms. Thai has a fifth, Noto Sans Thai joined with Noto Sans's
+Latin (the Droid Sans family's) and Noto Sans Math's arrows, since Noto Sans Thai has no Latin at all. Vietnamese and the
+other Latin languages need no font of their own; `LangTest` checks their letters stay in the ranges the firmware font
+draws. Their line metrics are set to the camera
 font's, so a Chinese line is no taller than an English one. They live in `assets/fonts/` with their licence
 and provenance ([README.txt](../assets/fonts/README.txt)).
 
-`tools/subset-font.py` rebuilds both from the tables. It fetches the pinned sources once into `out/font-source/`
+`tools/subset-font.py` rebuilds them from the tables (`--table TextTh.java` for one). It fetches the pinned sources once into `out/font-source/`
 (about 16 MB each, never committed) and needs `fonttools` (`python3 -m pip install fonttools`). `LangTest` reads each
 font's cmap and fails on any character its table uses that the font lacks, so a translation change without a font
 rebuild does not get past CI.
@@ -91,7 +104,8 @@ the app still opens and English still works.
 
 1. Add the key and its English to `TextEn.java`, and call it with `Lang.t("key", args…)`. Placeholders are Java's
    positional ones, `%1$s`, `%2$d`; plurals are separate keys (`status_picked_one` / `_many`).
-2. Add the same key to every other table (`TextZhHans`, `TextZhHant`, `TextJa`, `TextKo`, `TextVi`), keeping every placeholder.
+2. Add the same key to every other table (every `Text*.java` but `TextEn`), keeping every placeholder, and its
+   row to [l10n-context.md](l10n-context.md): where it shows and how much room it has.
 3. `python3 tools/subset-font.py`, then `./tools/test.sh`.
 
 `LangTest` checks that every table has exactly the keys it should, that placeholders match English, that every key
@@ -99,11 +113,16 @@ the code asks for exists and every English key is used, and the fonts.
 
 ## Adding a language
 
-**Only when someone asks for it.** Every language is another table each new string must be translated into, and
-nobody here can review most of them; a language arrives with a request, ideally with the person who will check it. The
-camera's firmware font draws Latin, Cyrillic, Greek and Vietnamese, so those need no font; Japanese and Korean would
-need one like Chinese (about 100 KB each). Arabic, Persian, Hebrew and Thai cannot be drawn properly: Android 2.3's
-Canvas does no shaping or right-to-left layout.
+Every language is another table each new string must be translated into, and nobody here can review most of them:
+the site's and Studio's languages are the ones the app speaks (the eleven added in December 2026 match the site's
+visitors). The camera's firmware font draws Latin, Cyrillic, Greek and Vietnamese, so those need no font. Arabic,
+Persian and Hebrew cannot be drawn properly: Android 2.3's Canvas does no shaping or right-to-left layout.
+
+**Thai is on trial.** Without shaping, its vowel and tone marks are drawn where the font puts them by default: Noto Sans
+Thai's have no advance and sit back over the consonant, so one mark lands in place, but a vowel and a tone mark on the
+same consonant may overlap. The tables write Thai with spaces between phrases, because a TextView only wraps at spaces.
+Check it on a real body (A6000 first) before a release; if it reads badly, take `TH` out of `CHOICES` (its code stays
+reserved) and point *Auto* for `th` at English.
 
 1. Copy `TextEn.java` to `TextXx.java` and translate the values — keep every key and placeholder — then add the name
    keys above (`recipe_…`, `group_…`, …). `lang_name` is the language's name in its own script.

@@ -7,7 +7,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 /**
- * The typeface each display language ({@link Lang}) is drawn in. English and Vietnamese keep the camera's own font.
+ * The typeface each display language ({@link Lang}) is drawn in. English, Vietnamese and the other Latin languages keep the camera's own font; Thai has its own,
+ * also cut down by tools/subset-font.py.
  * Chinese, Japanese and Korean need the fonts in assets/fonts — the firmware font has no CJK or Hangul glyphs — which
  * tools/subset-font.py cuts down to what the tables use, one per script so each gets its own glyph forms. Vietnamese is
  * Latin with diacritics, which the firmware font draws. A font that will not load falls back to the camera's: the text
@@ -23,6 +24,10 @@ final class UiFont {
         "fonts/RecipeLabCJKjp-Regular.ttf",    // 日本語
         "fonts/RecipeLabCJKkr-Regular.ttf",    // 한국어
         null,                                  // Tiếng Việt: Latin with diacritics, which the camera's font draws
+        null, null, null, null, null, null,    // Deutsch, Español, Français, Bahasa Indonesia, Italiano, Bahasa Melayu
+        null, null, null,                      // Nederlands, Polski, Português: Latin, Latin-1 and Latin Extended-A
+        "fonts/RecipeLabThai-Regular.ttf",     // ไทย
+        null,                                  // Türkçe
     };
     private static final Typeface[] LOADED = new Typeface[Lang.COUNT];
 

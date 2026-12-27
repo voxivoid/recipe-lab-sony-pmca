@@ -66,25 +66,13 @@ public class PromptView extends View {
         setMeasuredDimension((int) wd, (int) h);
     }
 
-    /**
-     * Breaks {@code text} into lines no wider than {@code width}: at spaces, and inside a word wider than the line —
-     * which a Chinese sentence, having no spaces, always is — where the line is full.
-     */
-    private static void wrap(String text, Paint p, float width, List<String> out) {
+    /** {@code text} broken by {@link TextFit#lines}; one empty line for no text, which keeps its row */
+    private static void wrap(String text, final Paint p, float width, List<String> out) {
         out.clear();
-        String line = "";
-        for (String word : text.split(" ")) {
-            if (word.isEmpty()) continue;
-            String next = line.isEmpty() ? word : line + " " + word;
-            if (p.measureText(next) <= width) { line = next; continue; }
-            if (!line.isEmpty()) out.add(line);
-            while (p.measureText(word) > width) {
-                int n = Math.max(1, p.breakText(word, true, width, null));
-                out.add(word.substring(0, n)); word = word.substring(n);
-            }
-            line = word;
-        }
-        if (!line.isEmpty() || out.isEmpty()) out.add(line);
+        out.addAll(TextFit.lines(text, new TextFit.Width() {
+            public float of(String s, int start, int end) { return p.measureText(s, start, end); }
+        }, width));
+        if (out.isEmpty()) out.add("");
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.voxivoid.recipelab;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The favorites list and the browser's group order, without the camera: which recipes are marked, in the order
@@ -225,8 +226,14 @@ final class Favorites {
      */
     static String wheelCount(int group, int recipe, List<Integer> favs, Library lib) {
         int pos = group == ALL ? -1 : positionIn(group, recipe, favs, lib);
-        if (pos < 0) return Recipes.groupLabel(lib.get(recipe).group).toUpperCase() + "   " + lib.position(recipe);
-        return groupName(group).toUpperCase() + "   " + wheelPosition(group, recipe, favs, lib);
+        if (pos < 0) return upperName(Recipes.groupLabel(lib.get(recipe).group)) + "   " + lib.position(recipe);
+        return upperName(groupName(group)) + "   " + wheelPosition(group, recipe, favs, lib);
+    }
+
+    /** a group's name in capitals: a brand nobody translates keeps English capitals, whatever the menu's language */
+    static String upperName(String name) {
+        for (String brand : Recipes.GROUPS) if (brand.equals(name)) return name.toUpperCase(Locale.US);
+        return Lang.upper(name);
     }
 
     /** where the recipe sits in the wheel's loop, as the pill shows it: "2 / 5"; its place among them all outside the loop */

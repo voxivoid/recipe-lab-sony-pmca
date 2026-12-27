@@ -9,7 +9,7 @@ import java.util.Map;
  * every message, label and legend in it.
  *
  * Text lives in one table per language ({@link TextEn}, {@link TextZhHans}, {@link TextZhHant}, {@link TextJa},
- * {@link TextKo}, {@link TextVi}), a key → text pair
+ * {@link TextKo}, {@link TextVi}, then {@link TextDe}, {@link TextEs}, {@link TextFr}, {@link TextId}, {@link TextIt}, {@link TextMs}, {@link TextNl}, {@link TextPl}, {@link TextPtPt}, {@link TextTh}, {@link TextTr}), a key → text pair
  * each. English is the source: a key another table lacks falls back to it. Recipe, brand, style, effect and quality
  * names are not in the English table at all — their canonical English lives in {@link Recipes} and {@link Params},
  * where the manifest, the favorites and the tests read it — so {@link #label} takes that canonical text as its
@@ -25,14 +25,17 @@ final class Lang {
     private Lang() {}
 
     /** the languages the tables hold, in menu order */
-    static final int EN = 0, ZH_HANS = 1, ZH_HANT = 2, JA = 3, KO = 4, VI = 5, COUNT = 6;
+    static final int EN = 0, ZH_HANS = 1, ZH_HANT = 2, JA = 3, KO = 4, VI = 5,
+        DE = 6, ES = 7, FR = 8, ID = 9, IT = 10, MS = 11, NL = 12, PL = 13, PT_PT = 14, TH = 15, TR = 16, COUNT = 17;
     /** the menu choice that follows the camera's own language */
     static final int AUTO = -1;
     /** how a choice is kept in the app's preferences: by code, so a new language never shifts a stored one */
-    static final String[] CODES = { "en", "zh-Hans", "zh-Hant", "ja", "ko", "vi" };
+    static final String[] CODES = { "en", "zh-Hans", "zh-Hant", "ja", "ko", "vi",
+        "de", "es", "fr", "id", "it", "ms", "nl", "pl", "pt-PT", "th", "tr" };
     static final String AUTO_CODE = "auto";
 
-    private static final String[][][] TABLES = { TextEn.TEXT, TextZhHans.TEXT, TextZhHant.TEXT, TextJa.TEXT, TextKo.TEXT, TextVi.TEXT };
+    private static final String[][][] TABLES = { TextEn.TEXT, TextZhHans.TEXT, TextZhHant.TEXT, TextJa.TEXT, TextKo.TEXT, TextVi.TEXT,
+        TextDe.TEXT, TextEs.TEXT, TextFr.TEXT, TextId.TEXT, TextIt.TEXT, TextMs.TEXT, TextNl.TEXT, TextPl.TEXT, TextPtPt.TEXT, TextTh.TEXT, TextTr.TEXT };
     private static final Map<String, String>[] TEXT = maps();
     private static int current = EN;
 
@@ -85,6 +88,12 @@ final class Lang {
     static String[][] table(int lang) { return TABLES[lang]; }
 
     /**
+     * {@code s} in capitals, by the current language's rule: Turkish keeps the dot of i ("İ") and has a dotless one
+     * ("I"). For translated text only — an English name (a brand) takes Locale.US, or "Fujifilm" gets dotted capitals.
+     */
+    static String upper(String s) { return s.toUpperCase(current == TR ? new Locale("tr", "TR") : Locale.US); }
+
+    /**
      * A key made from canonical text: lower case, every run of anything but a letter or a digit a single underscore.
      * "Kodak Tri-X 400" → "kodak_tri_x_400", "posterization-bw" → "posterization_bw".
      */
@@ -99,14 +108,26 @@ final class Lang {
     }
 
     // ------------------------------------------------------------ the menu choice
-    /** the choices the Language row steps through: follow the camera, then each language */
-    static final int[] CHOICES = { AUTO, EN, ZH_HANS, ZH_HANT, JA, KO, VI };
+    /** the choices the language page lists: follow the camera, then each language */
+    static final int[] CHOICES = { AUTO, EN, ZH_HANS, ZH_HANT, JA, KO, VI, DE, ES, FR, ID, IT, MS, NL, PL, PT_PT, TH, TR };
 
-    /** the choice left / right lands on, wrapping */
-    static int nextChoice(int choice, int dir) {
-        int pos = 0;
-        for (int i = 0; i < CHOICES.length; i++) if (CHOICES[i] == choice) pos = i;
-        return CHOICES[(pos + CHOICES.length + dir) % CHOICES.length];
+    /** the language page's columns: enough for every choice to show at once, each column read top to bottom */
+    static final int PAGE_COLUMNS = 2;
+    static final int PAGE_LINES = (COUNT + 1 + PAGE_COLUMNS - 1) / PAGE_COLUMNS;
+
+    /** where a choice is in {@link #CHOICES}; Auto's place for an unknown one */
+    static int indexOf(int choice) {
+        for (int i = 0; i < CHOICES.length; i++) if (CHOICES[i] == choice) return i;
+        return 0;
+    }
+
+    /** up / down or a wheel: the next place in the list, on into the other column and round */
+    static int nextIndex(int index, int dir) { return (index + CHOICES.length + dir) % CHOICES.length; }
+
+    /** left / right: the same line of the column beside, wrapping; the column's last choice where it is shorter */
+    static int sideIndex(int index, int dir) {
+        int column = (index / PAGE_LINES + PAGE_COLUMNS + dir) % PAGE_COLUMNS;
+        return Math.min(column * PAGE_LINES + index % PAGE_LINES, CHOICES.length - 1);
     }
 
     /** the Language row's value: "Auto" in the current language, a language by its own name in its own script */
@@ -127,14 +148,15 @@ final class Lang {
 
     /**
      * The language the camera itself is set to, from its locale: Traditional Chinese for Taiwan, Hong Kong and Macau
-     * (or a Hant script tag), Simplified for any other Chinese, Japanese, Korean and Vietnamese for their languages,
-     * English for everything else — there is no table for it.
+     * (or a Hant script tag), Simplified for any other Chinese, every other language with a table for its own code
+     * (Spain's Spanish for any Spanish, Portugal's Portuguese for any Portuguese; Indonesian also by "in", the code
+     * Java's Locale reports for it), English for everything else — there is no table for it.
      */
     static int fromLocale(String language, String country) {
         String l = language == null ? "" : language.toLowerCase(Locale.US);
-        if (l.equals("ja")) return JA;
-        if (l.equals("ko")) return KO;
-        if (l.equals("vi")) return VI;
+        if (l.equals("in")) return ID;
+        if (l.equals("pt")) return PT_PT;
+        for (int i = JA; i < COUNT; i++) if (CODES[i].equals(l)) return i;
         if (!"zh".equals(l)) return EN;
         String c = country == null ? "" : country.toUpperCase(Locale.US);
         return c.equals("TW") || c.equals("HK") || c.equals("MO") || c.equals("HANT") ? ZH_HANT : ZH_HANS;

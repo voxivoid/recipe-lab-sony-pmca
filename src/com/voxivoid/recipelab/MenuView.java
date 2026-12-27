@@ -36,6 +36,7 @@ public class MenuView extends View {
     private Typeface[] valueFaces = new Typeface[0];              // a value in another script than the menu's (the Language row)
     private boolean page = false;                                 // read-only name / value lines rather than rows
     private int selected = 0;
+    private int gridLines = 0, current = 0, opens = -1;          // a grid page's column length (0: no grid) and choice in use · the row whose value opens a page
     private int[] icons;                                           // DevTools.IC_* per row, or null for none
     private String[] footer;                                       // a page's centred footer (About's sponsor ask), or null
     private Keys.Hints hints = Keys.hints(Keys.H_MENU_TOP, Keys.Caps.UNKNOWN);
@@ -82,11 +83,23 @@ public class MenuView extends View {
      * array null), the typeface of a value that is not in the menu's script (null for the menu's own — or the whole
      * array null), which one is highlighted, and the legend under them.
      */
-    public void set(String title, String[] labels, String[] details, String[] values, Typeface[] valueFaces, int[] icons, int selected, Keys.Hints hints) {
+    public void set(String title, String[] labels, String[] details, String[] values, Typeface[] valueFaces, int[] icons, int selected, int opens, Keys.Hints hints) {
+        this.opens = opens; gridLines = 0;
         this.title = title; this.labels = labels; this.details = details; this.selected = selected; this.hints = hints; page = false;
         this.icons = icons; footer = null; transfer = null;
         this.values = values != null ? values : new String[labels.length];
         this.valueFaces = valueFaces != null ? valueFaces : new Typeface[labels.length];
+        requestLayout(); invalidate();
+    }
+
+    /**
+     * Names to pick one from, all on screen: {@code lines} to a column, read top to bottom, each in its own typeface;
+     * {@code selected} is highlighted and {@code current}, the one in use, carries a dot.
+     */
+    public void setGrid(String title, String[] names, Typeface[] faces, int lines, int selected, int current, Keys.Hints hints) {
+        this.title = title; this.labels = names; this.valueFaces = faces; this.gridLines = lines; this.selected = selected; this.current = current;
+        this.hints = hints; page = false; icons = null; footer = null; transfer = null;
+        details = new String[names.length]; values = new String[names.length];
         requestLayout(); invalidate();
     }
 
@@ -95,7 +108,7 @@ public class MenuView extends View {
 
     /** a read-only page with a centred footer under its lines: the first footer line after a heart, the rest below it */
     public void setPage(String title, String[][] lines, String[] footer, Keys.Hints hints) {
-        this.title = title; this.hints = hints; page = true; selected = -1; this.footer = footer; transfer = null;
+        this.title = title; this.hints = hints; page = true; selected = -1; this.footer = footer; transfer = null; gridLines = 0;
         labels = new String[lines.length]; details = new String[lines.length]; values = new String[lines.length]; valueFaces = new Typeface[lines.length];
         for (int i = 0; i < lines.length; i++) { labels[i] = lines[i][0]; details[i] = lines[i][1]; }
         requestLayout(); invalidate();
@@ -103,9 +116,25 @@ public class MenuView extends View {
 
     /** the Transfer to phone page, drawn on its own layout */
     public void setTransfer(String title, DevTools.TransferPage p, Keys.Hints hints) {
-        this.title = title; this.hints = hints; transfer = p; page = true; selected = -1; footer = null;
+        this.title = title; this.hints = hints; transfer = p; page = true; selected = -1; footer = null; gridLines = 0;
         labels = new String[0]; details = new String[0]; values = new String[0]; valueFaces = new Typeface[0];
         invalidate();
+    }
+
+    private void drawGrid(Canvas c, float w, float pad, float top, float bottom) {
+        int n = labels.length, columns = (n + gridLines - 1) / gridLines;
+        float rh = Math.min(38 * d, (bottom - top) / gridLines), cw = (w - 2 * pad) / columns;
+        for (int i = 0; i < n; i++) {
+            float x = pad + (i / gridLines) * cw, y = top + (i % gridLines) * rh;
+            boolean on = i == selected;
+            if (on) { r.set(x - 6 * d, y, x + cw - 6 * d, y + rh - 3 * d); row.setColor(ACCENT); c.drawRoundRect(r, 4 * d, 4 * d, row); }
+            float cy = y + (rh - 3 * d) / 2;
+            if (i == current) { row.setColor(on ? INK : ACCENT); c.drawCircle(x + 3 * d, cy, 3 * d, row); }
+            item.setTypeface(valueFaces[i] != null ? valueFaces[i] : face);
+            item.setColor(on ? INK : 0xFFFFFFFF);
+            c.drawText(labels[i], x + 14 * d, cy - (item.ascent() + item.descent()) / 2f, item);
+        }
+        item.setTypeface(face);
     }
 
     private float rowHeight() { return page ? 20 * d : 38 * d; }
@@ -133,10 +162,11 @@ public class MenuView extends View {
 
         float y = top + 8 * d, rh = rowHeight();
         int visible = Math.max(1, (int) ((bottom - y) / rh)), n = labels.length;
-        int first = n > visible && selected >= 0 ? Math.max(0, Math.min(selected - visible / 2, n - visible)) : 0;
-        boolean scroll = n > visible && !page;                     // more rows than fit: a scrollbar, as in the brand list
+        int first = gridLines == 0 && n > visible && selected >= 0 ? Math.max(0, Math.min(selected - visible / 2, n - visible)) : 0;
+        boolean scroll = gridLines == 0 && n > visible && !page;                     // more rows than fit: a scrollbar, as in the brand list
         float sbW = 4 * d, right = w - pad - (scroll ? sbW + 8 * d : 0), listTop = y;
-        if (page) {
+        if (gridLines > 0) drawGrid(c, w, pad, y, bottom);
+        else if (page) {
             float kc = keyColumn();
             small.setColor(0xDDFFFFFF);
             for (int i = first; i < Math.min(n, first + visible); i++, y += rh) {
@@ -172,7 +202,7 @@ public class MenuView extends View {
                 c.drawText(details[i], tx, y + 29 * d, small);
                 if (values[i] != null) {
                     value.setTypeface(valueFaces[i] != null ? valueFaces[i] : face);
-                    drawValue(c, values[i], right, y + rh / 2 - 1.5f * d, on);
+                    drawValue(c, values[i], right, y + rh / 2 - 1.5f * d, on, i == opens);
                 }
             }
             if (scroll) scrollbar(c, w - pad - sbW + 4 * d, listTop, visible * rh, sbW, first, visible, n);
@@ -263,13 +293,13 @@ public class MenuView extends View {
     }
 
     /** "◀ Full ▶" ending at {@code right}, centred on {@code cy}: the arrows say left / right change it */
-    private void drawValue(Canvas c, String text, float right, float cy, boolean on) {
+    private void drawValue(Canvas c, String text, float right, float cy, boolean on, boolean opensPage) {
         float a = 4.5f * d, gap = 7 * d, tw = Math.max(value.measureText(text), value.measureText("English"));   // a steady width as it changes
         float rx = right - 4 * d, lx = rx - a - gap - tw - gap - a;
         int col = on ? INK : 0xCCFFFFFF;
         arrow.setColor(on ? INK : 0x88FFFFFF); value.setColor(col);
-        triangle(c, lx, cy, lx + a, cy - a, lx + a, cy + a);                        // left
-        triangle(c, rx, cy, rx - a, cy - a, rx - a, cy + a);                        // right
+        if (!opensPage) triangle(c, lx, cy, lx + a, cy - a, lx + a, cy + a);          // left
+        triangle(c, rx, cy, rx - a, cy - a, rx - a, cy + a);                        // right: on a page row, "opens"
         c.drawText(text, lx + a + gap + tw / 2, cy - (value.ascent() + value.descent()) / 2f, value);
     }
 
