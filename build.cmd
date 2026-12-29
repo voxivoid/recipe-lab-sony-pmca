@@ -22,8 +22,9 @@ mkdir out\gen out\classes out\dex out\apklib\lib\armeabi
 copy /Y out\libs\armeabi\librecipelab.so out\apklib\lib\armeabi\ >nul
 REM The picture-profile root helper: a freestanding static executable (no libc, no linker), shipped as a "lib" so the
 REM installer unpacks it executable. It runs as root outside Android's root, where bionic is not at hand.
+REM ARMv6K, not v7: the NEX bodies (CXD4132) are ARM11, and an undefined instruction there restarts the camera.
 echo       rlisp (picture-profile root helper)
-"%ANDROID_NDK%\toolchains\arm-linux-androideabi-4.9\prebuilt\windows-x86_64\bin\arm-linux-androideabi-gcc.exe" -std=gnu11 -march=armv7-a -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out\apklib\lib\armeabi\librlisp.so jni\rlisp\rlisp.c || exit /b 1
+"%ANDROID_NDK%\toolchains\arm-linux-androideabi-4.9\prebuilt\windows-x86_64\bin\arm-linux-androideabi-gcc.exe" -std=gnu11 -march=armv6k -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out\apklib\lib\armeabi\librlisp.so jni\rlisp\rlisp.c || exit /b 1
 
 echo [1/7] aapt R.java
 "%BT%\aapt.exe" package -f -m -J out\gen -M AndroidManifest.xml -S res -A assets -I "%AJ%" || exit /b 1

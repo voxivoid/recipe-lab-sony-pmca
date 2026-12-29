@@ -54,9 +54,10 @@ cp -f out/libs/armeabi/librecipelab.so out/apklib/lib/armeabi/
 
 # The picture-profile root helper: a freestanding static executable (no libc, no linker), shipped as a "lib" so the
 # installer unpacks it executable. It runs as root outside Android's root, where bionic is not at hand.
+# ARMv6K, not v7: the NEX bodies (CXD4132) are ARM11, and an undefined instruction there restarts the camera.
 echo "      rlisp (picture-profile root helper)"
 NDK_GCC="$(ls "$ANDROID_NDK"/toolchains/arm-linux-androideabi-4.9/prebuilt/*/bin/arm-linux-androideabi-gcc | head -n 1)"
-"$NDK_GCC" -std=gnu11 -march=armv7-a -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic \
+"$NDK_GCC" -std=gnu11 -march=armv6k -marm -O2 -Wall -Werror -nostdlib -static -ffreestanding -fno-builtin -fno-pic \
   -fno-stack-protector -Wl,-Ttext-segment=0x10000 -Wl,-e,_start -s -o out/apklib/lib/armeabi/librlisp.so jni/rlisp/rlisp.c
 
 # Version injection: aapt reads this copy, the checked-in manifest stays untouched.
