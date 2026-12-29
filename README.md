@@ -280,8 +280,9 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 **Change a value**
 
 - Go **down** to the chips. **centre** a chip. **up / down** changes it. **centre** again to finish.
-- The chips come in groups: quality, the look, white balance, exposure, then the picture profile. The **LOOK** chip picks
+- The chips come in groups: quality, the look, white balance, exposure, the picture profile, then colour. The **LOOK** chip picks
   a Creative Style or a Picture Effect, and only that one's chips show.
+- **MIXER** and **GRADE** open a page instead — see [Colour mixer and grading](#colour-mixer-and-grading).
 - It is only a preview until you choose.
 - Buttons appear under the chips: **Apply**, **Save as new**, **Discard** — and **Save** on your own recipes.
 - See [Custom recipes](#custom-recipes).
@@ -309,6 +310,28 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 - **Language** opens a page of them: *Auto*, English, 简体中文, 繁體中文, 日本語, 한국어, Tiếng Việt, Deutsch, Español, Français,
   Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português, ไทย, Türkçe.
 
+## Colour mixer and grading
+
+**The mixer works on** the A6000 (firmware 3.21), and in owners' tests on the A6300 (2.01), A6500 (1.06) and A7 II (4.01).
+The new pages, grading and LUTs have not been tried on a camera yet.
+
+Go down to the last chips and press **centre** on **MIXER** or **GRADE**. A page opens under the live view.
+
+- **MIXER**: hue, saturation and luminance of eight colours. Its last tab, *Tone*, sets blacks, shadows, midtones, highlights and whites.
+- **GRADE**: a tint and a brightness for the shadows, midtones, highlights or the whole picture. Its last tab, *Blending*, sets how
+  they meet.
+
+| key | does |
+|---|---|
+| **left / right** | next colour, or next range |
+| **up / down** | next setting |
+| **wheel**, **top dial** | change it |
+| **TRASH** | back to its default |
+| **centre**, **MENU** | back to the chips |
+| **shutter** | take a photo |
+
+A third chip, **LUT**, shows when a recipe from Recipe Lab Studio brings a LUT. **centre** it and turn the wheel to set its strength.
+
 ## Picture profiles
 
 **Tried on these**, each on the firmware named: A6000 (3.21), A5000 (1.10), A5100 (3.10), A6300 (2.01), A7 (3.20) and
@@ -323,7 +346,7 @@ The **Pic Profiles** group holds twelve picture profiles: *S-Log2* (S-Gamut), *S
 with the camera's colour (ITU709 Matrix).
 They are recipes like the others: pick one, edit it, save it as your own.
 
-Any recipe can carry a profile: the **GAMMA** chip, last in the row, turns one on, and the chips after it shape it the way
+Any recipe can carry a profile: the **GAMMA** chip turns one on, and the chips after it shape it the way
 a Sony Picture Profile menu does:
 
 | chip | what it changes |

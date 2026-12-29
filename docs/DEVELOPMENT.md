@@ -65,6 +65,8 @@ src/com/voxivoid/recipelab/
                                table the root helper adds; its lines in a recipe file and in LUT/look.txt — no Android,
                                covered by test/. LutMix.java the mixer and tone step, LutGrade.java the grading step,
                                LutModel.java what the LUT's grid stands for in colour (docs/A6000_3D_LUT.md)
+  LutPage.java                 the mixer and grading pages: which row the highlight is on, what each key does, the colours
+                               they show — no Android, covered by test/. LutPageView.java draws them over live view
   Library.java                 one index over the table's recipes and the custom ones after it: the wheel, the panel's
                                count — no Android, covered by test/
   NameEntry.java               the name editor: placeholder, capitals, delete, walking the keyboard grid — no Android,
@@ -515,8 +517,8 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
 - Format 4 exists for what the camera writes into its 3D LUT (`LutLook`, `rlisp lutmix`, docs/A6000_3D_LUT.md): format 3's
   keys plus `mixer-*`, `tone-*`, `grade-*` and `lut*`, each written only when not at its default. The file holds the
   sliders and the cube's own table, never the composed one, so they stay editable. A grade without any saturation or
-  luminance does nothing and is dropped; a cube is kept at strength 0. The grade and the cube have no chips yet: they
-  only come from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
+  luminance does nothing and is dropped; a cube is kept at strength 0. The mixer and the
+  grade have a page each ([The mixer and grading pages](#the-mixer-and-grading-pages)); a cube only comes from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
   written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
   rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A QR code cannot carry any of it yet. The look is applied the moment
   a chip changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
@@ -772,6 +774,31 @@ against: type this machine's address in the phone app.
 prove: this page's layout on the LCD (it was only rendered off the camera), that auto power-off stays off for a long
 import and comes back after, other bodies, and the failure lines (none could be provoked on the A6000).
 
+## The mixer and grading pages
+
+Three chips at the end of the strip stand for the 43 values of the 3D LUT look: **MIXER** and **GRADE** say on or off
+and open a page (`LutPage.of`), **LUT** shows a cube's name and strength and is edited in place, 5% a step. LUT only
+shows with a cube (`Params.rowVisible`); a long name is cut to `LUT_CHIP` px and the strength kept (`Params.lutChip`).
+`R_MIXER` and `R_GRADE` are rows without a value: they are dirty when any row they stand for is (`Params.rowDirty`), and
+are never written, logged or counted as an edit.
+
+A page takes the panel's place at the bottom, at most a third of the screen, legend included (`ScreenBudget.PAGE_MAX`).
+
+| key | does |
+|---|---|
+| left / right | the colour, *Tone* last; or shadows, midtones, highlights, global, *Blending* last. Wraps, and keeps the value picked |
+| up / down | hue, saturation, luminance; the five tone points; blending, balance. Wraps |
+| wheel, any dial | changes the value: 1 a step on the mixer, `Params.LUT_STEP` (5) on the grade, whose hue wraps |
+| trash | the value's default. Acts on the press; no hold to reset here |
+| centre, MENU | back to the chip. Holding MENU does the same and opens no menu |
+| shutter | shoots, the page stays |
+| Fn, playback, AEL, C1, DISP | nothing |
+
+A change goes through `previewLater` and the debounced `lutSync`, as a chip's does. When the helper answers
+`LUT NOTRIGGER` the page says *Live view does not show this yet*. Leaving the app or the camera going to sleep closes the
+page; edits not applied are gone, as for any chip. The chips stay under black and white styles and Picture Effects: how the 3D LUT
+behaves there has not been checked on a camera.
+
 ## Keys on every body
 
 Issue #18. The A6000 has Fn, AEL and C1; the A5100 and A5000 have none of them, the A7S II's AEL did nothing in both
@@ -980,6 +1007,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `KeyProbeCameraTest` | the key probe against test doubles of Sony's `ScalarInput`, `KeyStatus` and `ScalarProperties` (`test/com/sony/scalar/sysutil/`, shaped like the OpenMemories-Framework stubs): the reflection finds the real signatures, only `valid == 1` is a key, only `status == 1` is a press. The doubles throw for anything a test did not set up, which is how the "off the camera" answers stay null |
 | `FavoritesTest` | the favorites list — stored by name, unknown names dropped, marking order kept, toggle, the highlight after a removal, custom recipes as `custom:<name>` kept while their card is out — and the browser's group order: All, Favorites, Custom with its New row, the brands; the wheel looping through the group last picked from, stored by name, falling back to all when that group is empty |
 | `RecipeFormatsTest` | the file's versions: numbered 1, 2, 3 … with the newest written, every writer read back by its own reader, each file read by the version it names (a stand-in version 3 beside formats 1 and 2), format 2's family line (missing, another family, exact spelling), unknown versions skipped whole, the shared envelope |
+| `LutPageTest` | the mixer and grading pages: every row reached once, every key, steps, limits and the hue's wrap, defaults, marks, tracks and swatches |
 | `LutMixTest`, `LutLookTest` | the 3D LUT look: the mixer's table as it was before cube and grade joined it, each grading range, blending, balance and tint, the order of the steps, the lines (every bad value by its key), `look.txt` and its versions |
 | `LutLookGoldenTest` | `test/fixtures/lutlook-golden.txt`: composed tables Recipe Lab Studio checks itself against (`RECIPELAB_WRITE_GOLDEN=1` writes it; copy it to Studio) |
 | `LutRecipeTest` | the look in a recipe file (`recipe-lut-mixed.yml` and `recipe-lut-largest.yml`, shared with Studio the same way), and staged: the rows and the cube beside them |
