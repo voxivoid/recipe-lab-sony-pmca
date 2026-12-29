@@ -153,6 +153,10 @@ final class ScreenBudget {
     static final int PROMPT_TITLE_LINES = 2, PROMPT_BODY_LINES = 6;
     /** POLICY: onDraw shrinks the pills to fit, down to 60 %; below 75 % (10 px) they are harder to read than the legend */
     static final float PROMPT_MIN_SCALE = 0.75f;
+    /** PromptView.setCompact (the colour mixer test): everything at COMPACT scale, min(screen − 16, 560) wide */
+    static final float PROMPT_COMPACT = 0.8f, PROMPT_COMPACT_WIDTH = Math.min(W - 16, 560);
+    /** POLICY: the strip sits over the live view the question is about, so it takes at most a third of the screen */
+    static final float PROMPT_COMPACT_HEIGHT = H / 3;
 
     // ------------------------------------------------------------ QR, Share and the scanner (QrView), the name editor (KeyboardView)
     static final float QR_PAD = 12, QR_TITLE = 16, QR_BODY = 12, QR_OPTION = 14;

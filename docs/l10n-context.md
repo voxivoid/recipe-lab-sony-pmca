@@ -233,6 +233,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `menu_read_qr_detail` | Adds a recipe from a QR code on a phone or another camera | App menu row detail | menu detail |  |
 | `qr_share_hint` | Scan with a phone camera to add it in Recipe Lab Studio, or with Read Recipe QR Code on another camera | Text beside the full-screen QR code (narrow column ~175 dp, wraps) | ≤ ~150 chars | Names two other labels: the app *Recipe Lab Studio* (brand, keep) and menu_read_qr (use your translation). |
 | `qr_share_failed` | %1$s cannot be shared: %2$s | toast | toast | %1$s recipe name, %2$s reason. |
+| `qr_share_mixer` | Recipes with a colour mixer cannot be shared as a QR code yet | toast | toast | Shown instead of the QR code for a recipe with a colour mixer. |
 | `qr_scan_title` | Read Recipe QR Code | Scanner screen title (16 dp bold, one line, not cut); also the spinner title | ≤ ~40 chars | Same text as menu_read_qr — keep identical. |
 | `qr_scan_live` | Point the camera at the code. Half-press to focus. | Scanner body under the frame (wraps) | ≤ ~100 chars | 'Half-press' = pressing the shutter button half-way (autofocus) — use the usual photography term. |
 | `qr_scan_shutter` | Point the camera at the code and press the shutter. | Scanner body on bodies without live scanning | ≤ ~100 chars |  |
@@ -364,7 +365,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `report_failed` | Report not saved: %1$s | toast | toast |  |
 | `report_need_card` | No memory card — insert one to save a report | toast | toast |  |
 | `menu_dev` | Developer  > | App menu row opening the developer submenu; ends with '  >' | menu title | Keep the trailing '  >' (submenu marker). |
-| `menu_dev_detail` | Settings snapshot, read-only check, samples, key logger | App menu row detail | menu detail | Developer jargon; audience is technical. |
+| `menu_dev_detail` | Settings snapshot, read-only check, samples, key logger, colour mixer test | App menu row detail | menu detail | Developer jargon; audience is technical. |
 | `panel_full` | Full | App menu → Panel visibility value | menu value; ≤ ~10 chars (vi: «Đầy đủ») | The whole panel with key legend. |
 | `panel_no_keys` | No keys | Panel visibility value | menu value; ≤ ~10 chars (vi: «Không phím») | Panel without the key legend. |
 | `panel_label` | Label | Panel visibility value | menu value; ≤ ~10 chars (vi: «Nhãn») | Only a one-line label (the pill) with the recipe name. |
@@ -394,6 +395,28 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `dev_samples_detail` | One JPEG per recipe, in table order — MENU stops the run | Developer menu detail | menu detail | MENU = key. |
 | `dev_settle_detail` | Wait after applying a recipe before the shutter fires | Developer menu detail | menu detail |  |
 | `dev_keys_detail` | Show every key's scan code — hold MENU to leave | Developer menu detail | menu detail | 'scan code' = hardware key code. |
+| `dev_lut_test` | Colour mixer test | Developer menu row | menu title | 'Colour mixer': the chips that change the hue, saturation and brightness of eight colours. |
+| `dev_lut_test_detail` | Find how this camera takes the colour mixer — a few questions | Developer menu detail | menu detail |  |
+| `lut_test_title` | Colour mixer test | Title over every question of the test | one line | Same as dev_lut_test. |
+| `lut_test_intro` | Point the camera at something blue and keep it there. The app changes the blue in live view a few times and asks what you see. About two minutes; MENU stops it at any time. | Colour mixer test question (first) | strip at the bottom of live view; ≤ 1/3 of the screen high | MENU = key. |
+| `lut_test_ask_changed` | Try %1$d: did the blue in live view just turn clearly less vivid? (It stays blue.) | Colour mixer test question | strip at the bottom of live view; ≤ 1/3 of the screen high | %1$d number of the try. The blue fades but never turns grey. |
+| `lut_test_ask_back` | Is the blue back to how it was at the start? | Colour mixer test question | strip at the bottom of live view; ≤ 1/3 of the screen high |  |
+| `lut_test_slept` | The camera only went to sleep: the battery has to come out. | Sentence before lut_test_power / lut_test_power_restore | strip at the bottom of live view; ≤ 1/3 of the screen high | The camera was only suspended, not cold-started. |
+| `lut_test_again` | The camera came back with its own colours: the battery may have come out while it was still saving. Once more, please. | Sentence before lut_test_power, on the second try | strip at the bottom of live view; ≤ 1/3 of the screen high |  |
+| `lut_test_power` | Nothing to press here. Now a cold start. 1) Turn the camera off and wait for the screen to go dark, then 10 seconds more: the camera is still saving. 2) Take the battery out for 10 seconds and put it back. 3) Turn it on, open Recipe Lab and point at the blue object again. Change no settings in between. | Instructions for a cold start | strip at the bottom of live view; ≤ 1/3 of the screen high | The only button there cancels the test, hence the first sentence. |
+| `lut_test_ask_power` | Look at the blue object: is it still clearly less vivid in live view? (It stays blue.) | Colour mixer test question (after the cold start) | strip at the bottom of live view; ≤ 1/3 of the screen high |  |
+| `lut_test_power_restore` | Nothing to press here. One more cold start puts the camera's own colours back: turn it off, wait 10 seconds after the screen goes dark, take the battery out for 10 seconds, put it back, then turn it on and open Recipe Lab. | Instructions for the last cold start | strip at the bottom of live view; ≤ 1/3 of the screen high |  |
+| `lut_test_failed` | The test could not go on (%1$s). | Sentence before lut_test_done | strip at the bottom of live view; ≤ 1/3 of the screen high | %1$s error, in English. |
+| `lut_test_done` | Test finished, thank you. Please send %1$s. | End of the test | strip at the bottom of live view; ≤ 1/3 of the screen high | %1$s file path (RECIPLAB/REPORT.TXT). |
+| `lut_test_working` | Testing — keep the camera on the blue object | toast (stays up while the helper works) | toast |  |
+| `lut_test_start` | Start | Button of the first question | pill | Verb. |
+| `lut_test_stop` | Cancel test | Button of the cold start instructions | pill | Verb. |
+| `lut_test_stopped` | Colour mixer test stopped | toast | toast |  |
+| `lut_test_newer` | A colour mixer test from a newer Recipe Lab is waiting — update the app | toast | toast |  |
+| `lut_test_no_preview` | No live view — the colour mixer test needs the camera | toast | toast |  |
+| `button_yes` | Yes | Answer to a colour mixer test question | pill |  |
+| `button_no` | No | Answer to a colour mixer test question | pill |  |
+| `button_ok` | OK | Closes the end of the colour mixer test | pill |  |
 | `dev_no_preview` | No live preview — the sample run needs the camera | toast | toast |  |
 | `dev_progress` | Shooting %1$d / %2$d  ·  %3$s   —   MENU stops | toast (stays up during the sample run) | toast | %1$d frame, %2$d total, %3$s recipe name. |
 | `dev_done` | Samples done — %1$d of %2$d frames shot, listed in %3$s | toast | toast | %3$s file name. |
@@ -470,6 +493,9 @@ The small label over each chip in the bottom panel (9 sp), and the setting's nam
 | `row_phase` | PHASE | PP colour phase | Pha màu |
 | `row_s_curve` | S-CURVE | PP S-curve contrast | Đường cong S |
 | `row_look` | LOOK | Style or Effect switch | Diện mạo |
+
+The colour mixer's rows (`row_red_hue` … `row_magenta_lum`, `row_blacks` … `row_whites`) stay in English in every table
+(RED HUE, RED SAT, RED LUM, …, BLACKS, SHADOWS, MIDTONES, HIGHLIGHTS, WHITES): they are canonical names, like the gammas (`LutMix`).
 
 ### Creative Styles (`style_*`)
 

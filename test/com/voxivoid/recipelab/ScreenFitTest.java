@@ -65,6 +65,7 @@ class ScreenFitTest {
         "report_probing", "isp_mismatch", "isp_no_root", "isp_error", 
         "report_saved", "report_failed", "report_need_card", "dev_no_preview", "dev_progress", "dev_done", "dev_stopped_none",
         "dev_stopped", "dev_shoot_failed", "favorite_empty_hint", "custom_empty_hint",
+        "qr_share_mixer", "lut_test_working", "lut_test_stopped", "lut_test_newer", "lut_test_no_preview",
     };
     /** appended to a toast: measured inside the message they end */
     private static final String[] TOAST_PARTS = { "unlock_hint", "lock_report_unreadable", "custom_bad_value", "custom_twice",
@@ -252,6 +253,9 @@ class ScreenFitTest {
         "transfer_hint_retry", "transfer_hotspot_unavailable", "transfer_hotspot_refused", "transfer_hotspot_no_config", "transfer_hotspot_error",
         "transfer_hotspot_failed", "transfer_hotspot_timeout", "transfer_no_card", "transfer_port_failed", "transfer_waiting",
         "transfer_phone_joined", "transfer_phone_left", "transfer_totals", "transfer_totals_active", "action_stop",
+        "dev_lut_test", "dev_lut_test_detail", "lut_test_title", "lut_test_intro", "lut_test_ask_changed", "lut_test_ask_back", "lut_test_slept",
+        "lut_test_again", "lut_test_power", "lut_test_ask_power", "lut_test_power_restore", "lut_test_failed", "lut_test_done",
+        "lut_test_start", "lut_test_stop", "button_yes", "button_no", "button_ok",
     };
 
     // ------------------------------------------------------------ the legend, on every screen that has one
@@ -525,6 +529,31 @@ class ScreenFitTest {
             for (String[][] p : prompts) prompt(p[0][0], p[0][1], p[0][2], p[1]);
         } });
         verdict("prompts");
+    }
+
+    /** every question of the colour mixer test, with the sentences a step can add, in PromptView's compact strip */
+    @Test void everyColourMixerTestQuestionFitsItsStrip() {
+        eachLanguage(new Runnable() { public void run() {
+            for (int step : new int[] { LutTest.ASK_START, LutTest.ASK_CHANGED, LutTest.ASK_BACK, LutTest.POWER, LutTest.ASK_POWER, LutTest.POWER_RESTORE, LutTest.DONE })
+                for (int extra = 0; extra < 3; extra++) {
+                    LutTest t = new LutTest();
+                    t.step = step; t.cand = 11;
+                    t.slept = extra == 1; t.retried = extra == 2; t.error = extra == 1 ? "exit 1" : "";
+                    compactPrompt(LutTest.title(), t.body("RECIPLAB/REPORT.TXT"), t.options());
+                }
+        } });
+        verdict("colour mixer test");
+    }
+
+    /** PromptView.onMeasure and onDraw with setCompact, measured */
+    private void compactPrompt(String title, String body, String[] options) {
+        float k = PROMPT_COMPACT, inner = PROMPT_COMPACT_WIDTH - 2 * PROMPT_PAD * k;
+        int tl = nLines(REGULAR, PROMPT_TITLE * k, inner, title), bl = nLines(REGULAR, PROMPT_BODY * k, inner, body);
+        lines("mixer title", title, title, tl, 1);
+        fit("mixer box", title, body, (14 + tl * 19 + bl * 15 + 12 + 30 + 14) * k, PROMPT_COMPACT_HEIGHT);
+        float total = (options.length - 1) * 8 * k;
+        for (String o : options) total += w(REGULAR, PROMPT_OPT * k, o) + 28 * k;
+        fit("mixer pills", String.join(" | ", options), body, total, PROMPT_COMPACT_WIDTH - 16);
     }
 
     /** PromptView.onMeasure and onDraw, measured */
