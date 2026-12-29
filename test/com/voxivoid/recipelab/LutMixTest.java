@@ -11,7 +11,7 @@ class LutMixTest {
 
     @Test void neutralMixIsAnAllZeroDelta() {
         byte[] d = LutMix.delta(zero());
-        assertEquals(LutMix.BYTES, d.length);
+        assertEquals(LutModel.BYTES, d.length);
         for (byte b : d) assertEquals(0, b);
     }
 
@@ -27,13 +27,13 @@ class LutMixTest {
         byte[] d = LutMix.delta(m);
         double a = Math.toRadians(LutMix.centre(1));
         int i = (int) Math.round((Math.cos(a) * 100 + 128) / 32), j = (int) Math.round((Math.sin(a) * 100 + 128) / 32);
-        assertTrue(d[LutMix.PLANE + node(2, i, j)] != 0 || d[2 * LutMix.PLANE + node(2, i, j)] != 0, "a node on the orange ray moves");
-        assertEquals(0, d[LutMix.PLANE + node(2, 4, 4)], "grey stays grey");
-        assertEquals(0, d[2 * LutMix.PLANE + node(2, 4, 4)]);
+        assertTrue(d[LutModel.PLANE + node(2, i, j)] != 0 || d[2 * LutModel.PLANE + node(2, i, j)] != 0, "a node on the orange ray moves");
+        assertEquals(0, d[LutModel.PLANE + node(2, 4, 4)], "grey stays grey");
+        assertEquals(0, d[2 * LutModel.PLANE + node(2, 4, 4)]);
         double o = Math.toRadians(LutMix.centre(1) + 180);
         int oi = (int) Math.round((Math.cos(o) * 100 + 128) / 32), oj = (int) Math.round((Math.sin(o) * 100 + 128) / 32);
-        assertEquals(0, d[LutMix.PLANE + node(2, oi, oj)], "the opposite colour is not touched");
-        assertEquals(0, d[2 * LutMix.PLANE + node(2, oi, oj)]);
+        assertEquals(0, d[LutModel.PLANE + node(2, oi, oj)], "the opposite colour is not touched");
+        assertEquals(0, d[2 * LutModel.PLANE + node(2, oi, oj)]);
     }
 
     @Test void saturationScalesChromaAlongTheRay() {
@@ -41,7 +41,7 @@ class LutMixTest {
         for (int b = 0; b < LutMix.BANDS; b++) m[LutMix.index(b, LutMix.SAT)] = LutMix.SAT_MAX;
         byte[] d = LutMix.delta(m);
         int n = node(2, 8, 4);                                   // Cb +128, Cr 0: pure chroma along Cb
-        assertTrue(d[LutMix.PLANE + n] > 0, "more chroma pushes the node further out");
+        assertTrue(d[LutModel.PLANE + n] > 0, "more chroma pushes the node further out");
         assertEquals(0, d[node(2, 4, 4)], "grey has no chroma to scale");
     }
 
@@ -51,7 +51,7 @@ class LutMixTest {
         byte[] d = LutMix.delta(m);
         assertTrue(d[node(2, 8, 4)] < 0, "a coloured node gets darker");
         assertEquals(0, d[node(2, 4, 4)], "grey keeps its Y");
-        assertEquals(0, d[LutMix.PLANE + node(2, 8, 4)], "luminance leaves the chroma alone");
+        assertEquals(0, d[LutModel.PLANE + node(2, 8, 4)], "luminance leaves the chroma alone");
     }
 
     @Test void aTonePointMovesEveryNodeOfItsLevel() {
@@ -69,9 +69,9 @@ class LutMixTest {
         int[] m = zero();
         Arrays.fill(m, 0, LutMix.BANDS * LutMix.PER_BAND, 1);
         for (int i = 0; i < LutMix.COUNT; i++) m[i] = LutMix.max(i);
-        for (byte b : LutMix.delta(m)) assertTrue(b >= LutMix.LO && b <= LutMix.HI, "delta " + b);
+        for (byte b : LutMix.delta(m)) assertTrue(b >= LutModel.LO && b <= LutModel.HI, "delta " + b);
         for (int i = 0; i < LutMix.COUNT; i++) m[i] = -LutMix.max(i);
-        for (byte b : LutMix.delta(m)) assertTrue(b >= LutMix.LO && b <= LutMix.HI, "delta " + b);
+        for (byte b : LutMix.delta(m)) assertTrue(b >= LutModel.LO && b <= LutModel.HI, "delta " + b);
     }
 
     @Test void eachEntryChipNamesItsBand() {
@@ -85,13 +85,15 @@ class LutMixTest {
         assertEquals(Params.N, Params.ROW_NAME.length);
     }
 
-    @Test void textRoundTripsAndRefusesWhatIsNotAMix() {
-        int[] m = zero(); m[4] = -7; m[28] = 20;
-        assertArrayEquals(m, LutMix.parse(LutMix.text(m)));
-        assertNull(LutMix.parse(null));
-        assertNull(LutMix.parse("1,2,3"));
-        m[0] = LutMix.HUE_MAX + 1;
-        assertNull(LutMix.parse(LutMix.text(m)), "a value out of its range");
+    @Test void theFirstEntryOutOfItsRangeIsTheProblem() {
+        for (int i = 0; i < LutMix.COUNT; i++) {
+            int[] m = zero(); m[i] = LutMix.max(i);
+            assertEquals(-1, LutMix.problem(m));
+            m[i]++;
+            assertEquals(i, LutMix.problem(m));
+            m[i] = -m[i];
+            assertEquals(i, LutMix.problem(m));
+        }
     }
 
     @Test void theRowsAreTheMixInOrder() {

@@ -120,7 +120,7 @@ final class CustomRecipes {
         if (!in(r.ev, ROW_MIN[R_EV], ROW_MAX[R_EV])) return bad("exposure", r.ev);
         if (!in(r.dro, 0, Recipes.DRO_AUTO)) return bad("dro", r.dro);
         if (r.look != null && r.look.problem() != null) return bad(r.look.problem(), r.look.toString());
-        if (r.mix != null && LutMix.problem(r.mix) != null) return bad("mixer", LutMix.problem(r.mix));
+        if (r.mix != null && LutMix.problem(r.mix) >= 0) return bad(LutMix.key(LutMix.problem(r.mix)), r.mix[LutMix.problem(r.mix)]);
         return null;
     }
 

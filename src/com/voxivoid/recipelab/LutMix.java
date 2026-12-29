@@ -1,11 +1,8 @@
 package com.voxivoid.recipelab;
 
 /**
- * The colour mixer and tone rows as the camera's 3D LUT (docs/A6000_3D_LUT.md): eight colour bands with a hue, saturation
- * and luminance each, and five tone points on the luma axis. {@link #delta} turns the rows into what the root helper
- * (rlisp lutmix) adds to the camera's own table: three int8 planes of 405 (dY, dCb, dCr), node = y*81 + cb*9 + cr, the grid
- * Y 0..256 step 64 and Cb/Cr -128..128 step 32, each delta in [-64, 63]. All rows at 0 give an all-zero delta, which puts the
- * camera's own table back.
+ * The colour mixer and tone rows: eight colour bands with a hue, saturation and luminance each, and five tone points on the
+ * luma axis. One step of the camera's 3D LUT ({@link LutLook}, docs/A6000_3D_LUT.md). All rows at 0 change nothing.
  *
  * Camera-free (tools/test.sh): no android.* import may appear here.
  */
@@ -19,7 +16,7 @@ final class LutMix {
     static final String[] BAND = { "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta" };
     /** the tone points as Studio names them, and as the file keys them (tone-blacks ...): Y 0, 64, 128, 192, 256 */
     static final String[] TONE_NAME = { "Blacks", "Shadows", "Midtones", "Highlights", "Whites" };
-    static final String[] PROP_NAME = { "hue", "saturation", "luminance" };
+    static final String[] PROP_NAME = { "hue", "saturation", "luminance" }, PROP_CHIP = { "HUE", "SAT", "LUM" };
 
     /** the recipe file's key of mix entry {@code i}: mixer-red-hue, mixer-orange-saturation ..., tone-blacks ... */
     static String key(int i) {
@@ -36,8 +33,6 @@ final class LutMix {
     /** how far a band reaches (degrees, one standard deviation) and the chroma at which a colour counts as fully coloured */
     static final double WIDTH = 22.0, FULL_CHROMA = 40.0;
 
-    static final int PLANE = 405, BYTES = 3 * PLANE, LO = -64, HI = 63;
-
     /** the largest value of mix entry {@code i} */
     static int max(int i) {
         if (i >= BANDS * PER_BAND) return TONE_MAX;
@@ -51,26 +46,14 @@ final class LutMix {
     /** the chip name of mix entry {@code i}: RED HUE, RED SAT, RED LUM ... then the tone points (BLACKS ...) */
     static String chipName(int i) {
         if (i >= BANDS * PER_BAND) return TONE_NAME[i - BANDS * PER_BAND].toUpperCase(java.util.Locale.US);
-        return BAND[i / PER_BAND].toUpperCase(java.util.Locale.US) + " " + new String[] { "HUE", "SAT", "LUM" }[i % PER_BAND];
+        return BAND[i / PER_BAND].toUpperCase(java.util.Locale.US) + " " + PROP_CHIP[i % PER_BAND];
     }
 
-    /** the angle of a band's colour in the camera's Cb/Cr plane (BT.601), degrees 0..360 */
-    static double centre(int band) {
-        double h = WHEEL[band] / 60.0;
-        int k = (int) h;
-        double f = h - k, r, g, b;
-        switch (k % 6) {
-            case 0: r = 1; g = f; b = 0; break;
-            case 1: r = 1 - f; g = 1; b = 0; break;
-            case 2: r = 0; g = 1; b = f; break;
-            case 3: r = 0; g = 1 - f; b = 1; break;
-            case 4: r = f; g = 0; b = 1; break;
-            default: r = 1; g = 0; b = 1 - f; break;
-        }
-        double cb = -0.169 * r - 0.331 * g + 0.5 * b, cr = 0.5 * r - 0.419 * g - 0.081 * b;
-        double a = Math.toDegrees(Math.atan2(cr, cb));
-        return a < 0 ? a + 360 : a;
-    }
+    /** the angle of a band's colour in the camera's Cb/Cr plane, degrees 0..360 */
+    static double centre(int band) { return LutModel.hueAngle(WHEEL[band]); }
+
+    private static final double[] CENTRE = new double[BANDS];
+    static { for (int b = 0; b < BANDS; b++) CENTRE[b] = centre(b); }
 
     /** whether every entry is 0: the camera's own table */
     static boolean neutral(int[] mix) {
@@ -78,66 +61,56 @@ final class LutMix {
         return true;
     }
 
-    /** null when every entry is within its range, else the first that is not */
-    static String problem(int[] mix) {
-        if (mix.length != COUNT) return "length";
-        for (int i = 0; i < COUNT; i++) if (Math.abs(mix[i]) > max(i)) return "entry " + i;
-        return null;
+    /** the first entry out of its range, or -1 */
+    static int problem(int[] mix) {
+        for (int i = 0; i < COUNT; i++) if (Math.abs(mix[i]) > max(i)) return i;
+        return -1;
     }
 
-    private static int clamp(double v) { return (int) Math.max(LO, Math.min(HI, Math.round(v))); }
+    /** the table of a mix alone ({@link LutLook#delta}) */
+    static byte[] delta(int[] mix) { return LutLook.ofMix(mix).delta(); }
 
     /**
-     * The 1215 bytes to add to the camera's table. A node's hue is rotated, its chroma scaled and its luma moved by the
-     * bands around its colour (a Gaussian window per band, weights above 1 in total shared out), the saturation of the
-     * colour weighting it so greys stay put; the tone points move every node of their Y level. {@code mix} is
-     * {@link #COUNT} entries, band rows first.
+     * Mixes one colour {Y, Cb, Cr}, in place. Its hue is rotated, its chroma scaled and its luma moved by the bands around
+     * it (a Gaussian window per band, weights above 1 in total shared out), the luma by how coloured it is, so greys stay
+     * put; the tone points move it by the line between the two around its Y.
      */
-    static byte[] delta(int[] mix) {
-        byte[] out = new byte[BYTES];
-        double[] centre = new double[BANDS];
-        for (int b = 0; b < BANDS; b++) centre[b] = centre(b);
-        for (int y = 0; y < 5; y++) {
-            for (int i = 0; i < 9; i++) {
-                for (int j = 0; j < 9; j++) {
-                    int n = y * 81 + i * 9 + j;
-                    double cb = -128 + 32 * i, cr = -128 + 32 * j;
-                    double dy = mix[BANDS * PER_BAND + y] * TONE_STEP, ncb = cb, ncr = cr;
-                    double c = Math.hypot(cb, cr);
-                    if (c > 1) {
-                        double h = Math.toDegrees(Math.atan2(cr, cb));
-                        double[] w = new double[BANDS];
-                        double total = 0;
-                        for (int b = 0; b < BANDS; b++) {
-                            double d = ((h - centre[b] + 540) % 360) - 180;
-                            w[b] = Math.exp(-0.5 * (d / WIDTH) * (d / WIDTH));
-                            total += w[b];
-                        }
-                        double share = total > 1 ? 1 / total : 1, hue = 0, sat = 0, lum = 0;
-                        for (int b = 0; b < BANDS; b++) {
-                            double k = w[b] * share;
-                            hue += k * mix[index(b, HUE)];
-                            sat += k * mix[index(b, SAT)];
-                            lum += k * mix[index(b, LUM)];
-                        }
-                        double weight = Math.min(1.0, c / FULL_CHROMA), a = Math.toRadians(hue), s = 1 + sat * SAT_STEP;
-                        ncb = (cb * Math.cos(a) - cr * Math.sin(a)) * s;
-                        ncr = (cb * Math.sin(a) + cr * Math.cos(a)) * s;
-                        dy += lum * LUM_STEP * weight;
-                    }
-                    out[n] = (byte) clamp(dy);
-                    out[PLANE + n] = (byte) clamp(ncb - cb);
-                    out[2 * PLANE + n] = (byte) clamp(ncr - cr);
-                }
+    static void apply(double[] c, int[] mix) {
+        double cb = c[1], cr = c[2], chroma = Math.hypot(cb, cr), dy = tone(c[0], mix);
+        if (chroma > 1) {
+            double h = Math.toDegrees(Math.atan2(cr, cb)), total = 0;
+            double[] w = new double[BANDS];
+            for (int b = 0; b < BANDS; b++) {
+                double d = ((h - CENTRE[b] + 540) % 360) - 180;
+                w[b] = Math.exp(-0.5 * (d / WIDTH) * (d / WIDTH));
+                total += w[b];
             }
+            double share = total > 1 ? 1 / total : 1, hue = 0, sat = 0, lum = 0;
+            for (int b = 0; b < BANDS; b++) {
+                double k = w[b] * share;
+                hue += k * mix[index(b, HUE)];
+                sat += k * mix[index(b, SAT)];
+                lum += k * mix[index(b, LUM)];
+            }
+            double a = Math.toRadians(hue), s = 1 + sat * SAT_STEP;
+            c[1] = (cb * Math.cos(a) - cr * Math.sin(a)) * s;
+            c[2] = (cb * Math.sin(a) + cr * Math.cos(a)) * s;
+            dy += lum * LUM_STEP * Math.min(1.0, chroma / FULL_CHROMA);
         }
-        return out;
+        c[0] += dy;
     }
 
-    /** the mix as the file keeps it between runs: {@link #COUNT} numbers, comma separated */
-    static String text(int[] mix) {
+    /** what the tone points add at a luma */
+    private static double tone(double y, int[] mix) {
+        double at = Math.max(0, Math.min(LutModel.Y_MAX, y)) / LutModel.Y_MAX * (TONE - 1);
+        int i = Math.min(TONE - 2, (int) at), first = BANDS * PER_BAND;
+        return (mix[first + i] + (mix[first + i + 1] - mix[first + i]) * (at - i)) * TONE_STEP;
+    }
+
+    /** a list of values as the log and the vectors write it: comma separated */
+    static String text(int[] values) {
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < mix.length; i++) { if (i > 0) s.append(','); s.append(mix[i]); }
+        for (int i = 0; i < values.length; i++) { if (i > 0) s.append(','); s.append(values[i]); }
         return s.toString();
     }
 
@@ -149,6 +122,6 @@ final class LutMix {
         int[] mix = new int[COUNT];
         try { for (int i = 0; i < COUNT; i++) mix[i] = Integer.parseInt(parts[i].trim()); }
         catch (NumberFormatException e) { return null; }
-        return problem(mix) == null ? mix : null;
+        return problem(mix) < 0 ? mix : null;
     }
 }

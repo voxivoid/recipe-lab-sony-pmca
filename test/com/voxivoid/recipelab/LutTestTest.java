@@ -13,7 +13,7 @@ class LutTestTest {
         assertEquals(-LutMix.SAT_MAX, m[LutMix.index(4, LutMix.SAT)]);
         int set = 0; for (int v : m) if (v != 0) set++;
         assertEquals(2, set);
-        assertNull(LutMix.problem(m), "the mixer itself accepts it");
+        assertEquals(-1, LutMix.problem(m), "the mixer itself accepts it");
     }
 
     @Test void startAsksFirstAndCancelChangesNothing() {

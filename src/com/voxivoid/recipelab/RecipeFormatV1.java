@@ -59,7 +59,7 @@ final class RecipeFormatV1 implements RecipeFormat {
     }
 
     /** a YAML double-quoted scalar: the quote and the backslash escaped */
-    private static String quoted(String v) { return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
+    static String quoted(String v) { return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
 
     private static String signed(int v) { return v > 0 ? "+" + v : String.valueOf(v); }
 
