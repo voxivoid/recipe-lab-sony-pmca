@@ -113,15 +113,4 @@ final class LutMix {
         for (int i = 0; i < values.length; i++) { if (i > 0) s.append(','); s.append(values[i]); }
         return s.toString();
     }
-
-    /** the mix {@link #text} wrote; null for anything that is not a valid mix */
-    static int[] parse(String s) {
-        if (s == null) return null;
-        String[] parts = s.trim().split(",");
-        if (parts.length != COUNT) return null;
-        int[] mix = new int[COUNT];
-        try { for (int i = 0; i < COUNT; i++) mix[i] = Integer.parseInt(parts[i].trim()); }
-        catch (NumberFormatException e) { return null; }
-        return problem(mix) < 0 ? mix : null;
-    }
 }

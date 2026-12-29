@@ -141,11 +141,11 @@ class CustomRecipesTest {
 
     @Test void problemNamesTheFirstValueOutOfRange() {
         int[] rows = factoryRows();
-        assertNull(CustomRecipes.problem(CustomRecipes.recipe("ok", rows)));
+        assertNull(CustomRecipes.problem(CustomRecipes.recipe("ok", rows, null)));
         rows[R_STYLE] = 13;                                       // an enum value the camera uses for a style we have not identified
-        assertEquals("style: ?13 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows)));
+        assertEquals("style: ?13 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows, null)));
         rows = factoryRows(); rows[R_EV] = 16;
-        assertEquals("exposure: 16 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows)));
+        assertEquals("exposure: 16 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows, null)));
     }
 
     @Test void exposureIsReadInThirds() {
@@ -161,46 +161,46 @@ class CustomRecipesTest {
     // ---- recipes from rows
     @Test void theStagedRowsBecomeTheRecipe() {
         int[] rows = staged(recipe("Cinestill 800T"), factoryRows(), Q_FINE);
-        Recipes.Recipe r = CustomRecipes.recipe("Night", rows);
+        Recipes.Recipe r = CustomRecipes.recipe("Night", rows, null);
         assertTrue(r.isCustom());
         assertSameLook(CustomRecipes.renamed(recipe("Cinestill 800T"), "Night"), r);
-        assertFalse(Params.differsFromRecipe(r, rows), "staging it again changes nothing");
+        assertFalse(Params.differsFromRecipe(r, rows, null), "staging it again changes nothing");
     }
 
     @Test void aWhiteBalancePresetIsKeptAsKeep() {
         int[] rows = factoryRows(); rows[R_WBMODE] = 2;           // daylight, set in the camera's own menu
-        Recipes.Recipe r = CustomRecipes.recipe("Day", rows);
+        Recipes.Recipe r = CustomRecipes.recipe("Day", rows, null);
         assertEquals(0, r.wbMode, "the file has no word for the preset, so the camera's is left alone");
         assertNull(CustomRecipes.problem(r));
     }
 
     @Test void theSubSettingOnlyCountsForAnEffectWithOne() {
         int[] rows = factoryRows(); rows[R_SUB] = 3;
-        assertEquals(0, CustomRecipes.recipe("x", rows).sub);
+        assertEquals(0, CustomRecipes.recipe("x", rows, null).sub);
         rows[R_PE] = Recipes.PE_TOY;
-        assertEquals(3, CustomRecipes.recipe("x", rows).sub);
+        assertEquals(3, CustomRecipes.recipe("x", rows, null).sub);
     }
 
     // ---- an edit worth keeping
     @Test void anEditDiffersFromItsRecipeAndQualityIsNoEdit() {
         Recipes.Recipe velvia = recipe("Velvia");
         int[] e = staged(velvia, factoryRows(), Q_FINE);
-        assertFalse(Params.differsFromRecipe(velvia, e));
+        assertFalse(Params.differsFromRecipe(velvia, e, null));
         e[R_QUAL] = Q_RAW;
-        assertFalse(Params.differsFromRecipe(velvia, e), "quality follows the Factory base, not the recipe");
+        assertFalse(Params.differsFromRecipe(velvia, e, null), "quality follows the Factory base, not the recipe");
         e[R_SAT] = 2;
-        assertTrue(Params.differsFromRecipe(velvia, e));
+        assertTrue(Params.differsFromRecipe(velvia, e, null));
     }
 
     @Test void hiddenRowsAreNoEdit() {
         Recipes.Recipe velvia = recipe("Velvia");                // auto white balance, no effect
         int[] e = staged(velvia, factoryRows(), Q_FINE);
         e[R_KELVIN] = 32;
-        assertFalse(Params.differsFromRecipe(velvia, e), "the kelvin chip is hidden in auto");
+        assertFalse(Params.differsFromRecipe(velvia, e, null), "the kelvin chip is hidden in auto");
         e[R_SUB] = 2;
-        assertFalse(Params.differsFromRecipe(velvia, e), "and so is the sub-setting without an effect");
+        assertFalse(Params.differsFromRecipe(velvia, e, null), "and so is the sub-setting without an effect");
         e[R_WBMODE] = WB_KELVIN;
-        assertTrue(Params.differsFromRecipe(velvia, e));
+        assertTrue(Params.differsFromRecipe(velvia, e, null));
     }
 
     // ---- names
@@ -277,7 +277,7 @@ class CustomRecipesTest {
     @Test void anEditReplacesItsFile() throws IOException {
         CustomRecipes.Entry e = CustomRecipes.save(dir, mine("Mine", "Velvia"), null, null);
         int[] rows = staged(e.recipe, factoryRows(), Q_FINE); rows[R_SAT] = -1;
-        CustomRecipes.Entry again = CustomRecipes.save(dir, CustomRecipes.recipe("Mine", rows), null, e.file);
+        CustomRecipes.Entry again = CustomRecipes.save(dir, CustomRecipes.recipe("Mine", rows, null), null, e.file);
         assertEquals("MINE.YML", again.file, "the same file, not MINE2");
         assertEquals(Arrays.asList("MINE.YML"), sorted(dir.list()));
         assertEquals(-1, CustomRecipes.load(dir).entries.get(0).recipe.sat);
@@ -416,9 +416,9 @@ class CustomRecipesTest {
                 { "dro", 0 }, { "dro", 6 }, { "wb", 0 }, { "style", 14 } })
             assertNull(CustomRecipes.problem(with((String) c[0], (Integer) c[1])), c[0] + " " + c[1]);
         int[] rows = factoryRows(); rows[R_PE] = Recipes.PE_HIGHKEY; rows[R_SUB] = 2;
-        assertNull(CustomRecipes.problem(CustomRecipes.recipe("x", rows)), "an effect's last option");
+        assertNull(CustomRecipes.problem(CustomRecipes.recipe("x", rows, null)), "an effect's last option");
         rows[R_SUB] = 3;
-        assertEquals("effect-option: ?3 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows)), "one past it");
+        assertEquals("effect-option: ?3 is not allowed", CustomRecipes.problem(CustomRecipes.recipe("x", rows, null)), "one past it");
     }
 
     @Test void aFileNameKeepsDigits() {

@@ -53,7 +53,7 @@ final class CustomRecipes {
     static final String EXT = ".YML";
     /** the file a save writes before it takes the recipe's name; 8.3 like every name on the card, and never read as a recipe */
     static final String TMP = "SAVING.TMP";
-    /** a recipe file is a few hundred bytes; anything far bigger is not one */
+    /** a recipe file is a few hundred bytes, some 6 KB with everything in its 3D LUT; anything bigger is not one */
     static final int MAX_BYTES = 8192;
     /** the longest name the name editor takes, and that a file may carry */
     static final int NAME_MAX = 24;
@@ -91,17 +91,18 @@ final class CustomRecipes {
     /**
      * The staged rows as a custom recipe. A white balance other than auto or kelvin — a preset set in the camera's own
      * menu — is kept as "keep", which leaves the camera's alone; the sub-setting only counts for an effect that has one.
+     * {@code cube} is the one staged beside the rows.
      */
-    static Recipes.Recipe recipe(String name, int[] rows) {
+    static Recipes.Recipe recipe(String name, int[] rows, LutLook.Cube cube) {
         int wb = rows[R_WBMODE] == WB_AUTO || rows[R_WBMODE] == WB_KELVIN ? rows[R_WBMODE] : 0, pe = rows[R_PE];
         return new Recipes.Recipe(Recipes.CUSTOM, name, rows[R_STYLE], rows[R_SAT], rows[R_CON], rows[R_SHARP],
                 wb, wb == WB_KELVIN ? rows[R_KELVIN] * 100 : 0, rows[R_AB], rows[R_GM], pe, rows[R_EV], rows[R_DRO],
-                Recipes.subValues(pe) != null ? rows[R_SUB] : 0, look(rows) == null ? null : look(rows).normal(), mixOf(rows));
+                Recipes.subValues(pe) != null ? rows[R_SUB] : 0, look(rows) == null ? null : look(rows).normal(), lut(rows, cube));
     }
 
     /** the same recipe under another name */
     static Recipes.Recipe renamed(Recipes.Recipe r, String name) {
-        return new Recipes.Recipe(Recipes.CUSTOM, name, r.style, r.sat, r.con, r.sharp, r.wbMode, r.kelvin, r.ab, r.gm, r.pe, r.ev, r.dro, r.sub, r.look, r.mix);
+        return new Recipes.Recipe(Recipes.CUSTOM, name, r.style, r.sat, r.con, r.sharp, r.wbMode, r.kelvin, r.ab, r.gm, r.pe, r.ev, r.dro, r.sub, r.look, r.lut);
     }
 
     /** null when every value is one the settings store takes; else the first that is not, as the file would spell it */
@@ -120,7 +121,7 @@ final class CustomRecipes {
         if (!in(r.ev, ROW_MIN[R_EV], ROW_MAX[R_EV])) return bad("exposure", r.ev);
         if (!in(r.dro, 0, Recipes.DRO_AUTO)) return bad("dro", r.dro);
         if (r.look != null && r.look.problem() != null) return bad(r.look.problem(), r.look.toString());
-        if (r.mix != null && LutMix.problem(r.mix) >= 0) return bad(LutMix.key(LutMix.problem(r.mix)), r.mix[LutMix.problem(r.mix)]);
+        if (r.lut != null && r.lut.problem() != null) return bad(r.lut.problem(), "?");
         return null;
     }
 
@@ -517,7 +518,8 @@ final class CustomRecipes {
     static boolean sameLook(Recipes.Recipe a, Recipes.Recipe b) {
         return a.style == b.style && a.sat == b.sat && a.con == b.con && a.sharp == b.sharp && a.wbMode == b.wbMode
                 && (a.wbMode != Params.WB_KELVIN || a.kelvin == b.kelvin) && a.ab == b.ab && a.gm == b.gm && a.pe == b.pe
-                && a.ev == b.ev && a.dro == b.dro && (Recipes.subValues(a.pe) == null || a.sub == b.sub);
+                && a.ev == b.ev && a.dro == b.dro && (Recipes.subValues(a.pe) == null || a.sub == b.sub)
+                && (a.lut == null ? b.lut == null : a.lut.equals(b.lut));
     }
 
     /**

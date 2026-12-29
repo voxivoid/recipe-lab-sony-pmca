@@ -66,21 +66,27 @@ final class Params {
      * The colour mixer and tone rows ({@link LutMix}): the camera's 3D LUT, written by the root helper like the profile.
      * Every chip shows, with no selector before them; a band's hue, saturation
      * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot: a change
-     * goes to the LUT at once, and is dirty — Apply shows — until it is kept ({@link #mixOf}), but writes no store byte.
+     * goes to the LUT at once, and is dirty — Apply shows — until it is kept ({@link #lut}), but writes no store byte.
      */
     static final int R_MIX0 = 26, R_TONE0 = R_MIX0 + LutMix.BANDS * LutMix.PER_BAND, R_MIXEND = R_MIX0 + LutMix.COUNT - 1;
+    /**
+     * The rest of what goes into the 3D LUT: the grading wheels' values from R_GRADE0 in {@link LutGrade}'s order, and the
+     * strength of the .cube look. They have no chip yet. The cube itself is no row but a {@link LutLook.Cube} kept beside
+     * each set of rows: {@link #putLut} and {@link #stage} hand out the one that belongs to what they put in the rows, and
+     * {@link #lut} takes it back.
+     */
+    static final int R_GRADE0 = R_MIXEND + 1, R_GRADEEND = R_GRADE0 + LutGrade.COUNT - 1, R_STRENGTH = R_GRADEEND + 1;
+    /** what one step of the strength is worth, in percent */
+    static final int STRENGTH_STEP = 5;
     /** ROW_ID markers for rows without a fixed slot */
     static final int NO_SLOT = 0, SUB_SLOT = -1 /* depends on the staged effect */, QUALITY_SLOTS = -2 /* two slots, each mirrored */, ISP = -3 /* the image processor, not the store */;
-    static final String[] ROW_NAME = withMixNames(new String[] { "RECIPE", "STYLE", "SAT", "CON", "SHARP", "PP", "EFFECT", "SUB", "WB", "KELVIN", "A-B", "G-M", "EV", "DRO", "QUALITY",
+    static final String[] ROW_NAME = withLutNames(new String[] { "RECIPE", "STYLE", "SAT", "CON", "SHARP", "PP", "EFFECT", "SUB", "WB", "KELVIN", "A-B", "G-M", "EV", "DRO", "QUALITY",
             "GAMMA", "COLOR", "BLACK", "B.GAMMA", "B.RANGE", "KNEE", "SLOPE", "C.SAT", "PHASE", "S-CURVE", "LOOK" });
-    static final int[] ROW_ID = { NO_SLOT, ID_STYLE, ID_SAT, ID_CON, ID_SHARP, ID_PP_NO, ID_PE, SUB_SLOT, ID_WB_MODE, ID_WB_TEMP, ID_WB_AB, ID_WB_GM, ID_EV, ID_DRO, QUALITY_SLOTS,
-            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT,
-            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT,
-            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT,
-            NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT, NO_SLOT };
-    static final int[] ROW_MIN = mixRange(false, new int[] { 0, 1, -3, -3, -3, 0, 0, 0, 0, 25, -7, -7, -15, 0, 0,
+    static final int[] ROW_ID = java.util.Arrays.copyOf(new int[] { NO_SLOT, ID_STYLE, ID_SAT, ID_CON, ID_SHARP, ID_PP_NO, ID_PE, SUB_SLOT, ID_WB_MODE, ID_WB_TEMP, ID_WB_AB, ID_WB_GM, ID_EV, ID_DRO, QUALITY_SLOTS,
+            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT }, R_STRENGTH + 1);   // the 3D LUT's rows after them: NO_SLOT
+    static final int[] ROW_MIN = lutRange(false, new int[] { 0, 1, -3, -3, -3, 0, 0, 0, 0, 25, -7, -7, -15, 0, 0,
             IspProfiles.OFF, 0, -IspProfiles.BLACK_MAX, -IspProfiles.BGAMMA_MAX, 0, IspProfiles.KNEE_OFF, -IspProfiles.SLOPE_MAX, -IspProfiles.SAT_MAX, -IspProfiles.PHASE_MAX, -IspProfiles.CONTRAST_MAX, 0 });
-    static final int[] ROW_MAX = mixRange(true, new int[] { 0, 14, 3, 3, 3, 1, 13, 4, 20, 99, 7, 7, 15, 6, 3,
+    static final int[] ROW_MAX = lutRange(true, new int[] { 0, 14, 3, 3, 3, 1, 13, 4, 20, 99, 7, 7, 15, 6, 3,
             IspProfiles.CURVES - 1, IspProfiles.GAMUTS - 1, IspProfiles.BLACK_MAX, IspProfiles.BGAMMA_MAX, IspProfiles.RANGE_CODES.length - 1, IspProfiles.KNEE_MAX, IspProfiles.SLOPE_MAX, IspProfiles.SAT_MAX, IspProfiles.PHASE_MAX, IspProfiles.CONTRAST_MAX, Recipes.PE_KEYS.length - 1 });
     static final int N = ROW_ID.length;
 
@@ -93,17 +99,21 @@ final class Params {
         return r;
     }
 
-    /** the rows' range with the mixer's entries after it, each its own */
-    private static int[] mixRange(boolean max, int[] base) {
-        int[] r = java.util.Arrays.copyOf(base, base.length + LutMix.COUNT);
-        for (int i = 0; i < LutMix.COUNT; i++) r[base.length + i] = max ? LutMix.max(i) : -LutMix.max(i);
+    /** the rows' range with the 3D LUT's after it: the mixer's entries, the grade's values, the strength */
+    private static int[] lutRange(boolean max, int[] base) {
+        int[] r = java.util.Arrays.copyOf(base, R_STRENGTH + 1);
+        for (int i = 0; i < LutMix.COUNT; i++) r[R_MIX0 + i] = max ? LutMix.max(i) : -LutMix.max(i);
+        for (int i = 0; i < LutGrade.COUNT; i++) r[R_GRADE0 + i] = max ? LutGrade.max(i) : LutGrade.min(i);
+        r[R_STRENGTH] = max ? LutLook.STRENGTH_MAX : 0;
         return r;
     }
 
-    /** the English names of the rows: the fixed ones, then the mixer's entries (RED HUE ... WHITES) */
-    private static String[] withMixNames(String[] base) {
-        String[] r = java.util.Arrays.copyOf(base, base.length + LutMix.COUNT);
-        for (int i = 0; i < LutMix.COUNT; i++) r[base.length + i] = LutMix.chipName(i);
+    /** the English names of the rows: the fixed ones, then the 3D LUT's (RED HUE ... WHITES, SHADOWS HUE ... BALANCE, LUT) */
+    private static String[] withLutNames(String[] base) {
+        String[] r = java.util.Arrays.copyOf(base, R_STRENGTH + 1);
+        for (int i = 0; i < LutMix.COUNT; i++) r[R_MIX0 + i] = LutMix.chipName(i);
+        for (int i = 0; i < LutGrade.COUNT; i++) r[R_GRADE0 + i] = LutGrade.rowName(i);
+        r[R_STRENGTH] = "LUT";
         return r;
     }
 
@@ -124,7 +134,7 @@ final class Params {
             case R_LOOK: case R_STYLE: case R_SAT: case R_CON: case R_SHARP: case R_PE: case R_SUB: return G_LOOK;
             case R_WBMODE: case R_KELVIN: case R_AB: case R_GM: return G_WB;
             case R_EV: case R_DRO: return G_EXPOSURE;
-            default: return mixRow(row) ? G_MIX : G_PROFILE;
+            default: return lutRow(row) ? G_MIX : G_PROFILE;
         }
     }
     /** the overlay MainActivity is in: the full panel, the pill, nothing, the browser, or the full panel without its key legend;
@@ -201,18 +211,31 @@ final class Params {
         return off < STYLE_ADJ_RUN ? R_CON : off < 2 * STYLE_ADJ_RUN ? R_SAT : R_SHARP;
     }
 
-    // ------------------------------------------------------------ the colour mixer and tone rows (LutMix)
+    // ------------------------------------------------------------ the 3D LUT's rows (LutLook)
 
-    /** whether a row is the mixer's: its selector or one of its entries */
+    /** whether a row is one of the mixer's or a tone point */
     static boolean mixRow(int row) { return row >= R_MIX0 && row <= R_MIXEND; }
+    static boolean gradeRow(int row) { return row >= R_GRADE0 && row <= R_GRADEEND; }
+    /** whether a row's value goes into the 3D LUT: mixer, tone, grade or the cube's strength */
+    static boolean lutRow(int row) { return row >= R_MIX0 && row <= R_STRENGTH; }
 
-    /** the {@link LutMix#COUNT} entries the rows hold */
-    static int[] mixOf(int[] rows) { return java.util.Arrays.copyOfRange(rows, R_MIX0, R_MIX0 + LutMix.COUNT); }
+    private static int[] gradeOf(int[] rows) { return java.util.Arrays.copyOfRange(rows, R_GRADE0, R_GRADEEND + 1); }
 
-    /** puts a mix in the rows; null is every entry at 0 */
-    static void putMix(int[] mix, int[] rows) {
-        for (int i = 0; i < LutMix.COUNT; i++) rows[R_MIX0 + i] = mix == null ? 0 : mix[i];
+    /** what the rows, and the cube beside them, put in the 3D LUT */
+    static LutLook lut(int[] rows, LutLook.Cube cube) {
+        return new LutLook(java.util.Arrays.copyOfRange(rows, R_MIX0, R_MIXEND + 1), gradeOf(rows), cube, rows[R_STRENGTH]);
     }
+
+    /** puts a look in the rows, null being none, and returns the cube to keep beside them: null when it has none */
+    static LutLook.Cube putLut(LutLook look, int[] rows) {
+        LutLook l = look == null ? LutLook.NONE : look;
+        System.arraycopy(l.mix(), 0, rows, R_MIX0, LutMix.COUNT);
+        System.arraycopy(l.grade(), 0, rows, R_GRADE0, LutGrade.COUNT);
+        rows[R_STRENGTH] = l.strength;
+        return l.cube;
+    }
+
+    private static boolean sameCube(LutLook.Cube a, LutLook.Cube b) { return a == null ? b == null : a.equals(b); }
 
     // ------------------------------------------------------------ the picture profile rows
 
@@ -344,6 +367,8 @@ final class Params {
      */
     static boolean rowDirty(int row, int[] cur, int[] edit, int storedSub) {
         if (mixRow(row)) return edit[row] != cur[row];   // live at once, but not kept until applied: it is the LUT's, never a store byte
+        if (row == R_STRENGTH) return edit[row] != cur[row];
+        if (gradeRow(row)) return edit[row] != cur[row] && !(LutGrade.neutral(gradeOf(edit)) && LutGrade.neutral(gradeOf(cur)));   // a hue alone colours nothing
         if (row == R_QUAL) return edit[row] != cur[row];
         if (row == R_LOOK) return (edit[R_PE] != 0) != (cur[R_PE] != 0);   // shown changed, never written: R_PE is what is stored
         if ((row == R_AB || row == R_GM) && edit[R_WBMODE] != cur[R_WBMODE]) return true;   // new WB mode → its own fine-tune pair must be written
@@ -352,10 +377,13 @@ final class Params {
         return ROW_ID[row] != NO_SLOT && edit[row] != cur[row];
     }
 
-    /** number of dirty rows — what the "Stored n values" toast counts */
-    static int dirtyRows(int[] cur, int[] edit, int storedSub) {
-        int n = 0;
-        for (int i = 1; i < N; i++) if (i != R_LOOK && rowDirty(i, cur, edit, storedSub)) n++;
+    /**
+     * Number of dirty rows — what the "Stored n values" toast counts; 0 is nothing to apply. {@code curCube} and
+     * {@code editCube} are the cubes beside the rows: another cube is one value, its strength with it.
+     */
+    static int dirtyRows(int[] cur, LutLook.Cube curCube, int[] edit, LutLook.Cube editCube, int storedSub) {
+        int n = !sameCube(curCube, editCube) || (editCube != null && rowDirty(R_STRENGTH, cur, edit, storedSub)) ? 1 : 0;
+        for (int i = 1; i < R_STRENGTH; i++) if (i != R_LOOK && rowDirty(i, cur, edit, storedSub)) n++;
         return n;
     }
 
@@ -382,7 +410,7 @@ final class Params {
         for (int i = 1; i < N; i++) {
             int adj = perStyle ? styleAdjSlot(i, edit[R_STYLE]) : 0;
             if (adj != 0 && (styleMoved || rowDirty(i, cur, edit, storedSub))) { w.add(new Write(adj, edit[i])); continue; }
-            if (ispRow(i) || mixRow(i) || i == R_LOOK || !rowDirty(i, cur, edit, storedSub)) continue;   // the profile is the image processor's, not the store's
+            if (ispRow(i) || lutRow(i) || i == R_LOOK || !rowDirty(i, cur, edit, storedSub)) continue;   // the profile is the image processor's, not the store's
             int v = edit[i];
             if (i == R_QUAL) {
                 w.add(new Write(ID_QFMT, Q_FMT_CODE[v])); w.add(new Write(ID_QFMT2, Q_FMT_CODE[v]));
@@ -516,14 +544,17 @@ final class Params {
         } finally { Lang.use(was); }
     }
 
-    /** stages a recipe over the current edit values (WB is left alone when the recipe says so); quality is the caller's */
-    static void stage(Recipes.Recipe r, int[] edit) {
+    /**
+     * Stages a recipe over the current edit values (WB is left alone when the recipe says so); quality is the caller's.
+     * Returns the recipe's cube, null for none, which takes the place of the one beside the rows.
+     */
+    static LutLook.Cube stage(Recipes.Recipe r, int[] edit) {
         edit[R_STYLE] = r.style; edit[R_SAT] = r.sat; edit[R_CON] = r.con; edit[R_SHARP] = r.sharp; edit[R_PP] = 0;
         if (r.wbMode != 0) { edit[R_WBMODE] = r.wbMode; if (r.wbMode == WB_KELVIN) edit[R_KELVIN] = r.kelvin / 100; }
         edit[R_AB] = r.ab; edit[R_GM] = r.gm;
         edit[R_PE] = r.pe; edit[R_EV] = r.ev; edit[R_DRO] = r.dro; edit[R_SUB] = r.sub;
         putLook(r.look, edit);
-        putMix(r.mix, edit);                                    // a recipe without a mixer resets it: the camera's own LUT
+        return putLut(r.lut, edit);                             // a recipe without one resets it: the camera's own LUT
     }
 
     /**
@@ -531,18 +562,20 @@ final class Params {
      * Quality is not part of a recipe (it follows the Factory base) and neither is PP; the kelvin row only counts in
      * kelvin mode, and the sub-setting only for an effect that has one — a chip the recipe would not show.
      */
-    static boolean differsFromRecipe(Recipes.Recipe r, int[] edit) {
+    static boolean differsFromRecipe(Recipes.Recipe r, int[] edit, LutLook.Cube cube) {
         int[] want = edit.clone();
-        stage(r, want);
-        return !sameLook(want, edit);
+        LutLook.Cube wantCube = stage(r, want);
+        return !sameLook(want, wantCube, edit, cube);
     }
 
     /**
      * Whether two sets of rows are the same look: every row a recipe holds, quality and PP aside, the kelvin row only in
-     * kelvin mode and the sub-setting only for an effect that has one — both read from {@code a}.
+     * kelvin mode and the sub-setting only for an effect that has one — both read from {@code a}. What goes into the 3D
+     * LUT, the cubes beside the rows included, is compared as a whole ({@link LutLook#equals}).
      */
-    static boolean sameLook(int[] a, int[] b) {
-        for (int i = 1; i < N; i++) {
+    static boolean sameLook(int[] a, LutLook.Cube aCube, int[] b, LutLook.Cube bCube) {
+        if (!lut(a, aCube).equals(lut(b, bCube))) return false;
+        for (int i = 1; i < R_MIX0; i++) {
             if (i == R_QUAL || i == R_PP || i == R_LOOK) continue;
             if (i == R_KELVIN && a[R_WBMODE] != WB_KELVIN) continue;
             if (i == R_SUB && Recipes.subValues(a[R_PE]) == null) continue;
@@ -556,8 +589,8 @@ final class Params {
      * Whether the recipe shown ({@code key}, Favorites.key) should show the edits last applied rather than its own
      * values: it is the recipe they were applied to ({@code appliedKey}), and the camera ({@code cur}) still holds them.
      */
-    static boolean showsAppliedEdit(String appliedKey, int[] appliedRows, String key, int[] cur) {
-        return appliedKey != null && appliedRows != null && appliedKey.equals(key) && sameLook(appliedRows, cur);
+    static boolean showsAppliedEdit(String appliedKey, int[] appliedRows, LutLook.Cube appliedCube, String key, int[] cur, LutLook.Cube curCube) {
+        return appliedKey != null && appliedRows != null && appliedKey.equals(key) && sameLook(appliedRows, appliedCube, cur, curCube);
     }
 
     /** rows as the app's preferences keep them: "0,2,-1,…", one value per row */
@@ -618,7 +651,7 @@ final class Params {
             case R_SUB: return pe && Recipes.subId(edit[R_PE]) != 0;
             case R_KELVIN: return edit[R_WBMODE] == WB_KELVIN;
             case R_GAMMA: return true;                          // on every body: one that cannot run it says why (IspBodies)
-            default: return mixRow(row) || !ispRow(row) || ispRowMatters(row, edit);
+            default: return mixRow(row) || (!lutRow(row) && (!ispRow(row) || ispRowMatters(row, edit)));   // the grade and the strength have no chip yet
         }
     }
 
@@ -642,7 +675,8 @@ final class Params {
         if (row == R_WBMODE) { edit[R_WBMODE] = edit[R_WBMODE] == WB_KELVIN ? WB_AUTO : WB_KELVIN; return false; }
         if (row == R_SUB) { String[] sv = Recipes.subValues(edit[R_PE]); int n = sv == null ? 1 : sv.length; edit[R_SUB] = (edit[R_SUB] + n + dir) % n; return false; }
         if (row == R_STYLE) { int n = ROW_MAX[row] - ROW_MIN[row] + 1; do { edit[row] = ROW_MIN[row] + ((edit[row] - ROW_MIN[row] + n + dir) % n); } while (!Recipes.styleKnown(edit[row])); return false; }   // unidentified enum values are skipped
-        if (isChoice(row)) { int n = ROW_MAX[row] - ROW_MIN[row] + 1; edit[row] = ROW_MIN[row] + ((edit[row] - ROW_MIN[row] + n + dir) % n); }   // choices wrap around
+        if (row == R_STRENGTH) dir *= STRENGTH_STEP;
+        if (isChoice(row) || (gradeRow(row) && LutGrade.isHue(row - R_GRADE0))) { int n = ROW_MAX[row] - ROW_MIN[row] + 1; edit[row] = ROW_MIN[row] + ((edit[row] - ROW_MIN[row] + n + dir) % n); }   // choices wrap around, and so does a colour wheel
         else edit[row] = clamp(edit[row] + dir, ROW_MIN[row], ROW_MAX[row]);                                                                  // numbers clamp
         if (row == R_GAMMA) edit[R_GAMUT] = IspProfiles.defaultGamut(edit[R_GAMMA]);
         if (row == R_QUAL && edit[R_QUAL] == Q_RAW) edit[R_QUAL] = dir > 0 ? Q_RAWJPG : Q_STD;   // RAW alone is not offered
@@ -747,7 +781,8 @@ final class Params {
             case R_GAMUT: return IspProfiles.gamutLabel(v);
             case R_BRANGE: return IspProfiles.rangeLabel(v);
             case R_KNEE: return IspProfiles.kneeLabel(v);
-            default: return (v > 0 ? "+" : "") + v;
+            case R_STRENGTH: return v + "%";
+            default: return (v > 0 && !(gradeRow(row) && !LutGrade.signed(row - R_GRADE0)) ? "+" : "") + v;
         }
     }
 

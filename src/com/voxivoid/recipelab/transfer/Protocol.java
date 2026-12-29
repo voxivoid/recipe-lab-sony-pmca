@@ -12,7 +12,7 @@ package com.voxivoid.recipelab.transfer;
  * camera reads format 3 ({@code RecipeFormatV3}), a recipe with a picture profile, which the phone sends only from 6 on;
  * nothing on the wire changed. Protocol 7 over 6: {@code /api/files} lists MP4 clips ({@code type} "mp4") and
  * {@code /api/preview} serves their thumbnails; nothing else on the wire changed. Protocol 8 over 7: the camera reads
- * format 4 ({@code RecipeFormatV4}), a recipe with a colour mixer or tone points, which the phone sends only from 8 on;
+ * format 4 ({@code RecipeFormatV4}), a recipe with a colour mixer, tone points, grading or a cube, which the phone sends only from 8 on;
  * nothing on the wire changed.
  */
 public final class Protocol {

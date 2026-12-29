@@ -22,7 +22,7 @@ class FavoritesTest {
     /** a library with custom recipes of these names, A to Z */
     static Library custom(String... names) {
         List<CustomRecipes.Entry> e = new ArrayList<CustomRecipes.Entry>();
-        for (String n : names) e.add(new CustomRecipes.Entry(CustomRecipes.recipe(n, Fixtures.factoryRows()), n + ".txt"));
+        for (String n : names) e.add(new CustomRecipes.Entry(CustomRecipes.recipe(n, Fixtures.factoryRows(), null), n + ".txt"));
         Library lib = new Library();
         lib.set(e);
         return lib;

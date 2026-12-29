@@ -61,6 +61,10 @@ src/com/voxivoid/recipelab/
                                line format and roll-over — no Android, covered by test/
   ProfileLog.java              RECIPLAB/PROFILES.TXT: which picture profile the camera held after which photo, for Recipe Lab
                                Studio — no Android, covered by test/
+  LutLook.java                 what a recipe puts in the camera's 3D LUT: the .cube look, the mixer, the grade, composed into the
+                               table the root helper adds; its lines in a recipe file and in LUT/look.txt — no Android,
+                               covered by test/. LutMix.java the mixer and tone step, LutGrade.java the grading step,
+                               LutModel.java what the LUT's grid stands for in colour (docs/A6000_3D_LUT.md)
   Library.java                 one index over the table's recipes and the custom ones after it: the wheel, the panel's
                                count — no Android, covered by test/
   NameEntry.java               the name editor: placeholder, capitals, delete, walking the keyboard grid — no Android,
@@ -459,7 +463,7 @@ plus `family`. A recipe with one is written in format 3 (`RecipeFormatV3`): form
 
 | key | values | missing → |
 |---|---|---|
-| `format` | the reader to use; this build writes `2`, or `3` for a recipe with a picture profile, and reads `1` to `3` | 1 |
+| `format` | the reader to use; this build writes `2`, `3` for a recipe with a picture profile or `4` for one with a 3D LUT look, and reads `1` to `4` | 1 |
 | `family` | format 2 only, required: the cameras the values are for. `sony-creative-style` — every body Recipe Lab runs on (Creative Style, Picture Effect, DRO, white balance fine tune). Another family's file (a Canon's, from a later Recipe Lab Studio) is skipped, *made for other cameras* — never read as Sony's | format 2: the file is skipped |
 | `name` | 1–24 of `A–Z a–z 0–9` and ` -.'()&+` — what the name editor can type and every bundled font can draw | the file name |
 | `made-on` | the model it was saved on (`model.name`), informational — setting ids differ across bodies | — |
@@ -482,6 +486,12 @@ plus `family`. A recipe with one is written in format 3 (`RecipeFormatV3`): form
 | `mixer-<band>-saturation` | format 4 only; -20 .. +20, one step is 4% of the colour's chroma | 0 |
 | `mixer-<band>-luminance` | format 4 only; -20 .. +20, one step is 2.4 units of Y (of 256), weighted by how coloured the colour is, so grey stays put | 0 |
 | `tone-blacks`, `tone-shadows`, `tone-midtones`, `tone-highlights`, `tone-whites` | format 4 only; -20 .. +20, one step is 3 units of Y at Y 0, 64, 128, 192 and 256 (every colour at that level) | 0 |
+| `grade-<range>-hue` | format 4 only; `<range>` is `shadows midtones highlights global`. 0 .. 359 on the colour wheel: 0 red, 120 green, 240 blue | 0 |
+| `grade-<range>-saturation` | format 4 only; 0 .. 100, how strong the tint is (100 is 32 units of Cb/Cr); it fades out at black and white | 0 |
+| `grade-<range>-luminance` | format 4 only; -100 .. +100 (100 is 48 units of Y) | 0 |
+| `grade-blending`, `grade-balance` | format 4 only; 0 .. 100, how far the ranges reach into each other; -100 .. +100, up gives the highlights more, down the shadows | 50; 0 |
+| `lut` | format 4 only: a .cube look as Studio fitted it to the camera's table, the 1215 int8 values (each -64 .. 63) in standard base64, 1620 characters on one line | no cube |
+| `lut-name`, `lut-strength` | format 4 only, and only with `lut`: its name, by the rules of `name`; 0 .. 100 percent | LUT; 100 |
 
 Quality is not part of a recipe: it follows the Factory base like every other recipe.
 
@@ -502,10 +512,13 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
   family line in a format 1 file would let a Canon recipe be read as Sony's on v1.11.1. Those apps skip a format 2
   file instead. The cost: a card from a newer camera, or recipes Studio sends, are not read by v1.11.1 or earlier —
   protocol 5 is how Studio knows a camera reads them.
-- Format 4 exists for the colour mixer and tone points, which the camera writes into its 3D LUT (`LutMix`, `rlisp lutmix`,
-  docs/A6000_3D_LUT.md): format 3's keys plus the `mixer-*` and `tone-*` ones, written only when not 0. A recipe with one is
+- Format 4 exists for what the camera writes into its 3D LUT (`LutLook`, `rlisp lutmix`, docs/A6000_3D_LUT.md): format 3's
+  keys plus `mixer-*`, `tone-*`, `grade-*` and `lut*`, each written only when not at its default. The file holds the
+  sliders and the cube's own table, never the composed one, so they stay editable. A grade without any saturation or
+  luminance does nothing and is dropped; a cube is kept at strength 0. The grade and the cube have no chips yet: they
+  only come from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
   written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
-  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A QR code cannot carry a mixer yet. The mixer is applied the moment
+  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A QR code cannot carry any of it yet. The look is applied the moment
   a chip changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
 - Format 3 exists for the picture profile: an older app, or a Studio that predates it, would read a profile recipe's
   Creative Style keys and drop the rest — another look under the same name. They skip a format 3 file instead, and a
@@ -645,8 +658,8 @@ It began as *Photo Studio Link*, a separate PMCA app speaking protocol 1; moving
 2, which adds the JPEGs and the recipe files. Protocol 3 adds one request, `PUT` of a custom recipe file, and
 changes nothing else; protocol 4 adds `DELETE` of one; protocol 5 changes nothing on the wire but says the camera reads
 format 2 recipe files; protocol 6 likewise says it reads format 3 (a picture profile); protocol 7 lists and previews MP4 clips and changes
-nothing else on the wire; protocol 8 changes nothing on the wire but says the camera reads format 4 (a colour mixer or tone points). The phone app takes photos from any of them, clips from 7 on, sends recipes from 5 on (it writes format 2, which 3 and 4 take but skip), a recipe with a picture profile
-from 6 on, a recipe with a colour mixer or tone points from 8 on, and deletes them from 4 on. A phone app that predates a protocol refuses the camera (*Update both*), so
+nothing else on the wire; protocol 8 changes nothing on the wire but says the camera reads format 4 (a colour mixer, tone points, grading or a cube). The phone app takes photos from any of them, clips from 7 on, sends recipes from 5 on (it writes format 2, which 3 and 4 take but skip), a recipe with a picture profile
+from 6 on, a format 4 recipe from 8 on, and deletes them from 4 on. A phone app that predates a protocol refuses the camera (*Update both*), so
 Studio ships the new number first.
 
 **Hold MENU → Sync recipes** is the same hotspot and the same server under its own title, with the phone's other way
@@ -967,6 +980,9 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `KeyProbeCameraTest` | the key probe against test doubles of Sony's `ScalarInput`, `KeyStatus` and `ScalarProperties` (`test/com/sony/scalar/sysutil/`, shaped like the OpenMemories-Framework stubs): the reflection finds the real signatures, only `valid == 1` is a key, only `status == 1` is a press. The doubles throw for anything a test did not set up, which is how the "off the camera" answers stay null |
 | `FavoritesTest` | the favorites list — stored by name, unknown names dropped, marking order kept, toggle, the highlight after a removal, custom recipes as `custom:<name>` kept while their card is out — and the browser's group order: All, Favorites, Custom with its New row, the brands; the wheel looping through the group last picked from, stored by name, falling back to all when that group is empty |
 | `RecipeFormatsTest` | the file's versions: numbered 1, 2, 3 … with the newest written, every writer read back by its own reader, each file read by the version it names (a stand-in version 3 beside formats 1 and 2), format 2's family line (missing, another family, exact spelling), unknown versions skipped whole, the shared envelope |
+| `LutMixTest`, `LutLookTest` | the 3D LUT look: the mixer's table as it was before cube and grade joined it, each grading range, blending, balance and tint, the order of the steps, the lines (every bad value by its key), `look.txt` and its versions |
+| `LutLookGoldenTest` | `test/fixtures/lutlook-golden.txt`: composed tables Recipe Lab Studio checks itself against (`RECIPELAB_WRITE_GOLDEN=1` writes it; copy it to Studio) |
+| `LutRecipeTest` | the look in a recipe file (`recipe-lut-mixed.yml` and `recipe-lut-largest.yml`, shared with Studio the same way), and staged: the rows and the cube beside them |
 | `CardLogTest` | the log's 8.3 names and folder, appending and creating the folders, the roll-over (one old file, never the diff), the line format, the refused-write, written-slots and dropped-preview lines |
 | `CustomRecipesTest` | the recipe file: every built-in look survives a round trip, hand-edited files (BOM, CRLF, case, comments, unknown keys) still read, a newer format or any out-of-range value skips the file with the reason, names and default names, file names, and save / edit / rename / delete / load against a temporary folder |
 | `LibraryTest` | one index over the table and the custom recipes: the wheel walks into them and wraps, the panel counts them in the total |

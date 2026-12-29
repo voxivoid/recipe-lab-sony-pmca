@@ -400,6 +400,7 @@ class LutLookTest {
         String newer = "format: 2\nmixer-red-hue: 5\n";
         assertTrue(LutLook.newerFile(newer));
         assertNull(LutLook.fromFile(newer));
+        assertTrue(LutLook.newerFile("# a newer layout\r\nformat: 12\r\nlayers:\r\n  - cube\r\n"), "even one this app cannot take apart");
     }
 
     @Test void aDamagedStoredLookIsNoLookAndNotANewerOne() {

@@ -21,7 +21,7 @@ class ParamsWritesTest {
 
     @Test void nothingToWriteWhenTheStagedValuesAreTheStoredOnes() {
         int[] cur = factoryRows();
-        assertEquals(0, dirtyRows(cur, cur.clone(), 0));
+        assertEquals(0, dirtyRows(cur, null, cur.clone(), null, 0));
         assertTrue(writes(cur, cur.clone(), 0).isEmpty());
         // the Factory recipe on a factory camera is the same thing
         assertTrue(writesFromFactory("FACTORY (ST)", Q_FINE).isEmpty());
@@ -88,7 +88,7 @@ class ParamsWritesTest {
     @Test void qualityCountsAsOneValueHoweverManyBytesItTakes() {
         int[] cur = factoryRows(), edit = cur.clone();
         edit[R_QUAL] = Q_RAWJPG;
-        assertEquals(1, dirtyRows(cur, edit, 0));
+        assertEquals(1, dirtyRows(cur, null, edit, null, 0));
         assertEquals(Arrays.asList(w(ID_QFMT, 2), w(ID_QFMT2, 2), w(ID_QJPG, 1), w(ID_QJPG2, 1)), writes(cur, edit, 0));
     }
 
@@ -170,7 +170,7 @@ class ParamsWritesTest {
             int[] back = load(store);
             assertArrayEquals(edit, back, Recipes.ALL[i].name + " after " + (i > 0 ? Recipes.ALL[i - 1].name : "factory"));
             // and a second ENTER has nothing left to do
-            assertEquals(0, dirtyRows(back, edit, storedSub(store, edit)), Recipes.ALL[i].name + " still dirty after storing");
+            assertEquals(0, dirtyRows(back, null, edit, null, storedSub(store, edit)), Recipes.ALL[i].name + " still dirty after storing");
         }
         // back at the factory look -- except the colour temperature on the dial, which an AWB recipe leaves as the
         // last kelvin recipe set it (Classic Cinema, 6000K); the Factory recipe says "auto", not "5500K"

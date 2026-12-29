@@ -86,10 +86,10 @@ class CardLogTest {
 
     @Test void theStateNamesEveryRowButTheRecipe() {
         int[] rows = new int[Params.ROW_NAME.length]; rows[1] = 3; rows[2] = -1;
-        String st = CardLog.state(rows);
+        String st = CardLog.state(rows, null);
         assertTrue(st.startsWith("STYLE=3 SAT=-1 CON=0"), st);
         assertFalse(st.contains("RECIPE"), st);
-        assertEquals(Params.ROW_NAME.length - 2, st.split(" ").length);
+        assertEquals(Params.ROW_NAME.length - 3, st.split(" ").length);
         assertFalse(st.contains("LOOK"), st);
     }
 

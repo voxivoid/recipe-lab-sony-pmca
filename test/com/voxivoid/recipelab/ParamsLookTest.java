@@ -29,45 +29,45 @@ class ParamsLookTest {
 
     @Test void theSameLookIgnoresQualityAndRowsTheLookDoesNotShow() {
         int[] a = staged(recipe("Velvia"), factoryRows(), Q_FINE), b = a.clone();
-        assertTrue(sameLook(a, b));
+        assertTrue(sameLook(a, null, b, null));
         b[R_QUAL] = Q_RAW;
-        assertTrue(sameLook(a, b), "quality is no part of a look");
+        assertTrue(sameLook(a, null, b, null), "quality is no part of a look");
         b[R_KELVIN] = 32;
-        assertTrue(sameLook(a, b), "the kelvin row is hidden in auto white balance");
+        assertTrue(sameLook(a, null, b, null), "the kelvin row is hidden in auto white balance");
         b[R_SUB] = 2;
-        assertTrue(sameLook(a, b), "and the sub-setting without an effect");
+        assertTrue(sameLook(a, null, b, null), "and the sub-setting without an effect");
         b[R_SAT] = a[R_SAT] - 1;
-        assertFalse(sameLook(a, b), "a value the camera would show differently");
+        assertFalse(sameLook(a, null, b, null), "a value the camera would show differently");
     }
 
     @Test void kelvinAndSubCountWhenTheLookUsesThem() {
         int[] a = staged(recipe("Cinestill 800T"), factoryRows(), Q_FINE), b = a.clone();
         b[R_KELVIN] = a[R_KELVIN] + 1;
-        assertFalse(sameLook(a, b), "kelvin mode: the kelvin row is the look");
+        assertFalse(sameLook(a, null, b, null), "kelvin mode: the kelvin row is the look");
         int[] e = staged(recipe("Sony SH (soft high-key)"), factoryRows(), Q_FINE), f = e.clone();
         f[R_SUB] = (e[R_SUB] + 1) % 3;
-        assertFalse(sameLook(e, f), "an effect's option is the look");
+        assertFalse(sameLook(e, null, f, null), "an effect's option is the look");
     }
 
     @Test void anAppliedEditIsNotTheRecipeButIsWhatTheCameraHolds() {
         Recipes.Recipe velvia = recipe("Velvia");
         int[] applied = staged(velvia, factoryRows(), Q_FINE);
         applied[R_SAT] = 1;
-        assertTrue(differsFromRecipe(velvia, applied), "EDITED");
+        assertTrue(differsFromRecipe(velvia, applied, null), "EDITED");
         int[] cameraAfterRestart = rowsFrom(rowsText(applied));
-        assertTrue(sameLook(applied, cameraAfterRestart), "ACTIVE: the camera still holds it");
+        assertTrue(sameLook(applied, null, cameraAfterRestart, null), "ACTIVE: the camera still holds it");
     }
 
     @Test void anAppliedEditShowsOnlyOnItsRecipeWhileTheCameraHoldsIt() {
         int[] applied = staged(recipe("Velvia"), factoryRows(), Q_FINE);
         applied[R_SAT] = 1;
         int[] camera = applied.clone();
-        assertTrue(showsAppliedEdit("Velvia", applied, "Velvia", camera), "back on Velvia: ACTIVE EDITED");
-        assertFalse(showsAppliedEdit("Velvia", applied, "Provia", camera), "another recipe shows its own values");
+        assertTrue(showsAppliedEdit("Velvia", applied, null, "Velvia", camera, null), "back on Velvia: ACTIVE EDITED");
+        assertFalse(showsAppliedEdit("Velvia", applied, null, "Provia", camera, null), "another recipe shows its own values");
         camera[R_CON] = camera[R_CON] + 1;
-        assertFalse(showsAppliedEdit("Velvia", applied, "Velvia", camera), "the camera changed since: the recipe as before");
-        assertFalse(showsAppliedEdit(null, applied, "Velvia", applied), "nothing applied");
-        assertFalse(showsAppliedEdit("Velvia", null, "Velvia", applied), "a stored look this build cannot read");
+        assertFalse(showsAppliedEdit("Velvia", applied, null, "Velvia", camera, null), "the camera changed since: the recipe as before");
+        assertFalse(showsAppliedEdit(null, applied, null, "Velvia", applied, null), "nothing applied");
+        assertFalse(showsAppliedEdit("Velvia", null, null, "Velvia", applied, null), "a stored look this build cannot read");
     }
 
     // ------------------------------------------------------------ the picture profile rows
@@ -88,7 +88,7 @@ class ParamsLookTest {
         e[R_GAMMA] = IspProfiles.SLOG2; e[R_CSAT] = 4;
         assertTrue(rowDirty(R_GAMMA, cur, e, 0));
         assertTrue(rowDirty(R_CSAT, cur, e, 0));
-        assertEquals(2, dirtyRows(cur, e, 0));
+        assertEquals(2, dirtyRows(cur, null, e, null, 0));
         assertTrue(writes(cur, e, 0).isEmpty(), "the image processor's, not the store's");
     }
 
@@ -106,12 +106,12 @@ class ParamsLookTest {
     @Test void theSameLookIgnoresProfileRowsThatDoNothing() {
         int[] a = factoryRows(), b = a.clone();
         b[R_PHASE] = 3;
-        assertTrue(sameLook(a, b), "no profile: the adjustments are not the look");
+        assertTrue(sameLook(a, null, b, null), "no profile: the adjustments are not the look");
         a[R_GAMMA] = b[R_GAMMA] = IspProfiles.SLOG3;
-        assertFalse(sameLook(a, b));
+        assertFalse(sameLook(a, null, b, null));
         b[R_PHASE] = 0; b[R_KSLOPE] = 2;
-        assertTrue(sameLook(a, b), "a slope with no knee");
-        assertTrue(differsFromRecipe(recipe("S-Log3"), withPhase(recipe("S-Log3"), 1)));
+        assertTrue(sameLook(a, null, b, null), "a slope with no knee");
+        assertTrue(differsFromRecipe(recipe("S-Log3"), withPhase(recipe("S-Log3"), 1), null));
     }
 
     private static int[] withPhase(Recipes.Recipe r, int phase) {
@@ -154,11 +154,11 @@ class ParamsLookTest {
         int[] e = factoryRows();
         Params.stage(recipe("S-Log3"), e);
         e[R_BLACK] = 5; e[R_KSLOPE] = 4;                           // the slope does nothing without a knee
-        Recipes.Recipe r = CustomRecipes.recipe("Mine", e);
+        Recipes.Recipe r = CustomRecipes.recipe("Mine", e, null);
         assertEquals(new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3, 5, 0, IspProfiles.MIDDLE, IspProfiles.KNEE_OFF, 0, 0, 0, 0), r.look);
         assertEquals(0, r.look.slope, "kept as the neutral value");
         assertNull(CustomRecipes.problem(r));
-        assertNull(CustomRecipes.recipe("Plain", factoryRows()).look);
+        assertNull(CustomRecipes.recipe("Plain", factoryRows(), null).look);
     }
 }
 

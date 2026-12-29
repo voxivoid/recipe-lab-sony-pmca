@@ -44,7 +44,7 @@ class ParamsHudTest {
 
     @Test void miniPillOfACustomRecipe() {
         int[] cur = factoryRows();
-        Recipes.Recipe mine = CustomRecipes.recipe("Golden Hour", cur);
+        Recipes.Recipe mine = CustomRecipes.recipe("Golden Hour", cur, null);
         assertEquals("Golden Hour   2 / 5   · active", miniLine(mine, "2 / 5", cur, cur, false));
     }
 

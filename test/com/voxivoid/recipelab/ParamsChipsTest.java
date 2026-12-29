@@ -108,11 +108,11 @@ class ParamsChipsTest {
         int[] cur = factoryRows(); cur[R_QUAL] = Q_FINE; int[] e = cur.clone();
         step(e, R_LOOK, +1, Q_FINE);
         assertTrue(rowDirty(R_LOOK, cur, e, 0));
-        assertEquals(1, dirtyRows(cur, e, 0), "EFFECT is the one change; LOOK only shows it");
+        assertEquals(1, dirtyRows(cur, null, e, null, 0), "EFFECT is the one change; LOOK only shows it");
         for (Write w : writes(cur, e, 0)) assertNotEquals(0, w.id, "no write for LOOK");
         step(e, R_LOOK, +1, Q_FINE);
         assertFalse(rowDirty(R_LOOK, cur, e, 0));
-        assertTrue(sameLook(cur, e), "the effect LOOK remembers is not part of the look");
+        assertTrue(sameLook(cur, null, e, null), "the effect LOOK remembers is not part of the look");
     }
 
     @Test void separatorsSetTheGroupsApart() {

@@ -233,7 +233,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `menu_read_qr_detail` | Adds a recipe from a QR code on a phone or another camera | App menu row detail | menu detail |  |
 | `qr_share_hint` | Scan with a phone camera to add it in Recipe Lab Studio, or with Read Recipe QR Code on another camera | Text beside the full-screen QR code (narrow column ~175 dp, wraps) | ≤ ~150 chars | Names two other labels: the app *Recipe Lab Studio* (brand, keep) and menu_read_qr (use your translation). |
 | `qr_share_failed` | %1$s cannot be shared: %2$s | toast | toast | %1$s recipe name, %2$s reason. |
-| `qr_share_mixer` | Recipes with a colour mixer cannot be shared as a QR code yet | toast | toast | Shown instead of the QR code for a recipe with a colour mixer. |
+| `qr_share_mixer` | Recipes with a colour mixer, grading or LUT cannot be shared as a QR code yet | toast | toast | Shown instead of the QR code for a recipe with one of them. Grading: colour grading (tints for shadows, midtones, highlights); LUT stays LUT. |
 | `qr_scan_title` | Read Recipe QR Code | Scanner screen title (16 dp bold, one line, not cut); also the spinner title | ≤ ~40 chars | Same text as menu_read_qr — keep identical. |
 | `qr_scan_live` | Point the camera at the code. Half-press to focus. | Scanner body under the frame (wraps) | ≤ ~100 chars | 'Half-press' = pressing the shutter button half-way (autofocus) — use the usual photography term. |
 | `qr_scan_shutter` | Point the camera at the code and press the shutter. | Scanner body on bodies without live scanning | ≤ ~100 chars |  |
@@ -414,6 +414,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `lut_test_stopped` | Colour mixer test stopped | toast | toast |  |
 | `lut_test_newer` | A colour mixer test from a newer Recipe Lab is waiting — update the app | toast | toast |  |
 | `lut_test_no_preview` | No live view — the colour mixer test needs the camera | toast | toast |  |
+| `lut_look_newer` | The stored colour look is from a newer Recipe Lab — update the app | toast on opening | toast | The colour mixer, grading and LUT values kept on the memory card were written by a newer version of this app. |
 | `button_yes` | Yes | Answer to a colour mixer test question | pill |  |
 | `button_no` | No | Answer to a colour mixer test question | pill |  |
 | `button_ok` | OK | Closes the end of the colour mixer test | pill |  |
@@ -496,6 +497,8 @@ The small label over each chip in the bottom panel (9 sp), and the setting's nam
 
 The colour mixer's rows (`row_red_hue` … `row_magenta_lum`, `row_blacks` … `row_whites`) stay in English in every table
 (RED HUE, RED SAT, RED LUM, …, BLACKS, SHADOWS, MIDTONES, HIGHLIGHTS, WHITES): they are canonical names, like the gammas (`LutMix`).
+So do the grading rows (`row_shadows_hue` … `row_global_lum`, `row_blending`, `row_balance`; `LutGrade`) and the .cube look's
+strength (`row_lut`); none of them is on screen yet.
 
 ### Creative Styles (`style_*`)
 

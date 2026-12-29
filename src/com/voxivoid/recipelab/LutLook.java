@@ -3,6 +3,8 @@ package com.voxivoid.recipelab;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Everything of a recipe that goes into the camera's 3D LUT: a .cube look as Studio fitted it to the camera's table, the
@@ -196,12 +198,13 @@ final class LutLook {
 
     String fileText() { return "format: " + FILE_FORMAT + "\n" + lines(); }
 
-    /** the format of a look.txt; 0 when it cannot be told */
+    private static final Pattern FORMAT_LINE = Pattern.compile("(?m)^format:(?:[ \\t]+(\\d{1,4})[ \\t]*\\r?$)?");
+
+    /** the format of a look.txt, whatever the rest of it looks like, as a newer one may; 0 when it cannot be told */
     static int fileFormat(String text) {
-        Map<String, String> kv = new HashMap<String, String>();
-        if (text == null || RecipeFormats.keys(text, kv) != null) return 0;
-        String f = kv.get("format");
-        return f == null ? 1 : f.matches("\\d{1,4}") ? Integer.parseInt(f) : 0;
+        if (text == null) return 0;
+        Matcher m = FORMAT_LINE.matcher(text);
+        return !m.find() ? 1 : m.group(1) == null ? 0 : Integer.parseInt(m.group(1));
     }
 
     /** whether a newer app wrote it: not read, and never written over */
@@ -209,9 +212,8 @@ final class LutLook {
 
     /** the look {@link #fileText} wrote; null for no file, a damaged one or a newer one */
     static LutLook fromFile(String text) {
-        if (fileFormat(text) != 1) return null;
         Map<String, String> kv = new HashMap<String, String>();
-        RecipeFormats.keys(text, kv);
+        if (fileFormat(text) != 1 || RecipeFormats.keys(text, kv) != null) return null;
         try { return read(kv); } catch (BadValue e) { return null; }
     }
 

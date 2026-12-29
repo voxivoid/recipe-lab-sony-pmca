@@ -99,11 +99,11 @@ class LutMixTest {
     @Test void theRowsAreTheMixInOrder() {
         int[] rows = new int[Params.N];
         int[] m = zero(); m[0] = 5; m[28] = -3;
-        Params.putMix(m, rows);
+        assertNull(Params.putLut(LutLook.ofMix(m), rows), "a mix alone brings no cube");
         assertEquals(5, rows[Params.R_MIX0]);
         assertEquals(-3, rows[Params.R_TONE0 + LutMix.TONE - 1]);
         assertEquals(Params.R_MIXEND, Params.R_TONE0 + LutMix.TONE - 1);
-        assertArrayEquals(m, Params.mixOf(rows));
+        assertArrayEquals(m, Params.lut(rows, null).mix());
         assertEquals(LutMix.max(0), Params.ROW_MAX[Params.R_MIX0]);
         assertEquals(-LutMix.max(1), Params.ROW_MIN[Params.R_MIX0 + 1]);
     }
@@ -127,7 +127,7 @@ class LutMixTest {
 
     // ---- format 4: the mixer in a recipe file
     private static Recipes.Recipe withMix(int[] mix, IspProfiles.Look look) {
-        return new Recipes.Recipe(Recipes.CUSTOM, "Mixed", 1, 0, 0, 0, Params.WB_AUTO, 0, 0, 0, 0, 0, Recipes.DRO_AUTO, 0, look, mix);
+        return new Recipes.Recipe(Recipes.CUSTOM, "Mixed", 1, 0, 0, 0, Params.WB_AUTO, 0, 0, 0, 0, 0, Recipes.DRO_AUTO, 0, look, mix == null ? null : LutLook.ofMix(mix));
     }
 
     @Test void aRecipeWithAMixerIsWrittenInFormat4AndReadsBack() {
@@ -142,7 +142,7 @@ class LutMixTest {
         assertFalse(file.contains("mixer-red"), "an entry at 0 is left out");
         CustomRecipes.Parsed p = RecipeFormats.parse(file, "x");
         assertNotNull(p.recipe, p.error);
-        assertArrayEquals(m, p.recipe.mix);
+        assertArrayEquals(m, p.recipe.lut.mix());
         assertEquals("Mixed", p.recipe.name);
     }
 
@@ -152,13 +152,13 @@ class LutMixTest {
         CustomRecipes.Parsed p = RecipeFormats.parse(RecipeFormats.write(r, null), "x");
         assertNotNull(p.recipe, p.error);
         assertEquals(r.look, p.recipe.look);
-        assertArrayEquals(m, p.recipe.mix);
+        assertArrayEquals(m, p.recipe.lut.mix());
     }
 
     @Test void recipesWithoutAMixerStayInTheOlderFormats() {
         assertEquals(2, RecipeFormats.writerFor(withMix(null, null)).version());
         assertEquals(3, RecipeFormats.writerFor(withMix(zero(), new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.CAMERA))).version(), "an all-0 mix is no mixer");
-        assertNull(withMix(zero(), null).mix);
+        assertNull(withMix(zero(), null).lut);
     }
 
     @Test void aMixerValueOutOfItsRangeSkipsTheFile() {
@@ -187,13 +187,13 @@ class LutMixTest {
         int[] m = zero(); m[2] = 9;
         int[] rows = new int[Params.N];
         Params.stage(withMix(m, null), rows);
-        assertArrayEquals(m, Params.mixOf(rows));
+        assertArrayEquals(m, Params.lut(rows, null).mix());
         Params.stage(withMix(null, null), rows);
-        assertArrayEquals(zero(), Params.mixOf(rows));
-        assertFalse(Params.differsFromRecipe(withMix(null, null), rows));
+        assertArrayEquals(zero(), Params.lut(rows, null).mix());
+        assertFalse(Params.differsFromRecipe(withMix(null, null), rows, null));
         rows[Params.R_MIX0 + 1] = 4;
-        assertTrue(Params.differsFromRecipe(withMix(null, null), rows), "a staged mixer is an edit");
-        assertArrayEquals(Params.mixOf(rows), CustomRecipes.recipe("x", rows).mix, "and it is kept in a recipe made from the rows");
+        assertTrue(Params.differsFromRecipe(withMix(null, null), rows, null), "a staged mixer is an edit");
+        assertEquals(Params.lut(rows, null), CustomRecipes.recipe("x", rows, null).lut, "and it is kept in a recipe made from the rows");
     }
 
     @Test void aLinkCannotCarryAMixerYet() {

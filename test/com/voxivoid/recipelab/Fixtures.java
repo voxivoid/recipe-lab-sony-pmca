@@ -24,6 +24,7 @@ final class Fixtures {
         int[] r = new int[N];
         r[R_STYLE] = Recipes.STD; r[R_WBMODE] = WB_AUTO; r[R_KELVIN] = 55; r[R_DRO] = Recipes.DRO_AUTO; r[R_QUAL] = Q_FINE;
         Params.putLook(null, r);                                   // no picture profile
+        Params.putLut(null, r);                                    // and nothing in the 3D LUT
         return r;
     }
 
@@ -68,6 +69,7 @@ final class Fixtures {
         for (int i = R_GAMMA; i <= R_SCURVE; i++) if (store.containsKey(lookKey(i))) kept[i] = store.get(lookKey(i));
         IspProfiles.Look l = Params.look(kept);
         Params.putLook(l == null ? null : l.normal(), cur);
+        Params.putLut(null, cur);
         return cur;
     }
 

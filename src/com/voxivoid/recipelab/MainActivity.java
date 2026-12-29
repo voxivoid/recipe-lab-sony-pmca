@@ -143,10 +143,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int PREVIEW_SETTLE_MS = 150;
     private boolean previewPending;                            // previewSoon posted and not yet run
     // the colour mixer (LutMix): the staged rows go to the camera's 3D LUT through the root helper, a moment after the last step
-    private int[] lutLive;                                      // the mix the LUT holds, as far as the app knows; null: untouched
-    private int[] lutStored;                                    // the mix of the recipe last written (mix.txt): what leaving the app puts back
+    private LutLook lutLive;                                    // what the LUT holds, as far as the app knows; null: untouched
+    private LutLook lutStored;                                  // the look last written (LUT/look.txt): what leaving the app puts back
+    private boolean lutFileNewer;                               // look.txt is a newer app's: never written over
     private boolean lutRunning, lutQueued, lutForce;                     // the helper is running · the rows changed meanwhile
-    private int[] lutRunningMix, lutBefore;                     // the mix the running helper applies · what the LUT held before it
+    private LutLook lutRunningLook, lutBefore;                  // the look the running helper applies · what the LUT held before it
     private int lutPolls, lutResends;
     private String lutCmd;                                      // the running helper's command line, sent again when the shell dropped it
     private static final int LUT_SETTLE_MS = 300;
@@ -212,6 +213,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int wheelGroup = Favorites.ALL;          // the group the wheel loops through: where the last recipe was picked (issue #155)
     private int lastChip = 0;                         // chip to return to when leaving the recipe line
     private final int[] cur = new int[N], edit = new int[N];
+    private LutLook.Cube curCube, editCube;                     // the .cube look beside cur / edit (null: none): set wherever the rows of the 3D LUT are
     private boolean previewOk = false;
     private String previewErr = "";
     // the shareable log on the card (CardLog): the last preview line written, so a failure repeated per key press is logged once
@@ -363,7 +365,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lastMode = CardLog.param(origFlat, CardLog.MODE_KEY);
         String head = CardLog.header(KeyProbe.prop("model.name"), KeyProbe.firmware(), KeyProbe.prop("version.platform"), androidVersion(), versionName(), keysFound(), lastMode);
         log(CardLog.OPEN, head);
-        String state = CardLog.state(cur);
+        String state = CardLog.state(cur, curCube);
         if (!state.equals(prefs.getString("loggedState", null))) {
             log(CardLog.STATE, state);
             prefs.edit().putString("loggedState", state).commit();
@@ -399,7 +401,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                             CardLog.app(Recipes.displayName(library.get(recipe)), !dirty(), edited(), Lang.choiceCode(langChoice)
                                     + (langChoice == Lang.AUTO ? " (" + Lang.CODES[Lang.current()] + ")" : ""),
                                     library.customNames().size(), skipped, favs.size()),
-                            CardLog.state(cur), flat, probe == null ? null : new File(probe, "log"), ispReport(root),
+                            CardLog.state(cur, curCube), flat, probe == null ? null : new File(probe, "log"), ispReport(root),
                             new File(ispDir(), "log"), BootReceiver.dir() == null ? null : new File(BootReceiver.dir(), "log"),
                             BootReceiver.dir() == null ? null : new File(BootReceiver.dir(), "boot.log")));
             showToast(Lang.t("report_saved", CardLog.DIR + "/" + CardLog.REPORT), 8000);   // long enough to read the path
@@ -602,9 +604,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         holder.removeCallback(this);
         // leave the live parameters equal to what is STORED (not to the launch snapshot): the camera writes some live
         // values (exposure bias, WB fine-tune) straight back into the settings store, which would undo a fresh store
-        try { if (camera != null) { load(); System.arraycopy(cur, 0, edit, 0, N); applyPreview(); } } catch (Throwable t) {}
+        try { if (camera != null) { load(); editFromCur(); applyPreview(); } } catch (Throwable t) {}
         try {                                                    // the stored profile, not one being tried
-            System.arraycopy(cur, 0, edit, 0, N);
+            editFromCur();
             lutRestore();                                        // the stored mix, not one browsed to; before the profile loop takes the shell
             handler.removeCallbacks(ispApplySoon); handler.removeCallbacks(ispPoll);
             if (probeCmd != null) { handler.removeCallbacks(probePoll); probeCmd = null; writeReport(); }   // a report asked for is not lost
@@ -652,17 +654,25 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
         } catch (Throwable t) { showToast(Lang.t("status_read_failed", String.valueOf(t.getMessage())), 0); log(CardLog.FAIL, "read: " + t); }
         Params.putLook(ispStored, cur); Params.putLook(ispStored, edit);   // the store has no profile: the app keeps the stored one
-        if (lutStored == null) {                                 // the stored mix, kept on the card: the LUT holds it across power-off
-            int[] m = readMix();
-            lutStored = m != null ? m : new int[LutMix.COUNT];
-            if (lutLive == null && m != null) lutLive = m.clone();
+        if (lutStored == null) {                                 // the stored look, kept on the card: the LUT holds it across power-off
+            String s = null;
+            try { s = readSmall(new File(lutDir(), LutLook.FILE)); } catch (Throwable t) {}
+            LutLook l = LutLook.fromFile(s);
+            lutFileNewer = LutLook.newerFile(s);
+            lutStored = l != null ? l : LutLook.NONE;
+            if (lutLive == null && l != null) lutLive = l;
+            if (lutFileNewer) { log(CardLog.FAIL, LutLook.FILE + ": from a newer app, left alone"); showToast(Lang.t("lut_look_newer"), 6000); }
+            else if (l == null && (s != null || oldMixFile().exists())) lutForce = true;   // damaged, or a test build's: what the LUT holds is not known
         }
-        Params.putMix(lutStored, cur); Params.putMix(lutStored, edit);
+        curCube = Params.putLut(lutStored, cur); editCube = Params.putLut(lutStored, edit);
     }
+
+    /** the staged rows, and the cube beside them, are the stored ones again */
+    private void editFromCur() { System.arraycopy(cur, 0, edit, 0, N); editCube = curCube; }
 
     private void stageRecipe() {
         Recipes.Recipe r = library.get(recipe);
-        Params.stage(r, edit);
+        editCube = Params.stage(r, edit);
         edit[R_QUAL] = recipeQuality(r);
     }
 
@@ -694,7 +704,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean qualityChanges() { return edit[R_QUAL] != cur[R_QUAL]; }
 
     private boolean rowDirty(int i) { return Params.rowDirty(i, cur, edit, i == R_SUB ? storedSub() : 0); }
-    private boolean dirty() { for (int i = 1; i < N; i++) if (rowDirty(i)) return true; return false; }
+    private boolean dirty() { return Params.dirtyRows(cur, curCube, edit, editCube, storedSub()) > 0; }
     private boolean rowVisible(int i) { return Params.rowVisible(i, edit); }
 
     private void writeAll() { writeAll(false); }
@@ -713,7 +723,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (!dirty()) { showToast(Lang.t("status_already_picked"), 2500); return; }
         previewSent = null;                                      // the store write may move the camera's parameters
         int storedSub = storedSub();
-        int n = Params.dirtyRows(cur, edit, storedSub);
+        int n = Params.dirtyRows(cur, curCube, edit, editCube, storedSub);
         List<Params.Write> ws = Params.writes(cur, edit, storedSub, perStyle);
         int[] attrs = attrsOf(ws);
         List<Integer> locked = Params.lockedFrom(ws, attrs);   // the slots backup protection would refuse (issue #19)
@@ -780,8 +790,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * them. Anything else written forgets it.
      */
     private void rememberAppliedEdit() {
-        if (edited()) prefs.edit().putString("appliedRecipe", Favorites.key(recipe, library)).putString("appliedRows", Params.rowsText(cur)).commit();
-        else prefs.edit().remove("appliedRecipe").remove("appliedRows").commit();
+        if (edited()) prefs.edit().putString("appliedRecipe", Favorites.key(recipe, library)).putString("appliedRows", Params.rowsText(cur))
+                .putString("appliedCube", curCube == null ? "" : curCube.text()).commit();
+        else prefs.edit().remove("appliedRecipe").remove("appliedRows").remove("appliedCube").commit();
     }
 
     /**
@@ -790,15 +801,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * on coming back to it with the wheel or the brand list; a camera changed since shows the recipe as before.
      */
     private void restoreAppliedEdit() {
-        if (Params.showsAppliedEdit(prefs.getString("appliedRecipe", null), Params.rowsFrom(prefs.getString("appliedRows", null)),
-                Favorites.key(recipe, library), cur)) System.arraycopy(cur, 0, edit, 0, N);
+        if (Params.showsAppliedEdit(prefs.getString("appliedRecipe", null), Params.rowsFrom(prefs.getString("appliedRows", null)), LutLook.Cube.from(prefs.getString("appliedCube", null)),
+                Favorites.key(recipe, library), cur, curCube)) editFromCur();
     }
 
     /** a recipe to look at — the wheel, the brand list, a neighbour: staged, with its applied edits when the camera holds them */
     private void showRecipe() { stageRecipe(); restoreAppliedEdit(); }
 
     /** selecting another recipe in the brand list lets go of the applied edits: coming back shows the recipe's own values */
-    private void forgetAppliedEdit() { prefs.edit().remove("appliedRecipe").remove("appliedRows").commit(); }
+    private void forgetAppliedEdit() { prefs.edit().remove("appliedRecipe").remove("appliedRows").remove("appliedCube").commit(); }
 
     // ------------------------------------------------------------ the questions: quality, reset, and the custom recipe ones
     private void openPrompt(int kind, int sel) { promptOpen = true; promptKind = kind; promptSel = sel; renderPrompt(); }
@@ -1106,12 +1117,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         ispStored = l == null ? null : l.normal();
         prefs.edit().putString("ispLook", Params.lookText(ispStored)).commit();
         persistLook(ispStored);                                  // the SD card copy the boot receiver reads
-        lutStored = Params.mixOf(edit);                          // the mixer too: a mix only browsed to is not kept
+        lutStored = Params.lut(edit, editCube);                  // the 3D LUT too: a look only browsed to is not kept
+        if (lutFileNewer) return;
         try {
             File d = lutDir(); d.mkdirs();
-            FileOutputStream o = new FileOutputStream(new File(d, "mix.txt"));
-            try { o.write(LutMix.text(lutStored).getBytes()); } finally { o.close(); }
-        } catch (Throwable t) { log(CardLog.FAIL, "mix.txt: " + t); }
+            FileOutputStream o = new FileOutputStream(new File(d, LutLook.FILE));
+            try { o.write(lutStored.fileText().getBytes("US-ASCII")); } finally { o.close(); }
+            oldMixFile().delete();
+        } catch (Throwable t) { log(CardLog.FAIL, LutLook.FILE + ": " + t); }
     }
 
     /**
@@ -1222,31 +1235,29 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (lutQueued) { lutQueued = false; lutSync(true); }
     }
 
-    // ------------------------------------------------------------ colour mixer: the root helper writes the 3D LUT (LutMix)
+    // ------------------------------------------------------------ the 3D LUT: the root helper writes the staged cube, mixer, tone and grade (LutLook)
 
-    /** where the helper keeps the camera's own table (orig0.bin, which must survive a power cycle) and reads the mix from */
+    /** where the helper keeps the camera's own table (orig0.bin, which must survive a power cycle) and reads the table to add from */
     private File lutDir() {
         File isp = BootReceiver.dir();
         return isp != null ? new File(isp.getParentFile(), "LUT") : new File(getFilesDir(), "lut");
     }
 
-    /** the mix the card remembers, or null */
-    private int[] readMix() {
-        try { return LutMix.parse(readSmall(new File(lutDir(), "mix.txt"))); } catch (Throwable t) { return null; }
-    }
+    /** where test builds kept the mix before look.txt */
+    private File oldMixFile() { return new File(lutDir(), "mix.txt"); }
 
-    /** brings the LUT to the staged mixer rows, like ispSync does for the profile; {@code now} false waits for the steps to stop */
+    /** brings the LUT to the staged look, like ispSync does for the profile; {@code now} false waits for the steps to stop */
     private void lutSync(boolean now) {
         handler.removeCallbacks(lutApplySoon);
         if (lutTest != null) return;                             // the test owns the LUT until it ends, which syncs again
-        int[] want = Params.mixOf(edit), have = lutLive != null ? lutLive : new int[LutMix.COUNT];
-        if (!lutForce && java.util.Arrays.equals(want, have)) return;
+        LutLook want = Params.lut(edit, editCube), have = lutLive != null ? lutLive : LutLook.NONE;
+        if (!lutForce && want.equals(have)) return;
         if (!now) { handler.postDelayed(lutApplySoon, LUT_SETTLE_MS); return; }
         if (lutRunning || ispRunning || probeCmd != null || lutTestBusy) { lutQueued = true; return; }   // the shell runs one command at a time
         lutApply(want);
     }
 
-    private void lutApply(int[] want) {
+    private void lutApply(LutLook want) {
         lutForce = false;
         File dir = lutDir(), log = new File(dir, "log");
         String helper = getApplicationInfo().nativeLibraryDir + "/librlisp.so";
@@ -1256,7 +1267,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
             writeBody(dir);
             FileOutputStream o = new FileOutputStream(new File(dir, "lut.bin"));
-            try { o.write(LutMix.delta(want)); } finally { o.close(); }
+            try { o.write(want.delta()); } finally { o.close(); }
             log.delete();
             NativeShell.exec(cmd);
         } catch (Throwable t) {
@@ -1265,7 +1276,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             showToast(Lang.t("isp_error", String.valueOf(t.getMessage())), 0);
             return;
         }
-        lutRunning = true; lutRunningMix = want; lutBefore = lutLive; lutLive = want; lutPolls = 0; lutResends = 0; lutCmd = cmd;
+        lutRunning = true; lutRunningLook = want; lutBefore = lutLive; lutLive = want; lutPolls = 0; lutResends = 0; lutCmd = cmd;
         handler.postDelayed(lutPoll, ISP_POLL_MS);
     }
 
@@ -1282,20 +1293,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (IspProfiles.keepWaiting(text, lutPolls)) { handler.postDelayed(lutPoll, ISP_POLL_MS); return; }
         lutRunning = false;
         String line = IspProfiles.resultLine(text);
-        log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + LutMix.text(lutRunningMix) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
+        log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK) {
             lutLive = lutBefore;                                 // the picture did not take it: tried again at the next step
-            if (LutMix.neutral(lutRunningMix) && line != null && line.startsWith("LUT REFUSE")) lutLive = lutRunningMix;   // Reset on a body the mixer never touched: nothing to undo
+            if (lutRunningLook.neutral() && line != null && line.startsWith("LUT REFUSE")) lutLive = lutRunningLook;   // Reset on a body the mixer never touched: nothing to undo
             else if (!"LUT NOTRIGGER".equals(line)) {             // that one: live view not running, or a body that shows it after a power cycle
                 showToast(r == IspProfiles.R_PENDING ? Lang.t("isp_no_root") : Lang.t("isp_error", String.valueOf(line)), 5000);
-                lutLive = lutRunningMix;
+                lutLive = lutRunningLook;
             }
         }
         if (lutQueued) { lutQueued = false; lutSync(true); }
     }
 
     /**
-     * Leaving the app: puts the LUT back to the stored mix when a browsed recipe's mix is on it. Waited for here, as the
+     * Leaving the app: puts the LUT back to the stored look when a browsed recipe's is on it. Waited for here, as the
      * app's pollers stop with it and the shell runs one command at a time: first any apply still running, then ours.
      */
     private void lutRestore() {
@@ -1303,8 +1314,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (lutTest != null) return;                             // the test's mix stays: a cold start may be its next step
         if (lutRunning) lutWait();
         lutRunning = false;
-        int[] want = lutStored != null ? lutStored : new int[LutMix.COUNT], have = lutLive != null ? lutLive : new int[LutMix.COUNT];
-        if (java.util.Arrays.equals(want, have)) return;
+        LutLook want = lutStored != null ? lutStored : LutLook.NONE, have = lutLive != null ? lutLive : LutLook.NONE;
+        if (want.equals(have)) return;
         lutApply(want);
         handler.removeCallbacks(lutPoll);
         if (lutRunning) lutWait();
@@ -1320,7 +1331,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             try { Thread.sleep(100); } catch (InterruptedException e) { break; }
         }
         int r = IspProfiles.result(text);
-        log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut on leaving " + LutMix.text(lutRunningMix) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
+        log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut on leaving " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK && !"LUT NOTRIGGER".equals(IspProfiles.resultLine(text))) lutLive = lutBefore;
     }
 
@@ -1460,7 +1471,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutTestStep();
     }
 
-    /** the test is over: the mixer goes back to the stored mix (on a body with a trigger now, at once) */
+    /** the test is over: the LUT goes back to the staged look (on a body with a trigger now, at once) */
     private void endLutTest() {
         boolean stopped = lutTest != null && lutTest.step == LutTest.ENDED && !lutTestReported;
         lutTest = null; lutTestBusy = false;
@@ -1469,7 +1480,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (promptOpen && promptKind == P_LUT) closePrompt();
         handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
         if (stopped) showToast(Lang.t("lut_test_stopped"), 4000);
-        lutLive = new int[LutMix.COUNT]; lutForce = true; lutSync(true);
+        lutLive = LutLook.NONE; lutForce = true; lutSync(true);
         render();
     }
 
@@ -1559,7 +1570,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (!f.exists()) return null;
         FileInputStream in = new FileInputStream(f);
         try {
-            byte[] b = new byte[4096]; int n = 0, r;
+            byte[] b = new byte[CustomRecipes.MAX_BYTES]; int n = 0, r;
             while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
             return new String(b, 0, n, "UTF-8");
         } finally { in.close(); }
@@ -1743,7 +1754,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void openShare() {
         Recipes.Recipe r = library.get(recipe);
         String link = RecipeShare.encode(r);
-        if (link == null && r.hasMix()) { showToast(Lang.t("qr_share_mixer"), 0); return; }
+        if (link == null && r.hasLut()) { showToast(Lang.t("qr_share_mixer"), 0); return; }
         if (link == null) { showToast(Lang.t("qr_share_failed", r.name, String.valueOf(CustomRecipes.problem(r))), 0); return; }
         QrCode code = QrCode.encodeText(link, QrCode.Ecc.MEDIUM);
         boolean[] m = new boolean[code.size * code.size];
@@ -2298,7 +2309,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void openName(int purpose) {
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return; }
         if (purpose != NAME_RENAME) {                           // nothing to name if the look is not one a file can hold
-            String bad = CustomRecipes.problem(CustomRecipes.recipe(CustomRecipes.UNTITLED, purpose == NAME_NEW ? cur : edit));
+            String bad = CustomRecipes.problem(purpose == NAME_NEW ? CustomRecipes.recipe(CustomRecipes.UNTITLED, cur, curCube) : CustomRecipes.recipe(CustomRecipes.UNTITLED, edit, editCube));
             if (bad != null) { showToast(Lang.t("custom_capture_failed", bad), 0); return; }
         }
         nameFor = purpose;
@@ -2343,17 +2354,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (bad != null) { nameEntry.setError(bad); renderName(); return; }
         closeName();
         switch (nameFor) {
-            case NAME_NEW: if (saveNew(name, cur)) rememberReopen(); break;   // the camera's own look: the one it holds
-            case NAME_COPY: focus = false; if (saveNew(name, edit)) writeAll(); break;   // the copy is the look now: stored too
+            case NAME_NEW: if (saveNew(name, cur, curCube)) rememberReopen(); break;   // the camera's own look: the one it holds
+            case NAME_COPY: focus = false; if (saveNew(name, edit, editCube)) writeAll(); break;   // the copy is the look now: stored too
             case NAME_RENAME: renameCustom(name); break;
         }
         render();
     }
 
-    /** keeps {@code rows} as a new custom recipe and highlights it; false when the card refused */
-    private boolean saveNew(String name, int[] rows) {
+    /** keeps {@code rows}, and the cube beside them, as a new custom recipe and highlights it; false when the card refused */
+    private boolean saveNew(String name, int[] rows, LutLook.Cube cube) {
         CustomRecipes.Entry e;
-        try { e = CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(name, rows), madeOn(), null); }
+        try { e = CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(name, rows, cube), madeOn(), null); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return false; }
         reloadCustoms();
         follow(name);
@@ -2366,7 +2377,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean saveInPlace() {
         CustomRecipes.Entry e = library.entry(recipe);
         if (cardDir == null) { showToast(Lang.t("custom_need_card"), 4000); return false; }
-        try { CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(e.recipe.name, edit), madeOn(), e.file); }
+        try { CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(e.recipe.name, edit, editCube), madeOn(), e.file); }
         catch (Throwable t) { log(CardLog.FAIL, "save " + e.recipe.name + ": " + t); showToast(Lang.t("custom_save_failed", String.valueOf(t.getMessage())), 0); return false; }
         reloadCustoms();
         showToast(Lang.t("custom_saved", e.recipe.name), 2500);
@@ -2412,7 +2423,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     /** the staged values are not the recipe's own: its edits, saved nowhere yet (the line under the name says so) */
-    private boolean edited() { return Params.differsFromRecipe(library.get(recipe), edit); }
+    private boolean edited() { return Params.differsFromRecipe(library.get(recipe), edit, editCube); }
 
     /** edits that would be lost by leaving the recipe: neither saved nor applied — after Apply the camera has them */
     private boolean editsAtRisk() { return edited() && dirty(); }
@@ -2676,7 +2687,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         recipe = Recipes.FACTORY; stageRecipe();
         wheelGroup = Favorites.ALL;                              // the wheel loops through All again, not the folder it was in
         prefs.edit().putString("wheelGroup", Favorites.wheelKey(wheelGroup)).commit();
-        Params.putMix(null, edit); lutForce = true;   // the colour mixer is part of what Reset undoes: the camera's own LUT again, even when the app thinks it already is
+        lutForce = true;                                         // the 3D LUT is part of what Reset undoes: the camera's own LUT again, even when the app thinks it already is
         applyPreview(); lutSync(true); render();
         writeAll();
     }

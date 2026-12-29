@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * build does not know is skipped as a whole, never half-read: it ends up in the camera's settings store.
  *
  * <h3>Writing</h3>
- * The app writes a recipe with a colour mixer in the newest version ({@link #current}), one with only a picture profile in
+ * The app writes a recipe with a colour mixer, grade or cube in the newest version ({@link #current}), one with only a picture profile in
  * format 3, and every other recipe in format 2 ({@link #writerFor}). The older writers stay, with their readers.
  *
  * <h3>Adding a version</h3>
@@ -37,10 +37,10 @@ final class RecipeFormats {
     static RecipeFormat current() { return ALL[ALL.length - 1]; }
 
     /**
-     * The version a recipe is written in: format 4 for one with a colour mixer, 3 for one with only a picture profile, 2 for
+     * The version a recipe is written in: format 4 for one with a colour mixer, tone, grade or cube, 3 for one with only a picture profile, 2 for
      * one with neither, so a recipe that needs nothing new stays readable by apps and Studio versions that predate it.
      */
-    static RecipeFormat writerFor(Recipes.Recipe r) { return r.hasMix() ? ALL[3] : r.hasProfile() ? ALL[2] : ALL[1]; }
+    static RecipeFormat writerFor(Recipes.Recipe r) { return r.hasLut() ? ALL[3] : r.hasProfile() ? ALL[2] : ALL[1]; }
 
     /** a recipe as a file, in {@link #writerFor its version} */
     static String write(Recipes.Recipe r, String madeOn) { return writerFor(r).write(r, madeOn); }
