@@ -267,6 +267,13 @@ class LutRecipeTest {
         assertEquals("+3", fmt(R_MIX0, 3, e));
     }
 
+    @Test void everyRowBelongsToItsPart() {
+        for (int r = 0; r < Params.ROW_MIN.length; r++) {
+            assertEquals(r >= Params.R_MIX0 && r < Params.R_MIX0 + LutMix.COUNT, Params.mixRow(r), "mix " + r);
+            assertEquals(r >= Params.R_GRADE0 && r < Params.R_GRADE0 + LutGrade.COUNT, Params.gradeRow(r), "grade " + r);
+        }
+    }
+
     @Test void theLogNamesTheCubeOnlyWhenThereIsOne() {
         int[] e = Fixtures.factoryRows();
         LutLook.Cube c = Params.putLut(mixedLook(), e);

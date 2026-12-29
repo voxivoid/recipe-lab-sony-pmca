@@ -262,10 +262,41 @@ class LutLookTest {
         assertNotEquals(l, new LutLook(m, g, cube("x"), 41));
     }
 
+    @Test void theSmallestValuesAreWrittenWithTheirSign() {
+        int[] m = new int[LutMix.COUNT]; m[0] = 1; m[1] = -1;
+        String text = new LutLook(m, grade(LutGrade.GLOBAL, 0, 1, 1), null, 100).lines();
+        assertTrue(text.contains("mixer-red-hue: +1 #"), text);
+        assertTrue(text.contains("mixer-red-saturation: -1 #"), text);
+        assertTrue(text.contains(LutGrade.key(LutGrade.index(LutGrade.GLOBAL, LutGrade.LUM)) + ": +1 #"), text);
+        assertTrue(text.contains(LutGrade.key(LutGrade.index(LutGrade.GLOBAL, LutGrade.SAT)) + ": 1 #"), text);
+    }
+
+    @Test void theOtherBase64AlphabetIsRefusedAnywhere() {
+        String s = LutLook.base64(new byte[LutModel.BYTES]);
+        for (int at : new int[] { 0, 1, s.length() - 1 }) for (char c : new char[] { '-', '_' })
+            assertNull(LutLook.unBase64(s.substring(0, at) + c + s.substring(at + 1)), c + " at " + at);
+    }
+
+    /** a cube can leave a node nearly grey: the mixer starts just above a chroma of 1 */
+    @Test void theMixerStartsAtAChromaOfOne() {
+        int[] m = new int[LutMix.COUNT];
+        for (int b = 0; b < LutMix.BANDS; b++) m[LutMix.index(b, LutMix.SAT)] = LutMix.SAT_MAX;
+        double[] below = { 100, 1, 0 }, above = { 100, 1.5, 0 };
+        LutMix.apply(below, m); LutMix.apply(above, m);
+        assertArrayEquals(new double[] { 100, 1, 0 }, below, 0);
+        assertTrue(Math.abs(above[1]) > 1.6, "" + above[1]);
+    }
+
     @Test void theProblemIsTheKeyOutOfRange() {
         assertNull(LutLook.NONE.problem());
         int[] m = new int[LutMix.COUNT]; m[4] = 21;
         assertEquals("mixer-orange-saturation", LutLook.ofMix(m).problem());
+        for (int i = 0; i < LutMix.COUNT; i++) {
+            m = new int[LutMix.COUNT]; m[i] = -LutMix.max(i);
+            assertNull(LutLook.ofMix(m).problem(), LutMix.key(i));
+            m[i]--;
+            assertEquals(LutMix.key(i), LutLook.ofMix(m).problem());
+        }
         for (int i = 0; i < LutGrade.COUNT; i++) for (int end = 0; end < 2; end++) {
             int[] g = grade(LutGrade.GLOBAL, 0, 0, 1);
             g[i] = end == 0 ? LutGrade.min(i) : LutGrade.max(i);
