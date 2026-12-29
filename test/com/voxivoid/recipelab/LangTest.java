@@ -49,7 +49,7 @@ class LangTest {
     /** the names English keeps as canonical data, which a translation must add under a key made from that data */
     static Set<String> canonicalKeys() {
         Set<String> k = new LinkedHashSet<String>();
-        for (String r : Params.ROW_NAME) k.add("row_" + Lang.slug(r));
+        for (int r = 0; r < Params.N; r++) if (!Params.mixRow(r) && !Params.gradeRow(r)) k.add("row_" + Lang.slug(Params.ROW_NAME[r]));   // those are named on their page (LutPage)
         for (int s = 0; s < Recipes.STYLE_NAMES.length; s++) if (Recipes.styleKnown(s)) k.add("style_" + Lang.slug(Recipes.STYLE_NAMES[s]));
         for (String pe : Recipes.PE_KEYS) k.add("effect_" + Lang.slug(pe));
         for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) { String[] v = Recipes.subValues(pe); if (v != null) for (String s : v) k.add("sub_" + Lang.slug(s)); }

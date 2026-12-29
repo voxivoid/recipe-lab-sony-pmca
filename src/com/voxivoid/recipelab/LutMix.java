@@ -27,6 +27,9 @@ final class LutMix {
     /** each band's hue on the colour wheel (HSV degrees) */
     private static final int[] WHEEL = { 0, 30, 60, 120, 180, 240, 270, 300 };
 
+    /** the same, for the colour the mixer page shows a band in */
+    static int wheel(int band) { return WHEEL[band]; }
+
     /** what one step of a row is worth: degrees of hue, percent of chroma, and units of Y */
     static final int HUE_MAX = 30, SAT_MAX = 20, LUM_MAX = 20, TONE_MAX = 20;
     static final double SAT_STEP = 0.04, LUM_STEP = 2.4, TONE_STEP = 3.0;

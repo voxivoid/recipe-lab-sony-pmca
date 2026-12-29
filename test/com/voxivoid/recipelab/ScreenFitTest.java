@@ -256,6 +256,10 @@ class ScreenFitTest {
         "dev_lut_test", "dev_lut_test_detail", "lut_test_title", "lut_test_intro", "lut_test_ask_changed", "lut_test_ask_back", "lut_test_slept",
         "lut_test_again", "lut_test_power", "lut_test_ask_power", "lut_test_power_restore", "lut_test_failed", "lut_test_done",
         "lut_test_start", "lut_test_stop", "button_yes", "button_no", "button_ok",
+        "action_color", "action_range", "action_setting", "action_default", "lut_unseen",
+        "lut_red", "lut_orange", "lut_yellow", "lut_green", "lut_aqua", "lut_blue", "lut_purple", "lut_magenta", "lut_tone",
+        "lut_hue", "lut_saturation", "lut_luminance", "lut_blacks", "lut_shadows", "lut_midtones", "lut_highlights", "lut_whites",
+        "lut_global", "lut_blending", "lut_balance",
     };
 
     // ------------------------------------------------------------ the legend, on every screen that has one
@@ -265,6 +269,7 @@ class ScreenFitTest {
             { Keys.H_BRANDS, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES_CUSTOM, (int) (W - 2 * PICK_PAD) },
             { Keys.H_MENU_TOP, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_SUB, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_TOP_VALUE, (int) (W - 2 * MENU_PAD) },
             { Keys.H_MENU_SUB_VALUE, (int) (W - 2 * MENU_PAD) }, { Keys.H_PAGE, (int) (W - 2 * MENU_PAD) }, { Keys.H_LOGGER, (int) (W - 2 * MENU_PAD) },
+            { Keys.H_MIXER, (int) PANEL_WIDTH }, { Keys.H_GRADING, (int) PANEL_WIDTH },
             { Keys.H_TRANSFER, (int) (W - 2 * MENU_PAD) }, { Keys.H_NAME, (int) (W - 2 * 16) }, { Keys.H_SHARE, (int) (W - 2 * QR_PAD) },
         };
         eachLanguage(new Runnable() { public void run() {
@@ -362,6 +367,15 @@ class ScreenFitTest {
                             edit[Params.R_PE] = pe; edit[Params.R_WBMODE] = wb;
                             try { values.add(Params.fmt(row, v, edit)); } catch (RuntimeException e) { /* a value no chip shows */ }
                         }
+                if (row == Params.R_STRENGTH) {                 // the longest name a cube may have, as MainActivity cuts it
+                    LutLook.Cube cube = new LutLook.Cube(new byte[LutModel.BYTES], "WWWWWWWWWWWWWWWWWWWWWWWW");
+                    assertEquals(CustomRecipes.NAME_MAX, cube.name.length());
+                    for (int v : new int[] { 0, 5, 100 }) {
+                        String s = Params.lutChip(cube, v, ScreenText.measure(lang, BOLD, CHIP_VALUE), LUT_CHIP);
+                        assertTrue(s.endsWith("… " + v + "%"), s);
+                        values.add(s);
+                    }
+                }
                 for (String v : values) {
                     float chip = Math.max(lw, w(BOLD, CHIP_VALUE, v)) + CHIP_PAD;
                     fit("chip", Params.ROW_NAME[row] + " = " + v, label + " / " + v, chip, CHIP_MAX);
@@ -369,6 +383,32 @@ class ScreenFitTest {
             }
         } });
         verdict("chips");
+    }
+
+    // ------------------------------------------------------------ the mixer and grading pages
+    @Test void thePagesOfThe3dLutFit() {
+        assertTrue(pageHeight(5) <= PAGE_MAX, "the tallest page leaves two thirds of the live view: " + pageHeight(5));
+        eachLanguage(new Runnable() { public void run() {
+            for (int kind = 0; kind < LutPage.KINDS; kind++) {
+                LutPage p = new LutPage(kind);
+                String note = Lang.t("lut_unseen");
+                fit("page header", "lut_unseen", p.title() + "  " + note, w(REGULAR, PAGE_SMALL, p.title()) + 12 + w(REGULAR, PAGE_SMALL, note), PANEL_WIDTH);
+                for (int t = 0; t < p.tabs(); t++) {
+                    fit("page tab", "kind " + kind + " tab " + t, p.tabName(t), w(REGULAR, PAGE_SMALL, p.tabName(t)), pageTabRoom(p.tabs()));
+                    for (int i = 0; i < p.items(); i++) {
+                        fit("page value name", "kind " + kind + " tab " + t, p.itemName(i), w(REGULAR, PAGE_LABEL, p.itemName(i)), PAGE_NAME_ROOM);
+                        for (int v : new int[] { Params.ROW_MIN[p.row(t, i)], Params.ROW_MAX[p.row(t, i)] }) {
+                            int[] edit = new int[Params.N];
+                            edit[p.row(t, i)] = v;
+                            fit("page value", Params.ROW_NAME[p.row(t, i)], p.value(i, edit), w(REGULAR, PAGE_LABEL, p.value(i, edit)), PAGE_VALUE_ROOM);
+                        }
+                    }
+                    p.key(Keys.K_RIGHT, new int[Params.N]);
+                }
+                lines("page legend", "kind " + kind, "", legendLines(lang, Keys.hints(p.legend(), new Keys.Caps(true)), PANEL_WIDTH), 1);
+            }
+        } });
+        verdict("3D LUT pages");
     }
 
     // ------------------------------------------------------------ the menus

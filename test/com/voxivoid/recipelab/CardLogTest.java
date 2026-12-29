@@ -89,7 +89,7 @@ class CardLogTest {
         String st = CardLog.state(rows, null);
         assertTrue(st.startsWith("STYLE=3 SAT=-1 CON=0"), st);
         assertFalse(st.contains("RECIPE"), st);
-        assertEquals(Params.ROW_NAME.length - 3, st.split(" ").length);
+        assertEquals(Params.ROW_NAME.length - 5, st.split(" ").length);
         assertFalse(st.contains("LOOK"), st);
     }
 

@@ -160,6 +160,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable lutTestPoll = new Runnable() { public void run() { lutTestCheck(); } };
     private final Runnable lutTestRetry = new Runnable() { public void run() { lutTestRun(); } };
     private final Runnable lutPoll = new Runnable() { public void run() { lutCheck(); } };
+    // the pages over live view that edit the 3D LUT's rows (LutPage), opened from the MIXER and GRADE chips; each keeps its place while the app is open
+    private final LutPage[] lutPages = new LutPage[LutPage.KINDS];
+    private LutPage page;                                       // the one that is open, else null
+    private LutPageView pageView;
+    private boolean lutUnseen;                                  // the last change did not reach live view (LUT NOTRIGGER): the page says so
     // the live-preview parameters last given to this camera object: a step that leaves them as they are (a profile chip)
     // costs no camera round trip. Null after the camera is opened again or the store is written
     private Map<String, String> previewSent;
@@ -260,13 +265,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         menu = (MenuView) findViewById(R.id.menu);
         keyboard = (KeyboardView) findViewById(R.id.keyboard);
         qr = (QrView) findViewById(R.id.qr);
+        pageView = (LutPageView) findViewById(R.id.lutpage);
         chips = (LinearLayout) findViewById(R.id.chips);
         buildChips();
         actionsRow = (LinearLayout) findViewById(R.id.actions);
         buildActions();
         applyLanguage();
         caps = KeyProbe.caps();
-        hints.setCaps(caps); picker.setCaps(caps);
+        hints.setCaps(caps); picker.setCaps(caps); pageView.setCaps(caps);
         SurfaceView sv = (SurfaceView) findViewById(R.id.surface);
         holder = sv.getHolder();
         holder.setType(SurfaceHolder.SURFACE_TYPE_PUSH_BUFFERS);
@@ -499,7 +505,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Lang.use(Lang.resolve(langChoice, l == null ? null : l.getLanguage(), l == null ? null : l.getCountry()));
         Typeface tf = UiFont.of(this, Lang.current());
         UiFont.apply(findViewById(android.R.id.content), tf);
-        picker.setTypeface(tf); prompt.setTypeface(tf); menu.setTypeface(tf); qr.setTypeface(tf); hints.setTypeface(tf); keyboard.setTypeface(tf); sponsor.setTypeface(tf);
+        picker.setTypeface(tf); prompt.setTypeface(tf); menu.setTypeface(tf); qr.setTypeface(tf); hints.setTypeface(tf); keyboard.setTypeface(tf); sponsor.setTypeface(tf); pageView.setTypeface(tf);
     }
 
     @Override
@@ -594,6 +600,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         stopTransfer();                                          // leaving the app stops Transfer to phone: hotspot off, auto power-off back
         closeMenu();
         closeName();
+        closePage();
         closeQr();
         if (promptOpen && promptKind >= P_DISCARD) { closePrompt(); afterDiscard = null; }   // about this recipe: the card is read again on the way back
         stopLogger();
@@ -703,9 +710,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private boolean qualityChanges() { return edit[R_QUAL] != cur[R_QUAL]; }
 
-    private boolean rowDirty(int i) { return Params.rowDirty(i, cur, edit, i == R_SUB ? storedSub() : 0); }
+    private boolean rowDirty(int i) { return i == R_STRENGTH ? Params.cubeDirty(cur, curCube, edit, editCube) : Params.rowDirty(i, cur, edit, i == R_SUB ? storedSub() : 0); }
     private boolean dirty() { return Params.dirtyRows(cur, curCube, edit, editCube, storedSub()) > 0; }
-    private boolean rowVisible(int i) { return Params.rowVisible(i, edit); }
+    private boolean rowVisible(int i) { return Params.rowVisible(i, edit, editCube); }
 
     private void writeAll() { writeAll(false); }
 
@@ -1251,7 +1258,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.removeCallbacks(lutApplySoon);
         if (lutTest != null) return;                             // the test owns the LUT until it ends, which syncs again
         LutLook want = Params.lut(edit, editCube), have = lutLive != null ? lutLive : LutLook.NONE;
-        if (!lutForce && want.equals(have)) return;
+        if (!lutForce && want.equals(have)) { lutUnseen = false; return; }
         if (!now) { handler.postDelayed(lutApplySoon, LUT_SETTLE_MS); return; }
         if (lutRunning || ispRunning || probeCmd != null || lutTestBusy) { lutQueued = true; return; }   // the shell runs one command at a time
         lutApply(want);
@@ -1293,6 +1300,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (IspProfiles.keepWaiting(text, lutPolls)) { handler.postDelayed(lutPoll, ISP_POLL_MS); return; }
         lutRunning = false;
         String line = IspProfiles.resultLine(text);
+        lutUnseen = "LUT NOTRIGGER".equals(line);
+        if (page != null) render();
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK) {
             lutLive = lutBefore;                                 // the picture did not take it: tried again at the next step
@@ -2481,14 +2490,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int to = Params.nextLine(line(), dir, actions().length > 0);
         if (row != 0) lastChip = row;
         if (to == LINE_RECIPE) { row = 0; onActions = false; }
-        else if (to == LINE_CHIPS) { row = Params.enterChips(lastChip, edit); onActions = false; }
-        else { row = Params.enterChips(lastChip, edit); onActions = true; actionSel = 0; }   // row stays off the recipe line
+        else if (to == LINE_CHIPS) { row = Params.enterChips(lastChip, edit, editCube); onActions = false; }
+        else { row = Params.enterChips(lastChip, edit, editCube); onActions = true; actionSel = 0; }   // row stays off the recipe line
         render();
     }
 
     /** the buttons went away (saved, restored, another recipe): the highlight goes back to the chips */
     private void settleActions(int count) {
-        if (onActions && count == 0) { onActions = false; row = Params.enterChips(lastChip, edit); }
+        if (onActions && count == 0) { onActions = false; row = Params.enterChips(lastChip, edit, editCube); }
         if (actionSel >= count) actionSel = Math.max(0, count - 1);
     }
 
@@ -2542,6 +2551,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Recipes.Recipe r = library.get(recipe);
         boolean dirty = dirty();
         String pos = Favorites.wheelPosition(wheelGroup, recipe, favs, library);
+        if (page != null) {                                          // over live view, in the panel's place
+            panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); sponsor.setVisibility(View.GONE);
+            pageView.set(page, edit, lutUnseen, overlay != OV_QUIET);
+            return;
+        }
+        if (row != 0 && !rowVisible(row)) { focus = false; row = Params.enterChips(row, edit, editCube); }   // another recipe under it, without that chip
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
         sponsor.setText(DevTools.sponsorLine());                     // the README's ask, small, over the live view
         sponsor.setVisibility(overlay == OV_FULL ? View.VISIBLE : View.GONE);   // Full only; No keys, Label and Hidden hide it
@@ -2579,13 +2594,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             for (int i : ORDER) {
                 chip[i].setVisibility(rowVisible(i) ? View.VISIBLE : View.GONE);
-                chipSep[i].setVisibility(Params.separatorBefore(i, edit) ? View.VISIBLE : View.GONE);
+                chipSep[i].setVisibility(Params.separatorBefore(i, edit, editCube) ? View.VISIBLE : View.GONE);
                 boolean sel = i == row && !onActions, ch = rowDirty(i), foc = sel && focus;
                 chip[i].setBackgroundResource(foc ? R.drawable.chip_sel : sel ? R.drawable.chip_hi : R.drawable.chip);
                 chipLabel[i].setText(Params.rowName(i));
                 chipLabel[i].setTextColor(foc ? INK : sel ? ACCENT : DIM);
                 chipValue[i].setTextColor(foc ? INK : ch ? ACCENT : WHITE);
-                chipValue[i].setText(Params.fmt(i, edit[i], edit));
+                chipValue[i].setText(i == R_STRENGTH ? lutChip(chipValue[i]) : Params.fmt(i, edit[i], edit));
             }
             if (row == 0) chipScroll.post(new Runnable() { public void run() { chipScroll.smoothScrollTo(0, 0); } });
             else {
@@ -2603,6 +2618,37 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } else {
             panel.setVisibility(View.GONE); mini.setVisibility(View.GONE);
         }
+    }
+
+    /** the LUT chip's text: a long name is cut, so the chip stays a third of the strip */
+    private String lutChip(final TextView v) {
+        return Params.lutChip(editCube, edit[R_STRENGTH], new TextFit.Width() {
+            public float of(String t, int start, int end) { return v.getPaint().measureText(t, start, end); }
+        }, dp(LUT_CHIP));
+    }
+    private static final int LUT_CHIP = 180;
+
+    // ------------------------------------------------------------ the mixer and grading pages (LutPage)
+    private void openPage(int kind) {
+        if (lutPages[kind] == null) lutPages[kind] = new LutPage(kind);
+        page = lutPages[kind];
+        focus = false;
+        pageView.setVisibility(View.VISIBLE);
+        render();
+    }
+
+    /** the caller draws the panel again */
+    private void closePage() { page = null; pageView.setVisibility(View.GONE); }
+
+    /** a key while a page is open; false for one that works as on the live screen: the shutter, half pressed or whole */
+    private boolean pageKey(int sc) {
+        switch (page.key(sc, edit)) {
+            case LutPage.PASS: return false;
+            case LutPage.BACK: if (isMenu(sc)) swallowMenuUp = true; closePage(); render(); return true;
+            case LutPage.CHANGED: previewLater(); render(); return true;   // live view follows once the wheel rests, as for a chip
+            case LutPage.MOVED: render(); return true;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------ input
@@ -2623,7 +2669,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void leave() { unlessEditsLost(new Runnable() { public void run() { finish(); } }); }
 
     /** LEFT/RIGHT inside the chip strip: next / previous visible chip, wrapping */
-    private void moveChip(int dir) { row = Params.nextChip(row, dir, edit); lastChip = row; render(); }
+    private void moveChip(int dir) { row = Params.nextChip(row, dir, edit, editCube); lastChip = row; render(); }
 
     private void setFocus(boolean f) { focus = f && row != 0 && !onButtons(); render(); }
 
@@ -2712,7 +2758,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (menuKeyHold.fire() != Keys.Hold.HOLD) return;
         swallowMenuUp = true;
         if (logging) { stopLogger(); showToast(Lang.t("status_logger_stopped", cardRoot() != null ? CardLog.path(CardLog.KEYS) : DevTools.KEY_LOG), 4000); return; }
-        if (running || promptOpen || menuOpen || nameOpen) return;
+        if (running || promptOpen || menuOpen || nameOpen || page != null) return;
         if (overlay == OV_BROWSER) { if (onCustomRow()) openPrompt(P_OPTIONS, CustomRecipes.OPT_DEFAULT); return; }
         if (menuHoldArms(overlay, focus)) openMenu(DevTools.LEVEL_APP);
     }
@@ -2723,7 +2769,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** trash held past HOLD_MS: ask to reset — unless the camera says the key is already up, and its release got lost */
     private void trashHoldFired() {
         if (trash.fire() != Keys.Hold.HOLD) return;
-        if (running || promptOpen || menuOpen || nameOpen) { trash.reset(); return; }
+        if (running || promptOpen || menuOpen || nameOpen || page != null) { trash.reset(); return; }
         if (!trashHoldActs(KeyProbe.isDown(trashScan))) { trash.reset(); trashPress(); return; }   // a press whose release never came
         if (overlay == OV_BROWSER) openBrowser(false);
         askReset();
@@ -2731,7 +2777,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** trash pressed and released before the hold: close the brand list, or step the panel full → label → hidden → full */
     private void trashPress() {
-        if (running || promptOpen || menuOpen || nameOpen) return;
+        if (running || promptOpen || menuOpen || nameOpen || page != null) return;
         if (overlay == OV_BROWSER) openBrowser(false); else cycleOverlay();
     }
 
@@ -2779,7 +2825,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case ENTER_PICK: pick(); break;
             default: {
                 if (onButtons()) { int[] acts = actions(); if (actionSel < acts.length) doAction(acts[actionSel]); break; }
-                setFocus(!focus); break;
+                if (LutPage.of(row) >= 0) openPage(LutPage.of(row)); else setFocus(!focus);
+                break;
             }
         }
     }
@@ -2804,6 +2851,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (qrOpen) return qrKey(sc);
         if (menuOpen && menuPage == PAGE_TRANSFER && transfer != null) return transferKey(sc, e.getRepeatCount());
         if (menuOpen) return menuKey(sc);
+        if (page != null && pageKey(sc)) return true;
+        if (page != null && keyCode == KeyEvent.KEYCODE_BACK) { closePage(); render(); return true; }
         if (sc == K_ENTER) { enterDown(e.getRepeatCount()); return true; }
         if (sc == K_AEL || sc == K_C1 || sc == K_DISP) return true;   // not bound on any screen (issue #18)
         if (overlay == OV_BROWSER && sc != K_PLAY) return browserKey(sc);
@@ -2858,6 +2907,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case K_FN: return true;
             case K_MENU: case K_SK1:
                 if (swallowMenuUp) { swallowMenuUp = false; return true; }
+                if (page != null) return true;                   // pressed before the page opened: not the press that leaves it
                 if (overlay == OV_BROWSER) { openBrowser(false); return true; }   // a short press on a custom recipe's row
                 leave(); return true;
             case K_S1: try { camera.cancelAutoFocus(); } catch (Throwable t) {} return true;

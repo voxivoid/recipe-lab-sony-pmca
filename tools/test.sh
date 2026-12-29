@@ -67,6 +67,7 @@ UNITS=(
   src/com/voxivoid/recipelab/LutMix.java
   src/com/voxivoid/recipelab/LutGrade.java
   src/com/voxivoid/recipelab/LutLook.java
+  src/com/voxivoid/recipelab/LutPage.java
   src/com/voxivoid/recipelab/LutTest.java
   src/com/voxivoid/recipelab/IspBodies.java
   src/com/voxivoid/recipelab/Keys.java

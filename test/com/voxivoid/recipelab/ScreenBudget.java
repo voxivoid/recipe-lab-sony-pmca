@@ -89,12 +89,26 @@ final class ScreenBudget {
     /** POLICY: the chip strip scrolls, so nothing is cut; a chip may take at most a third of it, so three show at once
      *  (Sony's own Japanese name for Rough Mono, ハイコントラストモノクロ, needs more than a quarter) */
     static final float CHIP_MAX = PANEL_WIDTH / 3;
+    /** the LUT chip's text (MainActivity.LUT_CHIP): a cube's name is cut to it, its strength kept */
+    static final float LUT_CHIP = 180;
     /** the edit buttons (MainActivity.buildActions): 12sp bold, padding 12+12, marginRight 6; the row (wrap_content) is cut at the panel's edge */
     static final float ACTION_TEXT = 12, ACTION_PAD = 24, ACTION_GAP = 6;
     /** @id/mini (the pill): 13sp bold, layout_margin 10, padding 10+10; it wraps when wider */
     static final float PILL_TEXT = 13, PILL_WIDTH = W - 2 * 10 - 2 * 10;
     /** POLICY: the pill is one line over the live view */
     static final int PILL_LINES = 1;
+
+    // ------------------------------------------------------------ the mixer and grading pages (LutPageView)
+    /** its constants of the same names; title, note and tab names 9 px, a value's name and number 11 */
+    static final float PAGE_PAD = 12, PAGE_TOP = 6, PAGE_HEAD = 13, PAGE_ROW = 16, PAGE_TABS = 27, PAGE_GAP = 5, PAGE_BOTTOM = 6, PAGE_NAME = 118, PAGE_VALUE = 40;
+    static final float PAGE_SMALL = 9, PAGE_LABEL = 11;
+    /** the track starts at PAGE_NAME, its mark 3 px before it; the number ends at the right edge, the mark 3 px into its room */
+    static final float PAGE_NAME_ROOM = PAGE_NAME - 6, PAGE_VALUE_ROOM = PAGE_VALUE - 6;
+    /** a tab, less the gap between two highlighted ones and 1 px of air on each side */
+    static float pageTabRoom(int tabs) { return PANEL_WIDTH / tabs - 4; }
+    static float pageHeight(int items) { return PAGE_TOP + PAGE_HEAD + items * PAGE_ROW + PAGE_GAP + PAGE_TABS + PAGE_GAP + LEGEND_HEIGHT + PAGE_BOTTOM; }
+    /** POLICY: the picture is what the page is about, so it takes at most a third of the screen, legend included */
+    static final float PAGE_MAX = H / 3;
 
     // ------------------------------------------------------------ the app and developer menus, the About page (MenuView)
     static final float MENU_PAD = 16, MENU_ROW = 38, MENU_TOP = MENU_PAD + 14 + 8, MENU_HEAD = 9, MENU_TITLE = 13, MENU_DETAIL = 10, MENU_VALUE = 13;

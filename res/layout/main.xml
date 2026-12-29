@@ -155,6 +155,14 @@
             android:layout_marginTop="7dp" />
     </LinearLayout>
 
+    <!-- the colour mixer or grading page, in the panel's place while it is open -->
+    <com.voxivoid.recipelab.LutPageView
+        android:id="@+id/lutpage"
+        android:layout_width="fill_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:visibility="gone" />
+
     <!-- minimal overlay: recipe pill -->
     <TextView
         android:id="@+id/mini"

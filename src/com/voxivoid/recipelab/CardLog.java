@@ -143,7 +143,7 @@ final class CardLog {
     static String state(int[] rows, LutLook.Cube cube) {
         StringBuilder sb = new StringBuilder();
         for (int i = 1; i < rows.length && i < Params.ROW_NAME.length; i++) {
-            if (i == Params.R_LOOK) continue;   // no setting of its own: EFFECT says it
+            if (i == Params.R_LOOK || i == Params.R_MIXER || i == Params.R_GRADE) continue;   // no setting of its own: EFFECT, and the rows of the page, say it
             if (i == Params.R_STRENGTH && cube == null) continue;
             sb.append(sb.length() > 0 ? " " : "").append(Params.ROW_NAME[i].replace(' ', '_')).append('=').append(rows[i]);   // one token a row: RED_HUE=3
         }

@@ -296,6 +296,17 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `action_move` | move | Legend (up/down or left/right arrows): move the highlight | legend; ≤ ~10 chars (vi: «dời») |  |
 | `action_select` | select | Legend (centre): select/activate | legend; ≤ ~10 chars (vi: «chọn») |  |
 | `action_change` | change | Legend (left/right): change a row's value | legend; ≤ ~10 chars (vi: «đổi») |  |
+| `action_color` | colour | Legend (left/right) on the mixer page: pick a colour (red, orange … tone) | legend; the page's five labels share one line; ≤ ~10 chars |  |
+| `action_range` | range | Legend (left/right) on the grading page: pick shadows, midtones, highlights … | legend; as above |  |
+| `action_setting` | setting | Legend (up/down) on both pages: pick hue, saturation, luminance … | legend; as above | Noun: one of the values on the page. |
+| `action_default` | default | Legend (trash) on both pages: put the value back at its default | legend; as above |  |
+| `lut_red` … `lut_magenta` | Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta | Tabs of the mixer page | 9 px, ≤ 64 px wide | The names photo apps use for the eight bands of a colour mixer; same as Studio's. |
+| `lut_tone` | Tone | The mixer page's last tab: brightness by tone | 9 px, ≤ 64 px wide |  |
+| `lut_hue`, `lut_saturation`, `lut_luminance` | Hue, Saturation, Luminance | Value names on both pages | 11 px, ≤ 112 px wide |  |
+| `lut_blacks` … `lut_whites` | Blacks, Shadows, Midtones, Highlights, Whites | Value names on the Tone tab; the middle three are also tabs of the grading page | 11 px, ≤ 112 px wide | Tonal ranges, not colours. |
+| `lut_global` | Global | Tab of the grading page: tints the whole picture | 9 px, ≤ 119 px wide |  |
+| `lut_blending`, `lut_balance` | Blending, Balance | Last tab of the grading page and its two values: how far the ranges reach into each other; more to the shadows or to the highlights | 11 px, ≤ 112 px wide |  |
+| `lut_unseen` | Live view does not show this yet | Note at the top right of both pages, when the camera did not take the change | 9 px, one line beside the title |  |
 | `action_cancel` | cancel | Legend (MENU) in the name editor | legend; ≤ ~10 chars (vi: «hủy») |  |
 | `action_options_hold` | options (hold) | Legend (MENU, held) on a custom recipe | legend; ≤ ~16 chars (vi: «tùy chọn (giữ)») |  |
 | `action_type` | type | Legend (centre) in the name editor: type the highlighted key | legend; ≤ ~10 chars (vi: «nhập») | Verb 'type' (keyboard), not noun 'type/kind'. |
@@ -494,11 +505,12 @@ The small label over each chip in the bottom panel (9 sp), and the setting's nam
 | `row_phase` | PHASE | PP colour phase | Pha màu |
 | `row_s_curve` | S-CURVE | PP S-curve contrast | Đường cong S |
 | `row_look` | LOOK | Style or Effect switch | Diện mạo |
+| `row_mixer` | MIXER | Opens the colour mixer page; value on / off. Also the page's title | Trộn màu |
+| `row_grade` | GRADE | Opens the colour grading page (tints for shadows, midtones, highlights); value on / off. Also the page's title | Phân màu |
+| `row_lut` | LUT | The .cube look a recipe brings, its name and strength | LUT |
 
-The colour mixer's rows (`row_red_hue` … `row_magenta_lum`, `row_blacks` … `row_whites`) stay in English in every table
-(RED HUE, RED SAT, RED LUM, …, BLACKS, SHADOWS, MIDTONES, HIGHLIGHTS, WHITES): they are canonical names, like the gammas (`LutMix`).
-So do the grading rows (`row_shadows_hue` … `row_global_lum`, `row_blending`, `row_balance`; `LutGrade`) and the .cube look's
-strength (`row_lut`); none of them is on screen yet.
+The values behind MIXER and GRADE (RED HUE, BLACKS, SHADOWS LUM …; `LutMix`, `LutGrade`) have canonical English names in
+the logs and no `row_*` keys: on screen the pages name them with `lut_*`.
 
 ### Creative Styles (`style_*`)
 
