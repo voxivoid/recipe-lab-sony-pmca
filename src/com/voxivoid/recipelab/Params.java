@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * The parameter rows and everything about them that needs no camera: the settings-store slot of each row, how
- * the store encodes a value, the live-preview parameters a staged set translates to, chip navigation, and the
+ * the store encodes a value, the live-preview parameters a staged set translates to, the panel's lines, and the
  * HUD strings. Every method is a pure function of its arguments — and, for the text it returns, of the display
  * language ({@link Lang}).
  *
@@ -57,27 +57,25 @@ final class Params {
      */
     static final int R_GAMMA = 15, R_GAMUT = 16, R_BLACK = 17, R_BGAMMA = 18, R_BRANGE = 19, R_KNEE = 20, R_KSLOPE = 21, R_CSAT = 22, R_PHASE = 23, R_SCURVE = 24;
     /**
-     * The LOOK chip picks a Creative Style or a Picture Effect, as the camera has one or the other. It has no slot: what it
+     * The LOOK row picks a Creative Style or a Picture Effect, as the camera has one or the other. It has no slot: what it
      * shows is read from R_PE, and its own value is only the effect to go back to, so Effect → Style → Effect lands on
      * the effect left (0: none yet, which lands on the first).
      */
     static final int R_LOOK = 25;
     /**
      * The colour mixer and tone rows ({@link LutMix}): the camera's 3D LUT, written by the root helper like the profile.
-     * They have no chip of their own: the MIXER chip opens their page ({@link LutPage}). A band's hue, saturation
+     * The mixer is the Mixer tab of {@link EditPage}, the tone points are on Light. A band's hue, saturation
      * and luminance are three rows each from R_MIX0, then the five tone points from R_TONE0. They have no store slot: a change
      * goes to the LUT at once, and is dirty — Apply shows — until it is kept ({@link #lut}), but writes no store byte.
      */
     static final int R_MIX0 = 26, R_TONE0 = R_MIX0 + LutMix.BANDS * LutMix.PER_BAND, R_MIXEND = R_MIX0 + LutMix.COUNT - 1;
     /**
      * The rest of what goes into the 3D LUT: the grading wheels' values from R_GRADE0 in {@link LutGrade}'s order, and the
-     * strength of the .cube look. The GRADE chip opens the wheels' page; the strength is the LUT chip. The cube itself is no row but a {@link LutLook.Cube} kept beside
+     * strength of the .cube look. The wheels are the Grading tab, the strength is the LUT tab. The cube itself is no row but a {@link LutLook.Cube} kept beside
      * each set of rows: {@link #putLut} and {@link #stage} hand out the one that belongs to what they put in the rows, and
      * {@link #lut} takes it back.
      */
     static final int R_GRADE0 = R_MIXEND + 1, R_GRADEEND = R_GRADE0 + LutGrade.COUNT - 1, R_STRENGTH = R_GRADEEND + 1;
-    /** the chips that open a page of rows ({@link LutPage}), and say only whether any of them does something; never a value of their own */
-    static final int R_MIXER = R_STRENGTH + 1, R_GRADE = R_MIXER + 1;
     /**
      * What one step of the strength (in percent) or of a grade value is worth: a full saturation or luminance is then 20 steps,
      * as a colour's is on the mixer, and a turn of the hue 72. A step lands on a multiple of it, so a value from Studio in
@@ -89,7 +87,7 @@ final class Params {
     static final String[] ROW_NAME = withLutNames(new String[] { "RECIPE", "STYLE", "SAT", "CON", "SHARP", "PP", "EFFECT", "SUB", "WB", "KELVIN", "A-B", "G-M", "EV", "DRO", "QUALITY",
             "GAMMA", "COLOR", "BLACK", "B.GAMMA", "B.RANGE", "KNEE", "SLOPE", "C.SAT", "PHASE", "S-CURVE", "LOOK" });
     static final int[] ROW_ID = java.util.Arrays.copyOf(new int[] { NO_SLOT, ID_STYLE, ID_SAT, ID_CON, ID_SHARP, ID_PP_NO, ID_PE, SUB_SLOT, ID_WB_MODE, ID_WB_TEMP, ID_WB_AB, ID_WB_GM, ID_EV, ID_DRO, QUALITY_SLOTS,
-            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT }, R_GRADE + 1);   // the 3D LUT's rows and chips after them: NO_SLOT
+            ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, ISP, NO_SLOT }, R_STRENGTH + 1);   // the 3D LUT's rows after them: NO_SLOT
     static final int[] ROW_MIN = lutRange(false, new int[] { 0, 1, -3, -3, -3, 0, 0, 0, 0, 25, -7, -7, -15, 0, 0,
             IspProfiles.OFF, 0, -IspProfiles.BLACK_MAX, -IspProfiles.BGAMMA_MAX, 0, IspProfiles.KNEE_OFF, -IspProfiles.SLOPE_MAX, -IspProfiles.SAT_MAX, -IspProfiles.PHASE_MAX, -IspProfiles.CONTRAST_MAX, 0 });
     static final int[] ROW_MAX = lutRange(true, new int[] { 0, 14, 3, 3, 3, 1, 13, 4, 20, 99, 7, 7, 15, 6, 3,
@@ -98,52 +96,38 @@ final class Params {
 
     /** the rows' range with the 3D LUT's after it: the mixer's entries, the grade's values, the strength */
     private static int[] lutRange(boolean max, int[] base) {
-        int[] r = java.util.Arrays.copyOf(base, R_GRADE + 1);
+        int[] r = java.util.Arrays.copyOf(base, R_STRENGTH + 1);
         for (int i = 0; i < LutMix.COUNT; i++) r[R_MIX0 + i] = max ? LutMix.max(i) : -LutMix.max(i);
         for (int i = 0; i < LutGrade.COUNT; i++) r[R_GRADE0 + i] = max ? LutGrade.max(i) : LutGrade.min(i);
         r[R_STRENGTH] = max ? LutLook.STRENGTH_MAX : 0;
         return r;
     }
 
-    /** the English names of the rows: the fixed ones, then the 3D LUT's (RED HUE ... WHITES, SHADOWS HUE ... BALANCE, LUT), and its chips' */
+    /** the English names of the rows: the fixed ones, then the 3D LUT's (RED HUE ... WHITES, SHADOWS HUE ... BALANCE, LUT) */
     private static String[] withLutNames(String[] base) {
-        String[] r = java.util.Arrays.copyOf(base, R_GRADE + 1);
+        String[] r = java.util.Arrays.copyOf(base, R_STRENGTH + 1);
         for (int i = 0; i < LutMix.COUNT; i++) r[R_MIX0 + i] = LutMix.chipName(i);
         for (int i = 0; i < LutGrade.COUNT; i++) r[R_GRADE0 + i] = LutGrade.rowName(i);
-        r[R_STRENGTH] = "LUT"; r[R_MIXER] = "MIXER"; r[R_GRADE] = "GRADE";
+        r[R_STRENGTH] = "LUT";
         return r;
     }
 
-    /** a row's name as its chip shows it, in the display language; ROW_NAME is the English, and the only name of a row a page shows ({@link LutPage} has its own) */
-    static String rowName(int row) { return Lang.label("row_" + Lang.slug(ROW_NAME[row]), ROW_NAME[row]); }
-    /** a quality as the chip and the messages show it, in the display language; Q_LABEL is the English */
+    /** what the screen calls the rows, as Recipe Lab Studio does; ROW_NAME is the short name the logs and the text keys keep */
+    private static final String[] ROW_LABEL = { "Recipe", "Creative Style", "Saturation", "Contrast", "Sharpness", "PP", "Picture Effect", "Effect option", "White balance", "Colour temperature", "A/B", "G/M", "Exposure", "DRO", "Quality",
+            "Gamma", "Colour mode", "Black level", "Black gamma", "Range", "Knee", "Knee slope", "Colour saturation", "Colour phase", "S-curve", "Type" };
+    /** a row's name in the display language: not for the mixer's and the grade's, which {@link EditPage#name} names */
+    static String rowName(int row) { return Lang.label("row_" + Lang.slug(ROW_NAME[row]), row == R_STRENGTH ? "Strength" : ROW_LABEL[row]); }
+    /** a quality as its row and the messages show it, in the display language; Q_LABEL is the English */
     static String qualityLabel(int q) { return q >= 0 && q < Q_LABEL.length ? Lang.label("quality_" + Lang.slug(Q_LABEL[q]), Q_LABEL[q]) : "?" + q; }
-    /** chip display / navigation order (quality first) */
-    static final int[] ORDER = { R_QUAL, R_LOOK, R_STYLE, R_SAT, R_CON, R_SHARP, R_PE, R_SUB, R_WBMODE, R_KELVIN, R_AB, R_GM, R_EV, R_DRO,
-            R_MIXER, R_GRADE, R_STRENGTH,
-            R_GAMMA, R_GAMUT, R_BLACK, R_BGAMMA, R_BRANGE, R_KNEE, R_KSLOPE, R_CSAT, R_PHASE, R_SCURVE };   // R_PP has no chip
-
-    /** the chip groups a separator sets apart: quality, the look (style or effect), white balance, exposure, the 3D LUT, the picture profile */
-    static final int G_QUALITY = 0, G_LOOK = 1, G_WB = 2, G_EXPOSURE = 3, G_PROFILE = 4, G_MIX = 5;
-
-    static int chipGroup(int row) {
-        switch (row) {
-            case R_QUAL: return G_QUALITY;
-            case R_LOOK: case R_STYLE: case R_SAT: case R_CON: case R_SHARP: case R_PE: case R_SUB: return G_LOOK;
-            case R_WBMODE: case R_KELVIN: case R_AB: case R_GM: return G_WB;
-            case R_EV: case R_DRO: return G_EXPOSURE;
-            default: return row >= R_MIX0 ? G_MIX : G_PROFILE;
-        }
-    }
     /** the overlay MainActivity is in: the full panel, the pill, nothing, the browser, or the full panel without its key legend;
      *  kept in the preferences ("panel"), so a value never changes meaning */
     static final int OV_FULL = 0, OV_PILL = 1, OV_HIDDEN = 2, OV_BROWSER = 3, OV_QUIET = 4;
-    /** whether the overlay shows the full panel, with its chips — with or without the key legend under it */
+    /** whether the overlay shows the full panel, with its tabs — with or without the key legend under it */
     static boolean panelUp(int overlay) { return overlay == OV_FULL || overlay == OV_QUIET; }
     /** the browser's two columns */
     static final int COL_GROUPS = 0, COL_RECIPES = 1;
     /** what a short press of the centre button does, by where the user is */
-    static final int ENTER_PICK = 0, ENTER_FOCUS = 1, ENTER_BROWSER_COLUMN = 2, ENTER_BROWSER_PICK = 3;
+    static final int ENTER_PICK = 0, ENTER_BUTTON = 1, ENTER_BROWSER_COLUMN = 2, ENTER_BROWSER_PICK = 3;
     /** WB modes as stored: 1 auto, 14 colour temperature */
     static final int WB_AUTO = 1, WB_KELVIN = 14;
 
@@ -233,13 +217,42 @@ final class Params {
         return l.cube;
     }
 
-    /** whether the cube changed, or how strong it is while there is one: the LUT chip's */
+    /** whether the cube changed, or how strong it is while there is one */
     static boolean cubeDirty(int[] cur, LutLook.Cube curCube, int[] edit, LutLook.Cube editCube) {
         return !sameCube(curCube, editCube) || (editCube != null && edit[R_STRENGTH] != cur[R_STRENGTH]);
     }
 
-    /** a row's value when nothing was set: what trash puts back on the pages of the 3D LUT */
-    static int def(int row) { return gradeRow(row) ? LutGrade.def(row - R_GRADE0) : row == R_STRENGTH ? LutLook.STRENGTH_MAX : 0; }
+    /** a row's value when nothing was set: the camera's own neutral look */
+    static int def(int row) {
+        if (gradeRow(row)) return LutGrade.def(row - R_GRADE0);
+        switch (row) {
+            case R_STYLE: return Recipes.STD;
+            case R_WBMODE: return WB_AUTO;
+            case R_KELVIN: return 55;
+            case R_DRO: return Recipes.DRO_AUTO;                // as the camera leaves the factory
+            case R_GAMMA: return IspProfiles.OFF;
+            case R_GAMUT: return IspProfiles.CAMERA;
+            case R_BRANGE: return NO_LOOK.range;
+            case R_KNEE: return IspProfiles.KNEE_OFF;
+            case R_STRENGTH: return LutLook.STRENGTH_MAX;
+            default: return 0;
+        }
+    }
+    private static final IspProfiles.Look NO_LOOK = new IspProfiles.Look(IspProfiles.OFF, IspProfiles.CAMERA);
+
+    /**
+     * Trash on a value: what it is when nothing was set. A Picture Effect goes back to the Creative Style, a colour mode to
+     * its curve's, and quality to the recipe's ({@code recipeQuality} as for {@link #step}).
+     */
+    static void reset(int[] edit, int row, int recipeQuality) {
+        switch (row) {
+            case R_LOOK: case R_PE: if (edit[R_PE] != 0) step(edit, R_LOOK, +1, recipeQuality); return;
+            case R_QUAL: edit[R_QUAL] = qualityFor(edit, recipeQuality); return;
+            case R_GAMUT: edit[R_GAMUT] = IspProfiles.defaultGamut(edit[R_GAMMA]); return;
+            case R_GAMMA: edit[R_GAMMA] = def(R_GAMMA); edit[R_GAMUT] = IspProfiles.defaultGamut(edit[R_GAMMA]); return;
+            default: edit[row] = def(row);
+        }
+    }
 
     private static int[] mixOf(int[] rows) { return java.util.Arrays.copyOfRange(rows, R_MIX0, R_MIXEND + 1); }
 
@@ -266,7 +279,7 @@ final class Params {
 
     /**
      * Whether a profile row says anything about the look in {@code rows}: GAMMA always, the others only with a profile on,
-     * the range only with black gamma, and the slope only with a knee — the chips that show.
+     * the range only with black gamma, and the slope only with a knee.
      */
     static boolean ispRowMatters(int row, int[] rows) {
         if (row == R_GAMMA) return true;
@@ -322,7 +335,7 @@ final class Params {
     /** the level byte: 1 for off and auto, Lv n = n + 1 */
     static int droLevelToStore(int dro) { return (dro >= 1 && dro <= 5) ? dro + 1 : 1; }
     /**
-     * Picture Profile number -> PP row: 1 while any profile is on. The row has no chip; a staged recipe always
+     * Picture Profile number -> PP row: 1 while any profile is on. The row is on no tab; a staged recipe always
      * sets it to 0, so picking any recipe switches off the PP3 that older matrix recipes left behind (issue #38).
      */
     static int ppFromStore(int ppNo) { return ppNo == 0 ? 0 : 1; }
@@ -377,8 +390,6 @@ final class Params {
         if (mixRow(row)) return edit[row] != cur[row];   // live at once, but not kept until applied: it is the LUT's, never a store byte
         if (row == R_STRENGTH) return edit[row] != cur[row];
         if (gradeRow(row)) return edit[row] != cur[row] && !(LutGrade.neutral(gradeOf(edit)) && LutGrade.neutral(gradeOf(cur)));   // a hue alone colours nothing
-        if (row == R_MIXER) { for (int i = R_MIX0; i <= R_MIXEND; i++) if (rowDirty(i, cur, edit, 0)) return true; return false; }
-        if (row == R_GRADE) { for (int i = R_GRADE0; i <= R_GRADEEND; i++) if (rowDirty(i, cur, edit, 0)) return true; return false; }
         if (row == R_QUAL) return edit[row] != cur[row];
         if (row == R_LOOK) return (edit[R_PE] != 0) != (cur[R_PE] != 0);   // shown changed, never written: R_PE is what is stored
         if ((row == R_AB || row == R_GM) && edit[R_WBMODE] != cur[R_WBMODE]) return true;   // new WB mode → its own fine-tune pair must be written
@@ -462,18 +473,30 @@ final class Params {
     }
 
     /** the row a slot belongs to, as a message names it; the hex id for a slot no row owns */
-    static String slotName(int id) {
+    static String slotName(int id) { return slotName(id, false); }
+
+    private static String slotName(int id, boolean file) {
+        int row = slotRow(id);
+        if (row < 0) return String.format("%08x", id);
+        String name = file ? ROW_NAME[row] : rowName(row);
+        if (row != R_SUB) return name;
+        for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) if (Recipes.subId(pe) == id) return name + " " + Recipes.peLabel(pe);
+        return name;
+    }
+
+    /** the row a slot belongs to, or -1 */
+    private static int slotRow(int id) {
         switch (id) {
-            case ID_EV: case ID_EV2: return rowName(R_EV);
-            case ID_QFMT: case ID_QJPG: case ID_QFMT2: case ID_QJPG2: return rowName(R_QUAL);
-            case ID_WB_AB: case ID_WB_AB_AWB: case ID_WB_AB_K: return rowName(R_AB);
-            case ID_WB_GM: case ID_WB_GM_AWB: case ID_WB_GM_K: return rowName(R_GM);
-            case ID_DRO: case ID_DRO_LVL: return rowName(R_DRO);
+            case ID_EV: case ID_EV2: return R_EV;
+            case ID_QFMT: case ID_QJPG: case ID_QFMT2: case ID_QJPG2: return R_QUAL;
+            case ID_WB_AB: case ID_WB_AB_AWB: case ID_WB_AB_K: return R_AB;
+            case ID_WB_GM: case ID_WB_GM_AWB: case ID_WB_GM_K: return R_GM;
+            case ID_DRO: case ID_DRO_LVL: return R_DRO;
         }
-        for (int i = 1; i < N; i++) if (ROW_ID[i] > 0 && ROW_ID[i] == id) return rowName(i);
-        if (styleAdjRowOf(id) >= 0) return rowName(styleAdjRowOf(id));
-        for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) { int sid = Recipes.subId(pe); if (sid != 0 && sid == id) return rowName(R_SUB) + " " + Recipes.peLabel(pe); }   // an effect with no sub-slot answers 0, which is no slot at all
-        return String.format("%08x", id);
+        for (int i = 1; i < N; i++) if (ROW_ID[i] > 0 && ROW_ID[i] == id) return i;
+        if (styleAdjRowOf(id) >= 0) return styleAdjRowOf(id);
+        for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) { int sid = Recipes.subId(pe); if (sid != 0 && sid == id) return R_SUB; }   // an effect with no sub-slot answers 0, which is no slot at all
+        return -1;
     }
 
     /** the row names of a set of slots, each named once, in the order the slots come */
@@ -547,7 +570,7 @@ final class Params {
             StringBuilder s = new StringBuilder();
             for (int i = 0; i < ids.size(); i++) {
                 int id = ids.get(i);
-                s.append(String.format("%08x", id)).append(' ').append(slotName(id)).append(' ')
+                s.append(String.format("%08x", id)).append(' ').append(slotName(id, true)).append(' ')
                  .append(attrs[i] < 0 ? "attr=?" : "attr=" + attrs[i] + (slotLocked(attrs[i]) ? " READ_ONLY" : "")).append('\n');
             }
             return s.toString();
@@ -570,7 +593,7 @@ final class Params {
     /**
      * Whether the staged rows hold a look the recipe does not: what makes an edit worth keeping as a custom recipe.
      * Quality is not part of a recipe (it follows the Factory base) and neither is PP; the kelvin row only counts in
-     * kelvin mode, and the sub-setting only for an effect that has one — a chip the recipe would not show.
+     * kelvin mode, and the sub-setting only for an effect that has one: rows the recipe would not show.
      */
     static boolean differsFromRecipe(Recipes.Recipe r, int[] edit, LutLook.Cube cube) {
         int[] want = edit.clone();
@@ -655,9 +678,9 @@ final class Params {
         return p;
     }
 
-    // ------------------------------------------------------------ chips
-    /** which chips make sense for what is staged; {@code cube} is the one beside the rows */
-    static boolean rowVisible(int row, int[] edit, LutLook.Cube cube) {
+    // ------------------------------------------------------------ the rows on the tabs (EditPage)
+    /** whether a row does something for what is staged, and so shows on its tab */
+    static boolean rowVisible(int row, int[] edit) {
         boolean pe = edit[R_PE] != 0;
         switch (row) {
             case R_STYLE: case R_SAT: case R_CON: case R_SHARP: return !pe;
@@ -666,9 +689,7 @@ final class Params {
             case R_SUB: return pe && Recipes.subId(edit[R_PE]) != 0;
             case R_KELVIN: return edit[R_WBMODE] == WB_KELVIN;
             case R_GAMMA: return true;                          // on every body: one that cannot run it says why (IspBodies)
-            case R_MIXER: case R_GRADE: return true;            // under B&W and an effect too: the 3D LUT is applied to every picture
-            case R_STRENGTH: return cube != null;
-            default: return !lutRow(row) && (!ispRow(row) || ispRowMatters(row, edit));   // the mixer's and the grade's rows are on their pages
+            default: return !ispRow(row) || ispRowMatters(row, edit);   // the 3D LUT's under B&W and an effect too: it is applied to every picture
         }
     }
 
@@ -676,7 +697,7 @@ final class Params {
     static boolean isChoice(int row) { return row == R_LOOK || row == R_STYLE || row == R_PE || row == R_SUB || row == R_QUAL || row == R_DRO || row == R_WBMODE || row == R_GAMMA || row == R_GAMUT || row == R_BRANGE; }
 
     /**
-     * One step on the focused chip: choices wrap, numbers clamp, GAMMA brings its colour mode, WB toggles auto/kelvin, LOOK toggles style/effect,
+     * One step on a value: choices wrap, numbers clamp, GAMMA brings its colour mode, WB toggles auto/kelvin, LOOK toggles style/effect,
      * EFFECT cycles the effects (never off), SUB cycles the staged effect's values. Changing the effect resets SUB and re-derives quality from {@code recipeQuality} (the current
      * recipe's quality from the Factory base), forcing JPEG when an effect is on. Returns true when the user changed
      * quality directly, which redefines the Factory base.
@@ -688,7 +709,7 @@ final class Params {
             effectChanged(edit, recipeQuality);
             return false;
         }
-        if (row == R_PE) { int n = ROW_MAX[row]; edit[row] = 1 + ((edit[row] - 1 + n + dir) % n); effectChanged(edit, recipeQuality); return false; }   // the effects wrap; off is the LOOK chip's
+        if (row == R_PE) { int n = ROW_MAX[row]; edit[row] = 1 + ((edit[row] - 1 + n + dir) % n); effectChanged(edit, recipeQuality); return false; }   // the effects wrap; off is the LOOK row's
         if (row == R_WBMODE) { edit[R_WBMODE] = edit[R_WBMODE] == WB_KELVIN ? WB_AUTO : WB_KELVIN; return false; }
         if (row == R_SUB) { String[] sv = Recipes.subValues(edit[R_PE]); int n = sv == null ? 1 : sv.length; edit[R_SUB] = (edit[R_SUB] + n + dir) % n; return false; }
         if (row == R_STYLE) { int n = ROW_MAX[row] - ROW_MIN[row] + 1; do { edit[row] = ROW_MIN[row] + ((edit[row] - ROW_MIN[row] + n + dir) % n); } while (!Recipes.styleKnown(edit[row])); return false; }   // unidentified enum values are skipped
@@ -712,67 +733,40 @@ final class Params {
 
     /** a new effect (or none): SUB starts over, and quality is the recipe's again, JPEG while an effect is on */
     private static void effectChanged(int[] edit, int recipeQuality) {
-        edit[R_SUB] = 0; edit[R_QUAL] = recipeQuality;
-        if (edit[R_PE] != 0 && edit[R_QUAL] <= Q_RAWJPG) edit[R_QUAL] = Q_FINE;
+        edit[R_SUB] = 0; edit[R_QUAL] = qualityFor(edit, recipeQuality);
     }
+    private static int qualityFor(int[] edit, int recipeQuality) { return edit[R_PE] != 0 && recipeQuality <= Q_RAWJPG ? Q_FINE : recipeQuality; }
 
-    /** whether a separator stands before this chip: it is shown, and the chip shown before it is of another group */
-    static boolean separatorBefore(int row, int[] edit, LutLook.Cube cube) {
-        if (!rowVisible(row, edit, cube)) return false;
-        int prev = -1;
-        for (int k = 0; k < ORDER.length && ORDER[k] != row; k++) if (rowVisible(ORDER[k], edit, cube)) prev = ORDER[k];
-        return prev >= 0 && chipGroup(prev) != chipGroup(row);
-    }
+    /** the panel's lines, top to bottom: the recipe name, the tabs ({@link EditPage}), and the edit buttons while the recipe is edited */
+    static final int LINE_RECIPE = 0, LINE_TABS = 1, LINE_ACTIONS = 2;
 
-    /** LEFT/RIGHT inside the chip strip: the next / previous visible chip in ORDER, wrapping */
-    static int nextChip(int row, int dir, int[] edit, LutLook.Cube cube) {
-        int pos = 0;
-        for (int k = 0; k < ORDER.length; k++) if (ORDER[k] == row) pos = k;
-        for (int k = 0; k < ORDER.length; k++) {
-            pos = (pos + ORDER.length + dir) % ORDER.length;
-            if (rowVisible(ORDER[pos], edit, cube)) break;
-        }
-        return ORDER[pos];
-    }
-
-    /** the panel's lines, top to bottom: the recipe name, the chips, and the edit buttons while the recipe is edited */
-    static final int LINE_RECIPE = 0, LINE_CHIPS = 1, LINE_ACTIONS = 2;
-
-    /** UP / DOWN between the lines, wrapping: down goes recipe → chips → buttons → recipe; without buttons, recipe ↔ chips */
+    /** UP / DOWN between the lines, wrapping: down goes recipe → tabs → buttons → recipe; without buttons, recipe ↔ tabs */
     static int nextLine(int line, int dir, boolean actions) {
         int n = actions ? 3 : 2, at = Math.min(line, n - 1);
         return (at + n + (dir > 0 ? 1 : -1)) % n;
     }
 
-    /** the chip to land on when leaving the recipe line: the last one used if still visible, else the first visible */
-    static int enterChips(int lastChip, int[] edit, LutLook.Cube cube) {
-        if (lastChip != R_RECIPE && rowVisible(lastChip, edit, cube)) return lastChip;
-        for (int i : ORDER) if (rowVisible(i, edit, cube)) return i;
-        return R_RECIPE;
-    }
-
     // ------------------------------------------------------------ the centre button
     /**
-     * Whether the keys act on the recipe line rather than on the chip strip. The chips only take the keys with the
-     * full panel up and the highlight off the recipe line — under the pill, or with the overlay hidden, there are no
-     * chips to act on.
+     * Whether the keys act on the recipe line rather than on the tabs or the buttons ({@code line}, LINE_*). Those only
+     * take the keys with the full panel up — under the pill, or with the overlay hidden, there are none to act on.
      */
-    static boolean onRecipeLine(int overlay, int row) { return row == R_RECIPE || !panelUp(overlay); }
+    static boolean onRecipeLine(int overlay, int line) { return line == LINE_RECIPE || !panelUp(overlay); }
 
     /**
      * Whether a hold on the centre button marks a favorite where the user is. It does wherever a recipe is what the
-     * screen is about; it does not on the chip strip, or on the browser's group column, where the highlight is a group.
+     * screen is about; it does not on the tabs and buttons, or on the browser's group column, where the highlight is a group.
      */
-    static boolean holdMarksFavorite(int overlay, int row, int browserCol) {
-        return overlay == OV_BROWSER ? browserCol == COL_RECIPES : onRecipeLine(overlay, row);
+    static boolean holdMarksFavorite(int overlay, int line, int browserCol) {
+        return overlay == OV_BROWSER ? browserCol == COL_RECIPES : onRecipeLine(overlay, line);
     }
 
     /**
      * Whether a hold on MENU opens the app menu where the user is (issue #18). It does on the live screen — full panel,
-     * pill or hidden — but not with a chip focused, where MENU unfocuses, nor in the browser, where MENU closes it; in
+     * pill or hidden — but not on a value or a colour of a tab ({@code inside}), where MENU goes back a step, nor in the browser, where MENU closes it; in
      * both of those MENU acts on the press, so there is no release left for a hold to wait on.
      */
-    static boolean menuHoldArms(int overlay, boolean focus) { return overlay != OV_BROWSER && !focus; }
+    static boolean menuHoldArms(int overlay, boolean inside) { return overlay != OV_BROWSER && !inside; }
 
     /**
      * The full panel to come back to from the browser: the one without the legend when that is how it was left
@@ -783,17 +777,17 @@ final class Params {
     }
 
     /** what the centre button does when it is released before the hold fires */
-    static int enterAction(int overlay, int row, int browserCol) {
+    static int enterAction(int overlay, int line, int browserCol) {
         if (overlay == OV_BROWSER) return browserCol == COL_GROUPS ? ENTER_BROWSER_COLUMN : ENTER_BROWSER_PICK;
-        return onRecipeLine(overlay, row) ? ENTER_PICK : ENTER_FOCUS;
+        return onRecipeLine(overlay, line) ? ENTER_PICK : ENTER_BUTTON;
     }
 
     // ------------------------------------------------------------ HUD strings
-    /** a row value as its chip shows it */
+    /** a row's value as its tab shows it */
     static String fmt(int row, int v, int[] edit) {
         switch (row) {
             case R_STYLE: return Recipes.styleLabel(v);
-            case R_LOOK: return Lang.t(edit[R_PE] != 0 ? "value_effect" : "value_style");
+            case R_LOOK: return rowName(edit[R_PE] != 0 ? R_PE : R_STYLE);
             case R_PP: return Lang.t(v == 0 ? "value_off" : "value_on");
             case R_WBMODE: return v == WB_AUTO ? Lang.t("value_auto") : v == WB_KELVIN ? Lang.t("value_kelvin") : String.valueOf(v);
             case R_KELVIN: return edit[R_WBMODE] == WB_KELVIN ? (v * 100) + "K" : "-";
@@ -809,24 +803,14 @@ final class Params {
             case R_BRANGE: return IspProfiles.rangeLabel(v);
             case R_KNEE: return IspProfiles.kneeLabel(v);
             case R_STRENGTH: return v + "%";
-            case R_MIXER: return Lang.t(LutMix.neutral(mixOf(edit)) ? "value_off" : "value_on");
-            case R_GRADE: return Lang.t(LutGrade.neutral(gradeOf(edit)) ? "value_off" : "value_on");
             default: return (v > 0 && !(gradeRow(row) && !LutGrade.signed(row - R_GRADE0)) ? "+" : "") + v;
         }
     }
 
-    /** the LUT chip: the cube's name, cut to leave room for its strength within {@code max}; the strength alone for a cube nobody named */
-    static String lutChip(LutLook.Cube cube, int strength, TextFit.Width w, float max) {
-        String s = strength + "%";
-        if (cube == null || cube.name.equals(LutLook.CUBE_NAME)) return s;
-        s = " " + s;
-        return TextFit.ellipsize(cube.name, w, max - w.of(s, 0, s.length())) + s;
-    }
-
     /**
-     * The line under the recipe name: only what the chips cannot say — a Picture Effect that RAW would drop, and a live
+     * The line under the recipe name: only what the tabs cannot say — a Picture Effect that RAW would drop, and a live
      * preview the camera refused ({@code previewErr}, null while it works). Empty when there is neither, and the line
-     * is hidden; the values themselves are on the chips.
+     * is hidden; the values themselves are on the tabs.
      */
     static String metaLine(int[] edit, String previewErr) {
         StringBuilder m = new StringBuilder();

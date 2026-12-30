@@ -451,7 +451,7 @@ final class CustomRecipes {
     static String path(String file) { return DIR + "/" + file; }
 
     /**
-     * The button row under the chips while a recipe is edited: what can be done with the edits. Every recipe gets Save as new
+     * The button row under the tabs while a recipe is edited: what can be done with the edits. Every recipe gets Save as new
      * (the edits as a new custom recipe, under a name, then stored in the camera — the original untouched), Apply (write
      * them to the camera, keep nothing — left out once the camera has them) and Discard (the recipe's own values again,
      * after asking);

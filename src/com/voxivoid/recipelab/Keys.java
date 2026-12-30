@@ -143,19 +143,20 @@ final class Keys {
 
     // ------------------------------------------------------------ the legend
     /** legend icon ids; {@link Legend} draws them */
-    static final int I_NONE = -1, I_WHEEL = 0, I_UPDOWN = 1, I_LEFTRIGHT = 2, I_DIAL = 3, I_ENTER = 4, I_TRASH = 6,
+    static final int I_NONE = -1, I_WHEEL = 0, I_UPDOWN = 1, I_LEFTRIGHT = 2, I_DIAL = 3, I_ENTER = 4, I_DOWN = 5, I_TRASH = 6,
             I_MENU = 7, I_FN = 9;
 
     /**
      * The legend rows: the main panel's three, the browser's two columns, and the menu's — *_VALUE on a row left / right
      * change. H_RECIPES_CUSTOM on a custom recipe in the brand list, where a MENU hold opens its options; H_NAME under the name editor; H_ACTIONS on the edit buttons;
      * H_TRANSFER on the Transfer to phone page; H_MIXER and H_GRADING under the pages of the 3D LUT
-     * ({@link LutPage}) with the cursor on the tabs, *_VALUE with it on a value.
+     * ({@link EditPage}) with the cursor on the colours or ranges, *_VALUE with it on one of their values;
+     * H_VALUE with it on a value of another tab; H_TABS on the tab line, *_EDITED with the edit buttons under it.
      */
-    static final int H_RECIPE = 0, H_CHIPS = 1, H_EDIT = 2, H_BRANDS = 3, H_RECIPES = 4, H_MENU_TOP = 5, H_MENU_SUB = 6,
+    static final int H_RECIPE = 0, H_TABS = 1, H_VALUE = 2, H_BRANDS = 3, H_RECIPES = 4, H_MENU_TOP = 5, H_MENU_SUB = 6,
             H_PAGE = 7, H_LOGGER = 8, H_MENU_TOP_VALUE = 9, H_MENU_SUB_VALUE = 10, H_RECIPES_CUSTOM = 12,
             H_NAME = 14, H_ACTIONS = 15, H_TRANSFER = 16, H_SHARE = 17, H_MIXER = 18, H_GRADING = 19,
-            H_MIXER_VALUE = 20, H_GRADING_VALUE = 21;
+            H_MIXER_VALUE = 20, H_GRADING_VALUE = 21, H_TABS_EDITED = 22;
 
     /** one legend row: per item an icon, an optional shortcut icon drawn before it (I_NONE for none), and a label */
     static final class Hints {
@@ -193,12 +194,15 @@ final class Keys {
                 r.add(I_ENTER, Lang.t("action_favorite_hold"));
                 return r.add(I_MENU, Lang.t("action_menu_hold")).add(I_TRASH, Lang.t("action_hide")).add(I_MENU, Lang.t("action_exit")).done();
             }
-            case H_CHIPS: {
+            case H_TABS: case H_TABS_EDITED: {
                 Row r = new Row().add(I_ENTER, Lang.t("action_edit"));
+                if (mode == H_TABS_EDITED) r.add(I_DOWN, Lang.t("button_apply") + " / " + Lang.t("button_save"));   // the buttons only show with the cursor on them, or on the recipe
                 if (caps.hasFn()) r.add(I_FN, Lang.t("action_browse"));
                 return r.add(I_MENU, Lang.t("action_menu_hold")).add(I_TRASH, Lang.t("action_hide")).add(I_MENU, Lang.t("action_exit")).done();
             }
-            case H_EDIT: return new Row().add(I_ENTER, Lang.t("action_done")).done();
+            case H_VALUE:
+                return new Row().add(I_UPDOWN, Lang.t("action_setting")).add(I_WHEEL, I_LEFTRIGHT, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default"))
+                        .add(I_MENU, I_ENTER, Lang.t("action_back")).done();
             case H_ACTIONS: return new Row().add(I_LEFTRIGHT, Lang.t("action_move")).add(I_ENTER, Lang.t("action_select")).add(I_MENU, Lang.t("action_exit")).done();
             case H_BRANDS: return new Row().add(I_ENTER, Lang.t("action_recipes")).add(I_MENU, fn, Lang.t("action_close")).done();
             case H_RECIPES: return new Row().add(I_ENTER, Lang.t("action_pick")).add(I_ENTER, Lang.t("action_favorite_hold")).add(I_MENU, fn, Lang.t("action_close")).done();

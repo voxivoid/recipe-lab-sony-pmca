@@ -12,7 +12,7 @@ final class LutMix {
     static final int BANDS = 8, TONE = 5;
     /** the rows' values: a band's three, then the five tone points */
     static final int HUE = 0, SAT = 1, LUM = 2, PER_BAND = 3, COUNT = BANDS * PER_BAND + TONE;
-    /** the bands as the chip names them (canonical, like the gamma names: no language translates them) */
+    /** the bands as the logs name them (canonical, like the gamma names: no language translates them) */
     static final String[] BAND = { "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta" };
     /** the tone points as Studio names them, and as the file keys them (tone-blacks ...): Y 0, 64, 128, 192, 256 */
     static final String[] TONE_NAME = { "Blacks", "Shadows", "Midtones", "Highlights", "Whites" };
@@ -46,7 +46,7 @@ final class LutMix {
     /** the mix entry of a band's property */
     static int index(int band, int prop) { return band * PER_BAND + prop; }
 
-    /** the chip name of mix entry {@code i}: RED HUE, RED SAT, RED LUM ... then the tone points (BLACKS ...) */
+    /** the row name of mix entry {@code i}: RED HUE, RED SAT, RED LUM ... then the tone points (BLACKS ...) */
     static String chipName(int i) {
         if (i >= BANDS * PER_BAND) return TONE_NAME[i - BANDS * PER_BAND].toUpperCase(java.util.Locale.US);
         return BAND[i / PER_BAND].toUpperCase(java.util.Locale.US) + " " + PROP_CHIP[i % PER_BAND];

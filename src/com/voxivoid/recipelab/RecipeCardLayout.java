@@ -193,7 +193,7 @@ final class RecipeCardLayout {
         return c.toArray(new String[c.size()][]);
     }
 
-    /** each effect's name in full, as Studio names it (the chips use Recipes.PE_LABEL's short ones); index = stored byte */
+    /** each effect's name in full, as Studio names it (the tabs use Recipes.PE_LABEL's short ones); index = stored byte */
     static final String[] EFFECT_NAME = { "Off", "Toy camera", "Pop colour", "Posterization", "Retro", "Soft high-key", "Part colour",
             "HC mono", "Soft focus", "HDR art", "Rich-tone mono", "Miniature", "Illustration", "Watercolour" };
 

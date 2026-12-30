@@ -39,7 +39,7 @@ exposure bias, Picture Effect, DRO, Quality. Any of it can be undone from the ca
 The honest caveat is **other bodies**. The setting IDs were reverse engineered on an A6000, and the same value can
 live in a different slot on a different model — so on an untested body a recipe could land somewhere unintended.
 That is why the [compatibility table](../README.md#compatibility) only marks a camera ✅ once someone has actually
-run it. If your body is a ❔, expect to check the app's chips against your menus before storing anything.
+run it. If your body is a ❔, expect to check the app's values against your menus before storing anything.
 
 ## Do I need Wi-Fi, a Sony account, or the app store?
 
@@ -76,7 +76,7 @@ up for on the A6000.
 
 ## Can I make my own recipes and save them?
 
-Yes. Change a recipe's chips and the app offers to save the result as a **custom recipe**, under a name you type on
+Yes. Change a recipe's settings and the app offers to save the result as a **custom recipe**, under a name you type on
 an on-screen keyboard; **hold MENU → New recipe** keeps whatever the camera has stored right now. They
 are YAML files in a `RECIPES` folder on the memory card, so you can back them up, edit them on a computer and share
 them by copying the files. See [Custom recipes](../README.md#custom-recipes).
@@ -128,7 +128,7 @@ No. The camera's custom-key list is fixed in firmware and apps cannot add themse
 ## Can I get S-Log, V-Log or a flat profile?
 
 On some bodies, yes. The **Pic Profiles** group has S-Log2, S-Log3, HLG, ITU709 and Sony's own Movie, Still, Cine1–4
-and ITU709(800%) curves (taken from the A6500's firmware), and the GAMMA chip adds a profile to any recipe, with black
+and ITU709(800%) curves (taken from the A6500's firmware), and Gamma on the Profile tab adds a profile to any recipe, with black
 level, black gamma, knee, colour saturation, colour phase and an S-curve to shape it. The app writes the curve into the
 camera's memory: it lasts until the camera is switched off, and the app puts it back at the next power-on.
 

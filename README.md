@@ -258,9 +258,9 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 
 | key | does |
 |---|---|
-| **wheel**, **left / right**, **top dial** | next recipe on the name line · next chip on the chip row |
-| **up / down** | move between name, chips and edit buttons |
-| **centre** | pick the recipe · edit a chip · press a button |
+| **wheel**, **left / right**, **top dial** | next recipe on the name line · next tab on the tabs |
+| **up / down** | move between name, tabs and edit buttons |
+| **centre** | pick the recipe · go into a tab · press a button |
 | **hold centre** | favorite on / off |
 | **TRASH** | panel: full → no keys → label → hidden, kept for the next time you open the app |
 | **hold TRASH** | back to the factory look (asks first) |
@@ -279,12 +279,30 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 
 **Change a value**
 
-- Go **down** to the chips. **centre** a chip. **up / down** changes it. **centre** again to finish.
-- The chips come in groups: quality, the look, white balance, exposure, colour, then the picture profile. The **LOOK** chip picks
-  a Creative Style or a Picture Effect, and only that one's chips show.
-- **MIXER** and **GRADE** open a page instead — see [Colour mixer and grading](#colour-mixer-and-grading).
+Go **down** from the recipe's name to the tabs. They have the names and the order of the recipe editor in
+[Recipe Lab Studio](https://recipelab.io/studio), and a dot on each one that holds a setting off the camera's default:
+
+| tab | holds |
+|---|---|
+| **Style** | a Creative Style or a Picture Effect; saturation, contrast, sharpness |
+| **Light** | exposure, DRO; blacks, shadows, midtones, highlights, whites |
+| **Color** | white balance, colour temperature, A/B, G/M |
+| **Grading**, **Mixer** | see [Colour mixer and grading](#colour-mixer-and-grading) |
+| **LUT** | how strong the recipe's LUT is — only for a recipe that brings one |
+| **Profile** | see [Picture profiles](#picture-profiles) |
+| **Quality** | RAW and JPEG — the camera's, not part of a recipe |
+
+| key | on the tabs | on a value |
+|---|---|---|
+| **left / right**, **wheel**, **top dial** | next tab | change it |
+| **up / down** | up: to the values · down: to the edit buttons, or the recipe name | next value |
+| **centre** | to the values | back |
+| **TRASH** | hide the panel | back to its default |
+| **MENU** | leave the app | back |
+| **shutter** | take a photo | take a photo |
+
 - It is only a preview until you choose.
-- Buttons appear under the chips: **Apply**, **Save as new**, **Discard** — and **Save** on your own recipes.
+- With changes made, buttons are under the tabs — go **down** to them: **Apply**, **Save as new**, **Discard** — and **Save** on your own recipes.
 - See [Custom recipes](#custom-recipes).
 
 **Brand list** — **Fn**, or **hold MENU → Browse recipes**
@@ -315,23 +333,24 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 **The mixer works on** the A6000 (firmware 3.21), and in owners' tests on the A6300 (2.01), A6500 (1.06) and A7 II (4.01).
 The new pages, grading and LUTs have not been tried on a camera yet.
 
-Go down to the chips and press **centre** on **MIXER** or **GRADE**, just before **GAMMA**. A page opens under the live view.
+They are tabs of a recipe's settings — see [How to use](#how-to-use). Both have a line of colours or ranges between the
+tabs and the values:
 
-- **MIXER**: hue, saturation and luminance of eight colours. Its last tab, *Tone*, sets blacks, shadows, midtones, highlights and whites.
-- **GRADE**: a tint and a brightness for the shadows, midtones, highlights or the whole picture. Its last tab, *Blending*, sets how
-  they meet.
+- **Mixer**: hue, saturation and luminance of eight colours.
+- **Grading**: a tint and a brightness for the shadows, midtones, highlights or the whole picture. *Blending*, the last one,
+  sets how they meet.
+- The tone points (blacks, shadows, midtones, highlights, whites) work the same way and are on **Light**.
 
 | key | does |
 |---|---|
-| **centre** | from a colour (or range) to its settings, and back |
-| **left / right** | on a colour: the next one. On a setting: change it |
-| **up / down** | next setting; past the first or last, the colours |
-| **wheel**, **top dial** | change the setting, from anywhere |
-| **TRASH** | on a setting: back to its default |
-| **MENU** | back to the chips |
-| **shutter** | take a photo |
+| **centre** | from the tab to its colours, from a colour to its values, and back to the colours |
+| **left / right** | on a colour: the next one. On a value: change it |
+| **up / down** | through the values, the colours and the tabs |
+| **wheel**, **top dial** | on a colour or a value: change the value |
+| **TRASH** | on a value: back to its default |
+| **MENU** | back one step |
 
-A third chip, **LUT**, shows when a recipe from Recipe Lab Studio brings a LUT. **centre** it and turn the wheel to set its strength.
+A recipe from Recipe Lab Studio can bring a LUT. The **LUT** tab then shows its name, and how strong it is.
 
 ## Picture profiles
 
@@ -347,21 +366,21 @@ The **Pic Profiles** group holds twelve picture profiles: *S-Log2* (S-Gamut), *S
 with the camera's colour (ITU709 Matrix).
 They are recipes like the others: pick one, edit it, save it as your own.
 
-Any recipe can carry a profile: the **GAMMA** chip turns one on, and the chips after it shape it the way
+Any recipe can carry a profile: **Gamma**, on the **Profile** tab, turns one on, and the settings under it shape it the way
 a Sony Picture Profile menu does:
 
-| chip | what it changes |
+| setting | what it changes |
 |---|---|
-| **GAMMA** | the tone curve: *off*, S-Log2, S-Log3, ITU709, HLG, or Sony's Movie, Still, Cine1–4 and ITU709(800%). Changing it sets COLOR to match: S-Gamut3 for S-Log2, S-Gamut3.Cine for S-Log3, BT.2020 for HLG, ITU709 Matrix for the rest |
-| **COLOR** | the colour mode (gamut): *ITU709 Matrix* keeps the camera's own BT.709 colour; S-Gamut3, S-Gamut3.Cine, BT.2020 |
-| **BLACK** | black level, -15 .. +15 |
-| **B.GAMMA**, **B.RANGE** | black gamma: lifts (+) or sinks (−) the shadows, over a narrow, middle or wide range |
-| **KNEE**, **SLOPE** | a highlight roll-off from 75 to 105%, and how steep it is |
-| **C.SAT** | colour saturation, -32 (black and white) .. +32 |
-| **PHASE** | colour phase: turns every hue a little, -7 .. +7 |
-| **S-CURVE** | contrast around middle grey, -7 .. +7 |
+| **Gamma** | the tone curve: *off*, S-Log2, S-Log3, ITU709, HLG, or Sony's Movie, Still, Cine1–4 and ITU709(800%). Changing it sets the colour mode to match: S-Gamut3 for S-Log2, S-Gamut3.Cine for S-Log3, BT.2020 for HLG, ITU709 Matrix for the rest |
+| **Colour mode** | the gamut: *ITU709 Matrix* keeps the camera's own BT.709 colour; S-Gamut3, S-Gamut3.Cine, BT.2020 |
+| **Black level** | -15 .. +15 |
+| **Black gamma**, **Range** | lifts (+) or sinks (−) the shadows, over a narrow, middle or wide range |
+| **Knee**, **Knee slope** | a highlight roll-off from 75 to 105%, and how steep it is |
+| **Colour saturation** | -32 (black and white) .. +32 |
+| **Colour phase** | turns every hue a little, -7 .. +7 |
+| **S-curve** | contrast around middle grey, -7 .. +7 |
 
-The profile covers live view, photos and video, and shows as you change the chips. It lives in the camera's memory
+The profile covers live view, photos and video, and shows as you change them. It lives in the camera's memory
 only, so the app puts it back by itself at every power-on, without being opened: for up to a minute after switching
 on, live view can show the normal look before the profile returns. It shapes the JPEG and video, never the RAW. DRO and the style's own contrast reshape the
 picture too, so the built-in profiles turn DRO off. A recipe with a profile can be shared like any other. A
@@ -373,13 +392,13 @@ Keep your own looks next to the built-in ones. They live on the **memory card**,
 
 ### Making one
 
-- **From a recipe:** change its chips, then press **Save as new** in the buttons under the chips.
+- **From a recipe:** change its settings, then press **Save as new** in the buttons under the tabs.
 - **From the camera:** **hold MENU → New recipe** saves the camera's current settings.
 - A keyboard opens to name it. Just type — it replaces *Untitled*. **OK** saves.
 
 ### The edit buttons
 
-Change any chip and buttons appear under the chips. Press **down** to reach them.
+Change any setting and buttons appear under the tabs. Press **down** from the tabs to reach them.
 
 | button | does |
 |---|---|
@@ -467,7 +486,7 @@ It checks the camera's model, firmware and code first, and does nothing on a cam
 is on, and it only works with **Quality = JPEG** — set to RAW or RAW+JPEG, the camera drops the effect silently.
 
 **Quality** therefore follows you rather than being dictated by a recipe. The Factory recipe starts as whatever the
-camera is set to, and every Creative Style recipe uses that. Change it any time with the `QUALITY` chip. The chip offers
+camera is set to, and every Creative Style recipe uses that. Change it any time on the **Quality** tab. It offers
 RAW+JPG and the JPEG settings, not RAW alone: with no JPEG there is nothing for the look to be applied to. A camera left
 on RAW alone is moved to RAW+JPG when you store, after the app asks. Only when a recipe needs JPEG and you are on RAW
 or RAW+JPG does the app ask:
@@ -496,7 +515,7 @@ without the app. It is not permanent in the sense of damage. Undo it any time, t
 - Your custom recipes are kept in the camera and on the memory card, in `RECIPES`. Formatting the card does not lose them
   (the app puts them back); removing the app leaves the card's, and a reinstall reads them back in.
 - Built on the A6000 with firmware 3.21. Several other bodies have been reported working — see
-  [Compatibility](#compatibility) — but on anything still marked ❔ there, compare what the chips show with your menus
+  [Compatibility](#compatibility) — but on anything still marked ❔ there, compare what the tabs show with your menus
   before picking a recipe.
 
 ## Troubleshooting

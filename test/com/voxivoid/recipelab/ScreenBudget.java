@@ -12,7 +12,7 @@ import static com.voxivoid.recipelab.ScreenText.Face.REGULAR;
  * Text measured as {@link ScreenText.Face#BOLD} is a TextView with textStyle bold (or Typeface.DEFAULT_BOLD); Canvas
  * paints that {@code setFakeBoldText} keep the regular advances, so they measure REGULAR.
  *
- * A few limits are a choice, not a cut: a strip that scrolls (the chips), a toast that grows, a list row that pushes a
+ * A few limits are a choice, not a cut: a toast that grows, a list row that pushes a
  * name. Those are marked POLICY with the reason; everything else is the point where text would leave the screen, run
  * under something else, or be cut.
  */
@@ -84,13 +84,6 @@ final class ScreenBudget {
     /** @id/meta 11sp, maxLines 3: a fourth line is cut */
     static final float META_TEXT = 11;
     static final int META_LINES = 3;
-    /** the chips (MainActivity.buildChips): label 9sp, value 13sp bold, padding 8+8 */
-    static final float CHIP_LABEL = 9, CHIP_VALUE = 13, CHIP_PAD = 16;
-    /** POLICY: the chip strip scrolls, so nothing is cut; a chip may take at most a third of it, so three show at once
-     *  (Sony's own Japanese name for Rough Mono, ハイコントラストモノクロ, needs more than a quarter) */
-    static final float CHIP_MAX = PANEL_WIDTH / 3;
-    /** the LUT chip's text (MainActivity.LUT_CHIP): a cube's name is cut to it, its strength kept */
-    static final float LUT_CHIP = 180;
     /** the edit buttons (MainActivity.buildActions): 12sp bold, padding 12+12, marginRight 6; the row (wrap_content) is cut at the panel's edge */
     static final float ACTION_TEXT = 12, ACTION_PAD = 24, ACTION_GAP = 6;
     /** @id/mini (the pill): 13sp bold, layout_margin 10, padding 10+10; it wraps when wider */
@@ -98,15 +91,21 @@ final class ScreenBudget {
     /** POLICY: the pill is one line over the live view */
     static final int PILL_LINES = 1;
 
-    // ------------------------------------------------------------ the mixer and grading pages (LutPageView)
-    /** its constants of the same names; title, note and tab names 9 px, a value's name and number 11 */
-    static final float PAGE_PAD = 12, PAGE_TOP = 6, PAGE_HEAD = 13, PAGE_ROW = 16, PAGE_TABS = 27, PAGE_GAP = 5, PAGE_BOTTOM = 6, PAGE_NAME = 118, PAGE_VALUE = 40;
-    static final float PAGE_SMALL = 9, PAGE_LABEL = 11;
+    // ------------------------------------------------------------ the tabs of a recipe's settings (EditPageView)
+    /** its constants of the same names; badges and group names 9 px, tabs and the recipe's name 10, a value's name and number 11 */
+    static final float PAGE_PAD = 12, PAGE_TOP = 6, PAGE_HEAD = 14, PAGE_ROW = 16, PAGE_GROUPS = 27, PAGE_TABS = 18, PAGE_GAP = 5, PAGE_BOTTOM = 6, PAGE_NAME = 150, PAGE_VALUE = 52;
+    static final float PAGE_SMALL = 9, PAGE_TAB = 10, PAGE_LABEL = 11;
     /** the track starts at PAGE_NAME, its mark 3 px before it; the number ends at the right edge, the mark 3 px into its room */
     static final float PAGE_NAME_ROOM = PAGE_NAME - 6, PAGE_VALUE_ROOM = PAGE_VALUE - 6;
-    /** a tab, less the gap between two highlighted ones and 1 px of air on each side */
-    static float pageTabRoom(int tabs) { return PANEL_WIDTH / tabs - 4; }
-    static float pageHeight(int items) { return PAGE_TOP + PAGE_HEAD + items * PAGE_ROW + PAGE_GAP + PAGE_TABS + PAGE_GAP + LEGEND_HEIGHT + PAGE_BOTTOM; }
+    /** a choice is centred where the tracks are, less its arrows: 10 px from the text, 4 wide */
+    static final float PAGE_CHOICE_ROOM = PANEL_WIDTH - PAGE_NAME - PAGE_VALUE - 2 * 14;
+    /** a tab, less the gap between two boxes; the name is centred, and its mark is 5 px after it, 2 in radius */
+    static float pageTabRoom(int tabs) { return PANEL_WIDTH / tabs - 2 - 2 * 7; }
+    /** a colour or range, less the gap and 1 px of air on each side; its mark is by the swatch */
+    static float pageGroupRoom(int groups) { return PANEL_WIDTH / groups - 4; }
+    static float pageHeight(int items, boolean groups, int legendLines) {
+        return PAGE_TOP + PAGE_HEAD + items * PAGE_ROW + PAGE_GAP + (groups ? PAGE_GROUPS + PAGE_GAP : 0) + PAGE_TABS + PAGE_GAP + legendHeight(legendLines) + PAGE_BOTTOM;
+    }
     /** POLICY: the picture is what the page is about, so it takes at most a third of the screen, legend included */
     static final float PAGE_MAX = H / 3;
 

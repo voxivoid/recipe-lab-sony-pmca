@@ -31,8 +31,8 @@ see [CONTRIBUTING.md](CONTRIBUTING.md).
 AndroidManifest.xml            package com.voxivoid.recipelab
 src/com/voxivoid/recipelab/
   MainActivity.java            UI state, key handling, the camera (CameraEx via reflection), store + sync
-  Params.java                  the parameter rows: slot ids, store encodings, preview parameters, chip
-                               navigation, HUD strings — pure functions, no Android, covered by test/
+  Params.java                  the parameter rows: slot ids, store encodings, preview parameters, the panel's
+                               lines, HUD strings — pure functions, no Android, covered by test/
   Recipes.java                 the 89-entry table (the factory look, FACTORY, first in Sony, then the 76 others, then the
                                twelve picture profiles in Pic Profiles), brands,
                                GROUP_START / GROUP_COUNT, list navigation
@@ -67,8 +67,8 @@ src/com/voxivoid/recipelab/
                                LutModel.java what the LUT's grid stands for in colour (docs/A6000_3D_LUT.md)
   LutChart.java                the colour chart shots (developer menu): the nine test tables, what the helper's answers
                                mean, the way back, RECIPLAB/CHART.TXT for tools/lut-chart.py — no Android, covered by test/
-  LutPage.java                 the mixer and grading pages: which row the highlight is on, what each key does, the colours
-                               they show — no Android, covered by test/. LutPageView.java draws them over live view
+  EditPage.java                the tabs of a recipe's settings: which value the cursor is on, what each key does, what is
+                               marked, the tracks' colours — no Android, covered by test/. EditPageView.java draws them
   Library.java                 one index over the table's recipes and the custom ones after it: the wheel, the panel's
                                count — no Android, covered by test/
   NameEntry.java               the name editor: placeholder, capitals, delete, walking the keyboard grid — no Android,
@@ -122,12 +122,12 @@ Found by disassembling the camera app's parameter registration in `libObj.so`):
 
 | setting | id | notes |
 |---|---|---|
-| Creative Style | `0x01070175` | index in the runtime `color-mode-values` list (verified by menu diff: 1 standard, 2 vivid, 3 neutral, 6 mono, **14 sepia**). 13 is a style the menu never selected for us, so `Recipes.STYLE_NAMES[13]` is `null` and the chip skips it; 4..12 are still guessed from the runtime list order and each needs its own menu diff |
+| Creative Style | `0x01070175` | index in the runtime `color-mode-values` list (verified by menu diff: 1 standard, 2 vivid, 3 neutral, 6 mono, **14 sepia**). 13 is a style the menu never selected for us, so `Recipes.STYLE_NAMES[13]` is `null` and the Style tab skips it; 4..12 are still guessed from the runtime list order and each needs its own menu diff |
 | Contrast | `0x01070178` | signed byte |
 | Saturation | `0x01070187` | signed byte, keep it in -3..+3 (see [Adding recipes](#adding-recipes)) |
 | Sharpness | `0x0107018a` | signed byte |
 | NEX-5R, NEX-5T, NEX-6: contrast / saturation / sharpness per style | `0x01070735` / `0x01070742` / `0x0107074f` + style position | signed byte. These menus ("My Style") keep each adjustment per style, in runs of 13, and never read the three slots above (#174). The firmware of all three (NEX-5R 1.03, NEX-5T 1.01, NEX-6 1.03; `libObj.so` and `viewUnified2.so`) holds one table of the 13 styles in menu order: Standard 0, Vivid 1, Neutral 9, Clear 10, Deep 11, Light 12, Portrait 5, Landscape 6, Sunset 7, Night 2, Autumn 3, then B&W 8 and Sepia 4 with contrast and sharpness only (`Params.styleAdjIndex`). NEX-5T menu diffs confirmed six of them. No other app-capable body's latest firmware has that table (checked: A5000, A5100, A6000, A6300, A6500, A7, A7 II, A7R, A7R II, A7S, A7S II, A77 II, A99 II, RX100 III/IV/V, RX10 II, HX60, HX400; RX1R II, RX10 III, HX90, WX500 and A68 have no updater on Sony's site): they keep the shared slots. On the three (`Params.perStyleAdjust`, by `model.name`) the app reads and writes the staged style's slots, all three when the style changes. Only the NEX-5T was diffed; the NEX-5R and NEX-6 rest on the firmware |
-| Picture Profile no. | `0x0107031c` | 0 off. No chip: every staged recipe writes 0, clearing the PP3 that the old matrix recipes stored (#38). Opening the app with it non-zero asks to write 0 on its own (#90). PP3's alternate matrix did not hold on the A6000, so the app no longer uses it |
+| Picture Profile no. | `0x0107031c` | 0 off. On no tab: every staged recipe writes 0, clearing the PP3 that the old matrix recipes stored (#38). Opening the app with it non-zero asks to write 0 on its own (#90). PP3's alternate matrix did not hold on the A6000, so the app no longer uses it |
 | WB mode | `0x01070019` | 1 auto, 14 colour temperature |
 | WB Kelvin | `0x01070018` | Kelvin / 100 |
 | WB A-B / G-M | `0x01070017` / `0x01070016` + per-mode copies: AWB `0x0107067f` / `0x0107067e`, colour temp `0x01070683` / `0x01070682` | signed, magenta positive (menu G1 = 0xff). The camera applies the per-mode copy (verified end-to-end) |
@@ -149,7 +149,7 @@ down or the wheel move, the centre button runs a row, a short MENU goes back a l
 | **Browse recipes** | the brand list, as Fn opens it |
 | **New recipe** | the name editor, then the camera's current *stored* settings become a custom recipe ([Custom recipes](#custom-recipes)) |
 | **Transfer to phone** | a page of the menu that starts the camera's hotspot and serves the memory card for Recipe Lab Studio until MENU — [Transfer to phone](#transfer-to-phone) |
-| **Panel visibility** | a value — *Full* / *No keys* / *Label* / *Hidden* (`DevTools.PANELS`) — that left / right step through in place, wrapping, with the menu left open; centre steps forward. The same states trash cycles. *No keys* (`OV_QUIET`) is the full panel, chips and all (`Params.panelUp`), without the `HintBar` legend; closing the browser returns to it if it was left on it. The state chosen, with trash or here, is kept in the preferences as `panel` (the `OV_*` value) and the app opens in it (`DevTools.restoredPanel`); the full panel that closing the browser or a reset brings up is not kept |
+| **Panel visibility** | a value — *Full* / *No keys* / *Label* / *Hidden* (`DevTools.PANELS`) — that left / right step through in place, wrapping, with the menu left open; centre steps forward. The same states trash cycles. *No keys* (`OV_QUIET`) is the full panel, tabs and all (`Params.panelUp`), without the `HintBar` legend; closing the browser returns to it if it was left on it. The state chosen, with trash or here, is kept in the preferences as `panel` (the `OV_*` value) and the app opens in it (`DevTools.restoredPanel`); the full panel that closing the browser or a reset brings up is not kept |
 | **Language** | a value — *Auto* / *English* / *简体中文* / *繁體中文* / *日本語* / *한국어* / *Tiếng Việt* — stepped the same way, kept in the app's preferences under `language` by code (`Lang.CODES`). The app redraws in it at once. *Auto* follows the camera's locale (`Lang.fromLocale`); each language's name is drawn in its own script and font. See [LOCALIZATION.md](LOCALIZATION.md) |
 | **Reset settings** | asks `DevTools.resetTitle()` (Cancel highlighted), then stages `Recipes.FACTORY` and stores it (`writeAll`, so the quality prompt still asks when it must). The same look as **Factory**, the first Sony recipe, which is in the list like the others (it was hidden once, and users went looking for it) |
 | **Save a bug report** | `saveReport()`: one file, `RECIPLAB/REPORT.TXT`, replaced on every save — the header, mode and `STATE` as of now, then the end of `LOG1.TXT` + `LOG.TXT` (48 KB), of `LOCKS.TXT`, `DIFF.TXT` and `KEYS.TXT` (8 KB each) and every camera parameter (`CardLog.report`). No card: a toast says so. Its fourth line, after the title, the `saved` timestamp and the header, is the app as shown (`CardLog.app`: the recipe, ACTIVE / PREVIEW, EDITED, the language, the custom recipes and any skipped file, the favorites), and the header carries the firmware (`KeyProbe.firmware`), so the bug form asks for this file and a description only, as most reporters are not developers |
@@ -308,7 +308,7 @@ sees the card's newest photo below the log's lines and takes them as from before
 given an older profile.
 
 RAM only, on the bodies and firmware listed in `jni/rlisp/bodies.h` (see [Bodies](#bodies) below; the README's
-Picture profiles section says which have been tried). A picture profile is part of a recipe — the GAMMA chip and the nine after it — but its look goes to
+Picture profiles section says which have been tried). A picture profile is part of a recipe — Gamma and the nine rows after it on the Profile tab — but its look goes to
 the ISP's SRAM, not to the settings store. On the A6000 3.21:
 
 | what | where | how |
@@ -320,9 +320,9 @@ the ISP's SRAM, not to the settings store. On the A6000 3.21:
 
 Evidence and the wider register map are in the a6000-qemu research repo (`docs/A6000_ISP_REGISTER_MAP.md`).
 
-**The look** (`IspProfiles.Look`, one chip each, all visible only while GAMMA is not *Off*):
+**The look** (`IspProfiles.Look`, one row of the Profile tab each, all visible only while GAMMA is not *Off*):
 
-| chip | values | what it does to the tables |
+| row | values | what it does to the tables |
 |---|---|---|
 | GAMMA | *Off*, S-Log2, S-Log3, ITU709, HLG, Movie, Still, Cine1-4, ITU709(800%) | the base curve: a published formula, or from Movie on a table from the A6500 firmware (`tools/sony-gamma.py`), sampled with its 18% grey on knot 76 like the formulas. *Off* is no profile: the helper's `off`, the other chips hidden. A step on the chip sets COLOR to the curve's own (`IspProfiles.defaultGamut`; Studio does the same) |
 | COLOR | Camera (BT.709, no change), S-Gamut3 (= S-Gamut), S-Gamut3.Cine, BT.2020 | the gamut matrix `inv(M_target) · M_709` |
@@ -346,12 +346,12 @@ no store slot, so `Params.writes` never has them, but they are dirty, staged and
 look of the recipe last stored, which the app keeps in its preferences (`ispLook`, `Params.lookText`). The staged look
 (`edit`) goes to the image processor like a live preview: `applyPreview` ends with `ispSync`, which runs the helper
 1 s after the rows stop changing, and only when the look differs from what the processor holds. A step that leaves the
-camera's preview parameters as they were (any profile chip) skips the camera round trip (`previewSent`), so the wheel
-stays quick on those chips. A successful write
+camera's preview parameters as they were (any profile row) skips the camera round trip (`previewSent`), so the wheel
+stays quick on those rows. A successful write
 (`writeAll`) makes the staged look the stored one (`storeLook`); leaving the app (`onPause`) puts the stored one back. On
 `onResume` the processor may have been reset by a power cycle, so a stored look is applied again; with none stored the
 helper is not run at all. The built-in Pic Profiles group holds the twelve built-in profiles, Standard, auto WB, DRO off.
-The GAMMA chip and the Pic Profiles group show on every body. `IspBodies.status(model, firmware)` decides what runs:
+The Profile tab and the Pic Profiles group show on every body. `IspBodies.status(model, firmware)` decides what runs:
 only a supported body runs the helper's `apply` and gets the boot loop; on any other `ispApply` does not run the helper and
 says why in a toast (`IspBodies.refusal`: update the firmware to X, not confirmed yet, or not supported yet). A body that
 does not report its model is not supported.
@@ -480,7 +480,7 @@ plus `family`. A recipe with one is written in format 3 (`RecipeFormatV3`): form
 | `effect-option` | one of `Recipes.subValues(effect)`; only read for an effect that has options | the first |
 | `white-balance` | `auto`, `keep` (leave the camera's alone — what a preset captured by *New recipe* becomes), or `2500K` .. `9900K` in hundreds | auto |
 | `amber-blue`, `green-magenta` | -7 .. +7, amber / green positive | 0 |
-| `exposure` | -5.0 .. +5.0 in thirds, as the chip shows it: `+0.7`, `-1.3`, `0` | 0 |
+| `exposure` | -5.0 .. +5.0 in thirds, as its tab shows it: `+0.7`, `-1.3`, `0` | 0 |
 | `dro` | `off`, `auto`, `1` .. `5` | auto |
 | `gamma` | format 3 only: `off`, `s-log2`, `s-log3`, `itu709`, `hlg`, `movie`, `still`, `cine1`..`cine4`, `itu709-800` (a file from a test build with `logc3` loads with no profile, `awg3` as `camera`). `off` is a recipe without a profile, and the keys below are not read | off |
 | `color-mode` | `camera`, `s-gamut3`, `s-gamut3-cine`, `bt2020` | camera |
@@ -526,13 +526,13 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
   grade have a page each ([The mixer and grading pages](#the-mixer-and-grading-pages)); a cube only comes from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
   written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
   rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A link of version 3 carries it too; one with a cube is too long for a QR code. The look is applied the moment
-  a chip changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
+  a value changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
 - Format 3 exists for the picture profile: an older app, or a Studio that predates it, would read a profile recipe's
   Creative Style keys and drop the rest — another look under the same name. They skip a format 3 file instead, and a
   recipe without a profile stays format 2 so they keep reading it. Protocol 6 is how Studio knows a camera reads them.
 
 **Untrusted input.** A file may come from anyone. Every value is checked against what the store takes
-(`CustomRecipes.problem`, the same ranges as the chips); one bad value skips the file with the reason, nothing is
+(`CustomRecipes.problem`, the same ranges as the tabs); one bad value skips the file with the reason, nothing is
 clamped. A second file with a name already loaded is skipped too, so a card brought in never replaces a recipe. Files
 over 8 KB, hidden files and anything but `*.txt` are ignored. Skipped files are toasted once, when the Custom group is
 first shown after a load.
@@ -546,9 +546,9 @@ leaves the old file or the new one.
 
 | | |
 |---|---|
-| a recipe — any recipe — has edits (`Params.differsFromRecipe`) | they stay a preview, saved nowhere: the **EDITED** badge shows, and with the full panel up a row of buttons shows under the chips, `CustomRecipes.editActions(custom, applied)`, in this order: **Save** (custom only: its file rewritten, then written to the camera unless it has the values already — a built-in recipe never changes), **Apply** (the write; left out once the store has the values), **Save as new** (name editor on `copyName` — *Velvia 2*, *Golden Hour 2*, the name cleaned of what a name may not hold — then the new recipe is written to the camera too), **Discard** (asks *Discard edits?* first, then `stageRecipe`, and the write too when the edits had been applied). Down from the chips reaches the row (`Params.nextLine`: recipe → chips → buttons → recipe), left / right / the dial choose, centre presses; the legend is `H_ACTIONS` |
-| the badges | two, answering two questions: ACTIVE / PREVIEW — does the store have what the chips show (`dirty()`); and beside it **EDITED** (`badge_edited`) — are they not the recipe's own (`edited()`). ACTIVE EDITED is an applied edit, PREVIEW EDITED one not stored yet |
-| a write succeeded after edits (**Apply**; badges **ACTIVE** **EDITED**) | the chips keep what was written (`load()` only) instead of re-staging the recipe; a refused write re-stages the recipe |
+| a recipe — any recipe — has edits (`Params.differsFromRecipe`) | they stay a preview, saved nowhere: the **EDITED** badge shows, and with the full panel up a row of buttons shows under the tabs, `CustomRecipes.editActions(custom, applied)`, in this order: **Save** (custom only: its file rewritten, then written to the camera unless it has the values already — a built-in recipe never changes), **Apply** (the write; left out once the store has the values), **Save as new** (name editor on `copyName` — *Velvia 2*, *Golden Hour 2*, the name cleaned of what a name may not hold — then the new recipe is written to the camera too), **Discard** (asks *Discard edits?* first, then `stageRecipe`, and the write too when the edits had been applied). Down from the chips reaches the row (`Params.nextLine`: recipe → chips → buttons → recipe), left / right / the dial choose, centre presses; the legend is `H_ACTIONS` |
+| the badges | two, answering two questions: ACTIVE / PREVIEW — does the store have what the tabs show (`dirty()`); and beside it **EDITED** (`badge_edited`) — are they not the recipe's own (`edited()`). ACTIVE EDITED is an applied edit, PREVIEW EDITED one not stored yet |
+| a write succeeded after edits (**Apply**; badges **ACTIVE** **EDITED**) | the tabs keep what was written (`load()` only) instead of re-staging the recipe; a refused write re-stages the recipe |
 | reopening the app after an applied edit | `rememberAppliedEdit` keeps, after each successful write, which recipe (`Favorites.key`) and which rows (`Params.rowsText`) were written when they are not the recipe's own (prefs `appliedRecipe` / `appliedRows`). Whenever that recipe is shown again — on `onResume`, or coming back to it with the wheel or the brand list (`showRecipe`) — and the camera still holds the same look (`Params.showsAppliedEdit`), the stored rows replace the staged recipe: **ACTIVE** **EDITED** again. Selecting another recipe in the brand list, or any write that is not an edit, lets go of it; Discard and Reset stage the recipe's own values. A camera changed since — its own menus, another recipe — shows the recipe as before |
 | centre on the recipe line with edits | *Discard edits to Velvia?* — **Discard** re-stages the recipe and writes it (the pick it asked for), **Cancel** highlighted. Saving and copying live only in the button row |
 | leaving an edited recipe — wheel / left / right on the recipe line, Fn or Browse recipes, MENU out of the app — with edits neither saved nor applied (`editsAtRisk`) | the same question; **Discard** goes on with the move (`unlessEditsLost`). After Apply the camera has the edits, so nothing is asked |
@@ -804,31 +804,40 @@ against: type this machine's address in the phone app.
 prove: this page's layout on the LCD (it was only rendered off the camera), that auto power-off stays off for a long
 import and comes back after, other bodies, and the failure lines (none could be provoked on the A6000).
 
-## The mixer and grading pages
+## The tabs of a recipe's settings
 
-Three chips, between the exposure and the picture profile, stand for the 43 values of the 3D LUT look: **MIXER** and **GRADE** say on or off
-and open a page (`LutPage.of`), **LUT** shows a cube's name and strength and is edited in place, 5% a step. LUT only
-shows with a cube (`Params.rowVisible`); a long name is cut to `LUT_CHIP` px and the strength kept (`Params.lutChip`).
-`R_MIXER` and `R_GRADE` are rows without a value: they are dirty when any row they stand for is (`Params.rowDirty`), and
-are never written, logged or counted as an edit.
+`EditPage` holds them, with the names and the order of Studio's recipe editor (`RecipeTool`, in its
+`camera_look_tools.dart`), so a setting is found in the same place on both; *Quality* is the camera's own and last. When
+Studio moves or renames one, follow it here. A tab is a list of rows of `Params`, of which those that do something for the
+look staged show (`Params.rowVisible`); the row numbers are what the preferences keep, so they never change. LUT shows only
+with a cube. *Mixer* and *Grading* hold the same few values for each colour or range (a group), so they have one line more.
 
-A page takes the panel's place at the bottom, at most a third of the screen, legend included (`ScreenBudget.PAGE_MAX`).
+`MainActivity.line` says which line of the panel the cursor is on: the recipe's name, the tabs or the edit buttons. On the
+tabs the page takes the panel's place at the bottom, at most a third of the screen, legend included
+(`ScreenBudget.PAGE_MAX`), which leaves no room for the buttons: they are back with the cursor on them or on the name, and
+the legend points down at them. Five values show at once (`EditPage.SHOWN`), a longer tab scrolls.
 
-| key | does |
-|---|---|
-| centre | the cursor (orange, on one thing only) from the tabs to the value picked last, and back. A page opens on the tabs |
-| left / right | on the tabs: the colour, *Tone* last; or shadows, midtones, highlights, global, *Blending* last. Wraps, and keeps the value picked. On a value: changes it, as the wheel does |
-| up / down | a ring: the tabs, then hue, saturation, luminance; the five tone points; blending, balance |
-| wheel, any dial | changes the value: 1 a step on the mixer, `Params.LUT_STEP` (5) on the grade, whose hue wraps. From the tabs it takes the cursor to the value |
-| trash | on a value: its default. Acts on the press; no hold to reset here. On the tabs: nothing |
-| MENU | back to the chip. Holding it does the same and opens no menu |
-| shutter | shoots, the page stays |
-| Fn, playback, AEL, C1, DISP | nothing |
+| key | on a tab | on a group (Mixer, Grading) | on a value |
+|---|---|---|---|
+| left / right | the next tab, wrapping | the next group, wrapping | changes it |
+| wheel, any dial | the next tab | changes the value picked last, and takes the cursor to it | changes it |
+| up | the group, else the value just above | the value just above | the one above; from the first, the tab |
+| down | the edit buttons, else the recipe's name | the tab | the one below; from the last, the group or the tab |
+| centre | in: the group, else the value picked last | the value picked last | out: the group or the tab |
+| trash | the panel's: hide, hold to reset | nothing | its default (`Params.reset`), on the press |
+| MENU | the panel's: leave, hold for the app menu | the tab | the group or the tab |
+| Fn | the brand list | nothing | nothing |
+| shutter | shoots, the page stays | same | same |
 
-A change goes through `previewLater` and the debounced `lutSync`, as a chip's does. When the helper answers
-`LUT NOTRIGGER` the page says *Live view does not show this yet*. Leaving the app or the camera going to sleep closes the
-page; edits not applied are gone, as for any chip. The chips stay under black and white styles and Picture Effects: how the 3D LUT
-behaves there has not been checked on a camera.
+Orange is the cursor, on one thing only, and the dots: a tab or group with a setting off the camera's neutral look
+(`EditPage.changed`, as Studio's `isSet`; `Params.def` is that look). Choices (`Params.isChoice`) are drawn between arrows
+and wrap, numbers on a track and stop at its ends. One step is 1, on the grade and the LUT's strength `Params.LUT_STEP` (5);
+the grade's hue wraps.
+
+A change goes through `previewLater`, and what is in the 3D LUT through the debounced `lutSync`. When the helper answers
+`LUT NOTRIGGER`, Mixer and Grading say *Live view does not show this yet*. Edits not applied are gone when the app is left.
+Mixer and Grading stay under black and white styles and Picture Effects: how the 3D LUT behaves there has not been checked
+on a camera.
 
 ## Keys on every body
 
@@ -849,7 +858,7 @@ centre, MENU, trash, shutter — and Fn is the one shortcut on top:
 **Unbound on purpose.** Trash hides the panel on every body, so AEL — missing on the A5100 / A5000, dead on the A7S II —
 adds nothing. C1 only ever opened the developer menu, which the app menu now reaches. DISP is dropped because
 of what it might be on a body where it is printed on the wheel's top (A6000, A5100, A7 bodies): there the press arrives
-as `K_UP` — chip navigation works on the A6000 — but a body that sent 608 for it would have its wheel-up hide the panel
+as `K_UP` — walking the panel works on the A6000 — but a body that sent 608 for it would have its wheel-up hide the panel
 or close the list. All three are swallowed on every screen and shown by the key logger.
 
 **Holds.** Three keys have a press and a hold (`Keys.Hold`, `HOLD_MS` 600 ms): centre (pick / favorite), MENU (exit /
@@ -1029,8 +1038,8 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `ParamsCodecTest` | how the store encodes each row (DRO bytes, any Picture Profile reading as on, magenta-positive G-M, the quality pair, signed vs unsigned slots) and how it reads back |
 | `ParamsWritesTest` | which bytes ENTER writes for a recipe — golden lists for a few, and every recipe stored over a factory camera, then on top of each other, read back through the same decoder |
 | `ParamsPreviewTest` | the `Camera.Parameters` the live preview sets, recipe by recipe |
-| `ParamsChipsTest` | chip visibility, stepping (wrap vs clamp, the effect → SUB / quality side effects), LEFT/RIGHT and UP/DOWN landing spots, chip text |
-| `ParamsHudTest` | the meta line (warnings only: RAW under an effect, no live preview — the values are on the chips), the minimal pill, the quality prompt |
+| `ParamsRowsTest` | which rows show, stepping (wrap vs clamp, the effect → SUB / quality side effects), what a value says |
+| `ParamsHudTest` | the meta line (warnings only: RAW under an effect, no live preview — the values are on the tabs), the minimal pill, the quality prompt |
 | `ParamsToolsTest` | the snapshot tool's id list — including that `res/raw/ids.txt` is well formed and lists every slot the app writes — and its diff lines |
 | `DevToolsTest` | the app menu and developer menu rows, About, the Transfer to phone page (chip, card, problem and instruction lines, footer, in Chinese too) and the key logger's lines, settle delays, the sample run's progress / finish lines, and its manifest — a parsable line per recipe, in run order |
 | `KeysTest` | the press / hold gesture, the trash-hold guard, and that the legend never names a key the body lacks — every function on a universal key, Fn only when reported, the order pick · browse · save · fav · menu · hide · exit, the reset hold never hinted |
@@ -1038,7 +1047,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `KeyProbeCameraTest` | the key probe against test doubles of Sony's `ScalarInput`, `KeyStatus` and `ScalarProperties` (`test/com/sony/scalar/sysutil/`, shaped like the OpenMemories-Framework stubs): the reflection finds the real signatures, only `valid == 1` is a key, only `status == 1` is a press. The doubles throw for anything a test did not set up, which is how the "off the camera" answers stay null |
 | `FavoritesTest` | the favorites list — stored by name, unknown names dropped, marking order kept, toggle, the highlight after a removal, custom recipes as `custom:<name>` kept while their card is out — and the browser's group order: All, Favorites, Custom with its New row, the brands; the wheel looping through the group last picked from, stored by name, falling back to all when that group is empty |
 | `RecipeFormatsTest` | the file's versions: numbered 1, 2, 3 … with the newest written, every writer read back by its own reader, each file read by the version it names (a stand-in version 3 beside formats 1 and 2), format 2's family line (missing, another family, exact spelling), unknown versions skipped whole, the shared envelope |
-| `LutPageTest` | the mixer and grading pages: every row reached once, every key, steps, limits and the hue's wrap, defaults, marks, tracks and swatches |
+| `EditPageTest` | the tabs: every row on one of them and only once, every key on a tab, a group and a value, steps, limits and the hue's wrap, defaults, scrolling, marks, tracks and swatches |
 | `LutMixTest`, `LutLookTest` | the 3D LUT look: the mixer's table as it was before cube and grade joined it, each grading range, blending, balance and tint, the order of the steps, the lines (every bad value by its key), `look.txt` and its versions |
 | `LutChartTest` | the colour chart shots: every table byte for byte `tools/lut-chart.py`'s and in its order (`test/fixtures/lut-chart-tables.txt`; the script itself too where there is a `python3`), no photo without its confirmed table, no ending without a confirmed way back, the wiring of that in `MainActivity`'s source, `CHART.TXT` |
 | `LutLookGoldenTest` | `test/fixtures/lutlook-golden.txt`: composed tables Recipe Lab Studio checks itself against (`RECIPELAB_WRITE_GOLDEN=1` writes it; copy it to Studio) |

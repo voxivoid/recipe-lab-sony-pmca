@@ -196,7 +196,7 @@ class CustomRecipesTest {
         Recipes.Recipe velvia = recipe("Velvia");                // auto white balance, no effect
         int[] e = staged(velvia, factoryRows(), Q_FINE);
         e[R_KELVIN] = 32;
-        assertFalse(Params.differsFromRecipe(velvia, e, null), "the kelvin chip is hidden in auto");
+        assertFalse(Params.differsFromRecipe(velvia, e, null), "the kelvin row is hidden in auto");
         e[R_SUB] = 2;
         assertFalse(Params.differsFromRecipe(velvia, e, null), "and so is the sub-setting without an effect");
         e[R_WBMODE] = WB_KELVIN;

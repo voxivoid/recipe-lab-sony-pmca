@@ -15,7 +15,7 @@ import static com.voxivoid.recipelab.CustomRecipes.thirds;
 import static com.voxivoid.recipelab.Params.*;
 
 /**
- * Format 1 of the custom recipe file: YAML, one key per value the chips show, English, hand-editable. Style and effect by
+ * Format 1 of the custom recipe file: YAML, one key per value the tabs show, English, hand-editable. Style and effect by
  * their runtime names, exposure in thirds as "+0.7", white balance as "auto", "keep" or "5600K"; every line written
  * with its allowed range beside it. A key left out takes the factory look's value.
  *

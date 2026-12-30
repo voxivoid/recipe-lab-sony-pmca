@@ -57,7 +57,7 @@ A breaking change takes `!` after the scope and a `BREAKING CHANGE:` footer.
 
 | scope | covers |
 |---|---|
-| `ui` | panel, chips, badges, toast, layout |
+| `ui` | panel, tabs, badges, toast, layout |
 | `input` | key handling, wheel and dial, scan codes |
 | `browser` | the brand/recipe picker |
 | `recipes` | the recipe table itself |
@@ -137,7 +137,7 @@ would be painful, since the merge only ever squashes down to one commit anyway.
 `./tools/test.sh` runs the unit tests — the `test` CI job, and the first step of every `main` build
 and of a release — against a bare JDK 17 in a few seconds. They cover
 what the app decides without the camera: the recipe table, how each value is encoded in the settings store, the
-bytes ENTER writes, the live-preview parameters, chip navigation and the overlay text
+bytes ENTER writes, the live-preview parameters, the tabs' keys and the overlay text
 ([details](DEVELOPMENT.md#unit-tests)). Logic of that kind goes into `Params.java`, `Recipes.java`, `Favorites.java`, `DevTools.java`, `Keys.java`, `KeyProbe.java`, `Lang.java`
 or another class `tools/test.sh` compiles, with a test next to it; `MainActivity` and the views cannot be tested off the camera.
 

@@ -188,6 +188,11 @@ public class Legend {
                 tri(c, cx, cy + s, cx - a * 0.8f, cy + s - a, cx + a * 0.8f, cy + s - a);
                 return 2 * a;
             }
+            case Keys.I_DOWN: {
+                float cx = x + a;
+                tri(c, cx, cy + a * 0.6f, cx - a, cy - a * 0.6f, cx + a, cy - a * 0.6f);
+                return 2 * a;
+            }
             case LEFTRIGHT: {
                 tri(c, x, cy, x + a, cy - a * 0.8f, x + a, cy + a * 0.8f);
                 float r = x + a + 3 * d * k;

@@ -3,7 +3,7 @@ package com.voxivoid.recipelab;
 /**
  * Picture profiles for the A6000: the published log and video curves (gamma) and gamuts (colour matrix) the camera
  * lacks, with Sony's Picture Profile adjustments on them ({@link Look}), written straight into its image processor by
- * the root helper {@code rlisp} (jni/rlisp/rlisp.c). A profile is part of a recipe (its GAMMA chip and the ones after
+ * the root helper {@code rlisp} (jni/rlisp/rlisp.c). A profile is part of a recipe (its GAMMA row and the ones after
  * it). RAM only: the camera is stock again after a power cycle, which is why the app applies the stored one again on
  * every start.
  *
@@ -25,7 +25,7 @@ final class IspProfiles {
     /** gamma curves; OFF is no profile at all (the camera's own look). From MOVIE on, a curve is a firmware table. */
     static final int OFF = 0, SLOG2 = 1, SLOG3 = 2, ITU709 = 3, HLG = 4,
             MOVIE = 5, STILL = 6, CINE1 = 7, CINE2 = 8, CINE3 = 9, CINE4 = 10, ITU709_800 = 11, CURVES = 12;
-    /** the file's spelling of each curve (frozen) and what the chip shows (canonical names, no language translates them) */
+    /** the file's spelling of each curve (frozen) and what the screen shows (canonical names, no language translates them) */
     static final String[] CURVE_CODES = { "off", "s-log2", "s-log3", "itu709", "hlg",
             "movie", "still", "cine1", "cine2", "cine3", "cine4", "itu709-800" };
     private static final String[] CURVE_LABEL = { null, "S-Log2", "S-Log3", "ITU709", "HLG",
@@ -69,7 +69,7 @@ final class IspProfiles {
     /** the knee point's value for "no knee"; otherwise it is the point in percent, 75..105 */
     static final int KNEE_OFF = 74, KNEE_MIN = 75, KNEE_MAX = 105;
 
-    /** each parameter's range, as the chips step it and a file must hold it */
+    /** each parameter's range, as the Profile tab steps it and a file must hold it */
     static final int BLACK_MAX = 15, BGAMMA_MAX = 7, SLOPE_MAX = 5, SAT_MAX = 32, PHASE_MAX = 7, CONTRAST_MAX = 7;
 
     /**

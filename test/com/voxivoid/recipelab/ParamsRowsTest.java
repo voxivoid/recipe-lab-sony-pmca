@@ -6,29 +6,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
-/** The chip strip: which chips show, how a value steps, where LEFT/RIGHT and UP/DOWN land, what a chip says. */
-class ParamsChipsTest {
+/** The rows on the tabs: which show, how a value steps, what it says. */
+class ParamsRowsTest {
 
-    @Test void creativeStyleChipsHideUnderAnEffect() {
+    @Test void creativeStyleRowsHideUnderAnEffect() {
         int[] e = factoryRows();
-        for (int r : new int[] { R_STYLE, R_SAT, R_CON, R_SHARP }) assertTrue(rowVisible(r, e, null), ROW_NAME[r]);
-        assertFalse(rowVisible(R_PP, e, null), "the Picture Profile row has no chip");
-        assertFalse(rowVisible(R_SUB, e, null));
-        assertFalse(rowVisible(R_PE, e, null), "no effect: LOOK says style, and EFFECT hides");
-        assertTrue(rowVisible(R_LOOK, e, null));
+        for (int r : new int[] { R_STYLE, R_SAT, R_CON, R_SHARP }) assertTrue(rowVisible(r, e), ROW_NAME[r]);
+        assertFalse(rowVisible(R_PP, e), "the Picture Profile row is on no tab");
+        assertFalse(rowVisible(R_SUB, e));
+        assertFalse(rowVisible(R_PE, e), "no effect: LOOK says style, and EFFECT hides");
+        assertTrue(rowVisible(R_LOOK, e));
         e[R_PE] = Recipes.PE_RETRO;
-        for (int r : new int[] { R_STYLE, R_SAT, R_CON, R_SHARP }) assertFalse(rowVisible(r, e, null), ROW_NAME[r]);
-        assertFalse(rowVisible(R_SUB, e, null), "Retro has no sub-parameter");
+        for (int r : new int[] { R_STYLE, R_SAT, R_CON, R_SHARP }) assertFalse(rowVisible(r, e), ROW_NAME[r]);
+        assertFalse(rowVisible(R_SUB, e), "Retro has no sub-parameter");
         e[R_PE] = Recipes.PE_TOY;
-        assertTrue(rowVisible(R_SUB, e, null));
-        for (int r : new int[] { R_LOOK, R_PE, R_WBMODE, R_AB, R_GM, R_EV, R_DRO, R_QUAL }) assertTrue(rowVisible(r, e, null), ROW_NAME[r]);
+        assertTrue(rowVisible(R_SUB, e));
+        for (int r : new int[] { R_LOOK, R_PE, R_WBMODE, R_AB, R_GM, R_EV, R_DRO, R_QUAL }) assertTrue(rowVisible(r, e), ROW_NAME[r]);
     }
 
-    @Test void kelvinChipOnlyInColourTemperatureMode() {
+    @Test void kelvinRowOnlyInColourTemperatureMode() {
         int[] e = factoryRows();
-        assertFalse(rowVisible(R_KELVIN, e, null));
+        assertFalse(rowVisible(R_KELVIN, e));
         e[R_WBMODE] = WB_KELVIN;
-        assertTrue(rowVisible(R_KELVIN, e, null));
+        assertTrue(rowVisible(R_KELVIN, e));
     }
 
     @Test void choicesWrapNumbersClamp() {
@@ -90,11 +90,11 @@ class ParamsChipsTest {
 
     @Test void lookTogglesStyleAndEffectAndComesBackToTheEffectLeft() {
         int[] e = factoryRows(); e[R_QUAL] = Q_RAWJPG;
-        assertEquals("style", fmt(R_LOOK, e[R_LOOK], e));
+        assertEquals("Creative Style", fmt(R_LOOK, e[R_LOOK], e));
         assertFalse(step(e, R_LOOK, +1, Q_RAWJPG));
         assertEquals(Recipes.PE_TOY, e[R_PE], "the first effect when none was left");
         assertEquals(Q_FINE, e[R_QUAL], "an effect cannot shoot RAW");
-        assertEquals("effect", fmt(R_LOOK, e[R_LOOK], e));
+        assertEquals("Picture Effect", fmt(R_LOOK, e[R_LOOK], e));
         step(e, R_PE, +1, Q_RAWJPG); step(e, R_PE, +1, Q_RAWJPG); e[R_SUB] = 1;
         step(e, R_LOOK, -1, Q_RAWJPG);
         assertEquals(Recipes.PE_OFF, e[R_PE]);
@@ -115,22 +115,6 @@ class ParamsChipsTest {
         assertTrue(sameLook(cur, null, e, null), "the effect LOOK remembers is not part of the look");
     }
 
-    @Test void separatorsSetTheGroupsApart() {
-        int[] e = factoryRows();
-        assertFalse(separatorBefore(R_QUAL, e, null), "nothing before the first chip");
-        assertTrue(separatorBefore(R_LOOK, e, null));
-        assertFalse(separatorBefore(R_STYLE, e, null));
-        assertTrue(separatorBefore(R_WBMODE, e, null));
-        assertFalse(separatorBefore(R_AB, e, null));
-        assertTrue(separatorBefore(R_EV, e, null));
-        assertTrue(separatorBefore(R_GAMMA, e, null));
-        assertFalse(separatorBefore(R_KELVIN, e, null), "hidden in AWB");
-        e[R_PE] = Recipes.PE_RETRO;
-        assertFalse(separatorBefore(R_STYLE, e, null), "hidden under an effect");
-        assertFalse(separatorBefore(R_PE, e, null));
-        for (int r : ORDER) assertEquals(chipGroup(r) == G_PROFILE, ispRow(r), ROW_NAME[r]);
-    }
-
     @Test void onlyAQualityStepReportsAChoice() {
         int[] e = factoryRows();
         assertTrue(step(e, R_QUAL, +1, Q_FINE));
@@ -139,44 +123,7 @@ class ParamsChipsTest {
         assertFalse(step(e, R_SUB, +1, Q_FINE));
     }
 
-    @Test void leftRightSkipHiddenChipsAndWrap() {
-        int[] e = factoryRows();
-        assertEquals(R_LOOK, nextChip(R_QUAL, +1, e, null));
-        assertEquals(R_STYLE, nextChip(R_LOOK, +1, e, null));
-        assertEquals(R_GAMMA, nextChip(R_QUAL, -1, e, null), "GAMMA closes the strip while it is off: the profile chips hide");
-        assertEquals(R_MIXER, nextChip(R_DRO, +1, e, null));
-        assertEquals(R_GAMMA, nextChip(R_GRADE, +1, e, null), "the mixer and the grade come before GAMMA");
-        assertEquals(R_QUAL, nextChip(R_GAMMA, +1, e, null));
-        assertEquals(R_AB, nextChip(R_WBMODE, +1, e, null), "kelvin hidden in AWB");
-        e[R_WBMODE] = WB_KELVIN;
-        assertEquals(R_KELVIN, nextChip(R_WBMODE, +1, e, null));
-        e[R_PE] = Recipes.PE_HIGHKEY;
-        assertEquals(R_PE, nextChip(R_LOOK, +1, e, null), "style chips hidden under an effect");
-        assertEquals(R_SUB, nextChip(R_PE, +1, e, null));
-        assertEquals(R_LOOK, nextChip(R_PE, -1, e, null));
-        e[R_PE] = Recipes.PE_RETRO;
-        assertEquals(R_WBMODE, nextChip(R_PE, +1, e, null), "no SUB for Retro");
-    }
-
-    @Test void fromTheRecipeLineRightGoesToTheSecondChipLikeTheOriginal() {
-        // row 0 is not in ORDER; it counts as position 0 (QUALITY), so RIGHT from it lands after QUALITY
-        int[] e = factoryRows();
-        assertEquals(R_LOOK, nextChip(R_RECIPE, +1, e, null));
-        assertEquals(R_GAMMA, nextChip(R_RECIPE, -1, e, null));
-    }
-
-    @Test void downFromTheRecipeLineReturnsToTheLastChipIfStillVisible() {
-        int[] e = factoryRows();
-        assertEquals(R_QUAL, enterChips(R_RECIPE, e, null), "first time: the first chip");
-        assertEquals(R_SAT, enterChips(R_SAT, e, null));
-        e[R_PE] = Recipes.PE_TOY;
-        assertEquals(R_QUAL, enterChips(R_SAT, e, null), "SAT hidden now, so the first visible chip");
-        assertEquals(R_KELVIN == enterChips(R_KELVIN, e, null) ? R_KELVIN : R_QUAL, enterChips(R_KELVIN, e, null));
-        e[R_WBMODE] = WB_KELVIN;
-        assertEquals(R_KELVIN, enterChips(R_KELVIN, e, null));
-    }
-
-    @Test void chipTextPerRow() {
+    @Test void valueTextPerRow() {
         int[] e = factoryRows();
         assertEquals("Standard", fmt(R_STYLE, Recipes.STD, e));
         assertEquals("?0", fmt(R_STYLE, 0, e));
@@ -205,21 +152,19 @@ class ParamsChipsTest {
     }
 
     // ------------------------------------------------------------ the picture profile rows
-    @Test void theProfileChipsShowOnlyWithAProfileAndTheirOwnOnlyWhenTheyDoSomething() {
+    @Test void theProfileRowsShowOnlyWithAProfileAndTheirOwnOnlyWhenTheyDoSomething() {
         int[] e = factoryRows();
-        assertTrue(rowVisible(R_GAMMA, e, null));
-        for (int r = R_GAMUT; r <= R_SCURVE; r++) assertFalse(rowVisible(r, e, null), ROW_NAME[r] + " with GAMMA off");
+        assertTrue(rowVisible(R_GAMMA, e));
+        for (int r = R_GAMUT; r <= R_SCURVE; r++) assertFalse(rowVisible(r, e), ROW_NAME[r] + " with GAMMA off");
         e[R_GAMMA] = IspProfiles.SLOG3;
-        for (int r = R_GAMUT; r <= R_SCURVE; r++) assertEquals(r != R_BRANGE && r != R_KSLOPE, rowVisible(r, e, null), ROW_NAME[r]);
+        for (int r = R_GAMUT; r <= R_SCURVE; r++) assertEquals(r != R_BRANGE && r != R_KSLOPE, rowVisible(r, e), ROW_NAME[r]);
         e[R_BGAMMA] = 2;
-        assertTrue(rowVisible(R_BRANGE, e, null), "the range with black gamma");
+        assertTrue(rowVisible(R_BRANGE, e), "the range with black gamma");
         e[R_KNEE] = 90;
-        assertTrue(rowVisible(R_KSLOPE, e, null), "the slope with a knee");
-        assertEquals(R_GAMUT, nextChip(R_GAMMA, +1, e, null));
-        assertEquals(R_QUAL, nextChip(R_SCURVE, +1, e, null));
+        assertTrue(rowVisible(R_KSLOPE, e), "the slope with a knee");
     }
 
-    @Test void theProfileChipsStepAndLabel() {
+    @Test void theProfileRowsStepAndLabel() {
         int[] e = factoryRows();
         step(e, R_GAMMA, +1, Q_FINE);
         assertEquals(IspProfiles.SLOG2, e[R_GAMMA]);
@@ -271,8 +216,8 @@ class ParamsChipsTest {
 
     @Test void gammaIsOnEveryBody() {
         int[] e = factoryRows();
-        assertTrue(rowVisible(R_GAMMA, e, null), "a body that cannot run a profile says why, it does not hide the chip");
+        assertTrue(rowVisible(R_GAMMA, e), "a body that cannot run a profile says why, it does not hide the row");
         e[R_GAMMA] = IspProfiles.SLOG3;
-        assertTrue(rowVisible(R_GAMMA, e, null));
+        assertTrue(rowVisible(R_GAMMA, e));
     }
 }

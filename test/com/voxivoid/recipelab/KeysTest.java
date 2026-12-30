@@ -16,9 +16,9 @@ import org.junit.jupiter.api.Test;
 /** The keys (issue #18): the press / hold gesture, the trash-hold guard, and a legend that only names keys the body has. */
 class KeysTest {
     private static final Keys.Caps NONE = new Keys.Caps(false), FN = new Keys.Caps(true);
-    private static final int[] EVERY_MODE = { Keys.H_RECIPE, Keys.H_CHIPS, Keys.H_EDIT, Keys.H_BRANDS, Keys.H_RECIPES,
+    private static final int[] EVERY_MODE = { Keys.H_RECIPE, Keys.H_TABS, Keys.H_VALUE, Keys.H_BRANDS, Keys.H_RECIPES,
             Keys.H_MENU_TOP, Keys.H_MENU_SUB, Keys.H_PAGE, Keys.H_LOGGER, Keys.H_MENU_TOP_VALUE, Keys.H_MENU_SUB_VALUE,
-            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING, Keys.H_MIXER_VALUE, Keys.H_GRADING_VALUE };
+            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING, Keys.H_MIXER_VALUE, Keys.H_GRADING_VALUE, Keys.H_TABS_EDITED };
 
     // ---- wheel backlog
     @Test void aFreshTurnIsTaken() {
@@ -116,7 +116,7 @@ class KeysTest {
     }
 
     @Test void theMainPanelNamesEveryFunctionOnUniversalKeysWithExitLast() {
-        for (int mode : new int[] { Keys.H_RECIPE, Keys.H_CHIPS }) {
+        for (int mode : new int[] { Keys.H_RECIPE, Keys.H_TABS }) {
             for (Keys.Caps caps : new Keys.Caps[] { NONE, FN }) {
                 Keys.Hints h = Keys.hints(mode, caps);
                 List<String> labels = Arrays.asList(h.labels);
@@ -149,7 +149,14 @@ class KeysTest {
         assertEquals(Arrays.asList("pick", "browse", "fav (hold)", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_RECIPE, FN).labels));
         assertEquals(Arrays.asList("pick", "fav (hold)", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_RECIPE, NONE).labels),
                 "without Fn, browse is in the app menu, and the rest keep their order");
-        assertEquals(Arrays.asList("edit", "browse", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_CHIPS, FN).labels));
+        assertEquals(Arrays.asList("edit", "browse", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_TABS, FN).labels));
+    }
+
+    @Test void theTabsLegendPointsAtTheEditButtonsWhileThereAreAny() {
+        assertEquals(Arrays.asList("edit", "Apply / Save", "browse", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_TABS_EDITED, FN).labels));
+        assertEquals(Keys.I_DOWN, Keys.hints(Keys.H_TABS_EDITED, FN).icons[1]);
+        Keys.Hints h = Keys.hints(Keys.H_VALUE, FN);
+        assertEquals(Arrays.asList("setting", "change", "default", "back"), Arrays.asList(h.labels));
     }
 
     @Test void onACustomRecipeInTheListAMenuHoldOpensItsOptions() {
@@ -166,7 +173,7 @@ class KeysTest {
     }
 
     @Test void fnJoinsTheLegendWhenTheBodyHasIt() {
-        for (int mode : new int[] { Keys.H_RECIPE, Keys.H_CHIPS }) {
+        for (int mode : new int[] { Keys.H_RECIPE, Keys.H_TABS }) {
             Keys.Hints h = Keys.hints(mode, FN);
             assertEquals(Keys.I_FN, h.icons[Arrays.asList(h.labels).indexOf("browse")]);
             assertFalse(Arrays.asList(Keys.hints(mode, NONE).labels).contains("browse"), "browse is in the app menu without Fn");
@@ -196,7 +203,7 @@ class KeysTest {
         assertEquals(Keys.I_MENU, h.icons[0], "MENU stops the transfer and goes back to the menu");
     }
 
-    @Test void theLutPagesNameEveryKeyTheyTake() {
+    @Test void mixerAndGradingNameEveryKeyTheyTake() {
         for (Keys.Caps caps : new Keys.Caps[] { NONE, FN }) for (boolean mixer : new boolean[] { true, false }) {
             String tab = mixer ? "colour" : "range";
             Keys.Hints h = Keys.hints(mixer ? Keys.H_MIXER : Keys.H_GRADING, caps);

@@ -49,7 +49,7 @@ class LangTest {
     /** the names English keeps as canonical data, which a translation must add under a key made from that data */
     static Set<String> canonicalKeys() {
         Set<String> k = new LinkedHashSet<String>();
-        for (int r = 0; r < Params.N; r++) if (!Params.mixRow(r) && !Params.gradeRow(r)) k.add("row_" + Lang.slug(Params.ROW_NAME[r]));   // those are named on their page (LutPage)
+        for (int r = 0; r < Params.N; r++) if (!Params.mixRow(r) && !Params.gradeRow(r)) k.add("row_" + Lang.slug(Params.ROW_NAME[r]));   // those are named on their tab (EditPage)
         for (int s = 0; s < Recipes.STYLE_NAMES.length; s++) if (Recipes.styleKnown(s)) k.add("style_" + Lang.slug(Recipes.STYLE_NAMES[s]));
         for (String pe : Recipes.PE_KEYS) k.add("effect_" + Lang.slug(pe));
         for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++) { String[] v = Recipes.subValues(pe); if (v != null) for (String s : v) k.add("sub_" + Lang.slug(s)); }
@@ -279,7 +279,7 @@ class LangTest {
         assertEquals(en, Params.lockLines(ids, attrs));
         assertEquals(Lang.ZH_HANT, Lang.current());
         assertTrue(en.startsWith("01070175 STYLE attr=0"), en);
-        assertEquals("風格", Params.slotName(Params.ID_STYLE), "while a message on screen names the slot in the menu's language");
+        assertEquals("創意風格", Params.slotName(Params.ID_STYLE), "while a message on screen names the slot in the menu's language");
     }
 
     @Test void favoritesAreStoredByTheCanonicalNameInAnyLanguage() {

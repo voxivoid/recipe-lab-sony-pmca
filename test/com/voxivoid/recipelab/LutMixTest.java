@@ -108,13 +108,6 @@ class LutMixTest {
         assertEquals(-LutMix.max(1), Params.ROW_MIN[Params.R_MIX0 + 1]);
     }
 
-    @Test void theMixersRowsHaveNoChipOfTheirOwn() {
-        int[] e = new int[Params.N];
-        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowVisible(r, e, null), "they are on the page MIXER opens");
-        assertEquals(Params.R_MIXER, Params.nextChip(Params.R_DRO, +1, e, null), "before the profile");
-        for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "same as stored: not dirty");
-    }
-
     @Test void aMixerEditIsDirtyUntilKeptAndWritesNoStoreByte() {
         int[] cur = new int[Params.N], e = cur.clone();
         e[Params.R_MIX0] = 5;

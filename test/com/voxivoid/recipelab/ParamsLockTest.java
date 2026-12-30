@@ -81,18 +81,18 @@ class ParamsLockTest {
 
     // ---- naming a slot
     @Test void aSlotIsNamedAfterTheRowThatOwnsIt() {
-        assertEquals("STYLE", slotName(ID_STYLE));
-        assertEquals("EV", slotName(ID_EV));
-        assertEquals("EV", slotName(ID_EV2), "the companion copy belongs to the same row");
-        assertEquals("QUALITY", slotName(ID_QJPG2));
-        assertEquals("A-B", slotName(ID_WB_AB_K));
-        assertEquals("G-M", slotName(ID_WB_GM_AWB));
+        assertEquals("Creative Style", slotName(ID_STYLE));
+        assertEquals("Exposure", slotName(ID_EV));
+        assertEquals("Exposure", slotName(ID_EV2), "the companion copy belongs to the same row");
+        assertEquals("Quality", slotName(ID_QJPG2));
+        assertEquals("A/B", slotName(ID_WB_AB_K));
+        assertEquals("G/M", slotName(ID_WB_GM_AWB));
         assertEquals("DRO", slotName(ID_DRO_LVL));
         assertEquals("PP", slotName(ID_PP_NO));
-        assertEquals("WB", slotName(ID_WB_MODE));
-        assertEquals("KELVIN", slotName(ID_WB_TEMP));
-        assertEquals("EFFECT", slotName(ID_PE));
-        assertEquals("SUB High-key", slotName(Recipes.subId(Recipes.PE_HIGHKEY)));
+        assertEquals("White balance", slotName(ID_WB_MODE));
+        assertEquals("Colour temperature", slotName(ID_WB_TEMP));
+        assertEquals("Picture Effect", slotName(ID_PE));
+        assertEquals("Effect option High-key", slotName(Recipes.subId(Recipes.PE_HIGHKEY)));
         assertEquals("00e70000", slotName(0x00e70000), "a slot no row owns is named by its id");
         assertEquals("00000000", slotName(0), "NO_SLOT owns nothing — least of all the effect that has no sub-slot");
     }
@@ -100,18 +100,18 @@ class ParamsLockTest {
     // ---- what the user is told
     @Test void theLockedMessageNamesTheSettingsAndTheWayOut() {
         String one = lockedMessage(ids(ID_STYLE));
-        assertTrue(one.startsWith("Not written — the camera holds this setting read-only: STYLE."), one);
+        assertTrue(one.startsWith("Not written — the camera holds this setting read-only: Creative Style."), one);
         assertTrue(one.contains("OpenMemories-Tweak"), "the message carries the only fix there is");
 
         String many = lockedMessage(ids(ID_EV, ID_EV2, ID_STYLE));
-        assertTrue(many.contains("these settings read-only: EV, STYLE"), many);
-        assertFalse(many.contains("EV, EV"), "a row whose copies are both locked is named once: " + many);
+        assertTrue(many.contains("these settings read-only: Exposure, Creative Style"), many);
+        assertFalse(many.contains("Exposure, Exposure"), "a row whose copies are both locked is named once: " + many);
     }
 
     @Test void theWriteFailureNamesTheSlotAndHowFarItGot() {
-        assertEquals("WRITE FAILED on STYLE (01070175): Protection enabled — nothing was written",
+        assertEquals("WRITE FAILED on Creative Style (01070175): Protection enabled — nothing was written",
                 writeFailedMessage(ID_STYLE, "Protection enabled", 0));
-        assertEquals("WRITE FAILED on G-M (0107067e): Backup_write failed — 1 byte written before it stopped",
+        assertEquals("WRITE FAILED on G/M (0107067e): Backup_write failed — 1 byte written before it stopped",
                 writeFailedMessage(ID_WB_GM_AWB, "Backup_write failed", 1));
         assertTrue(writeFailedMessage(ID_EV, "boom", 4).endsWith("4 bytes written before it stopped"));
     }
@@ -126,7 +126,7 @@ class ParamsLockTest {
     @Test void theReportNamesTheLockedRowsAndCountsTheSlotsThatWouldNotAnswer() {
         List<Integer> ids = ids(ID_STYLE, ID_EV, ID_EV2, ID_SAT);
         int[] attrs = { ATTR_READ_ONLY, ATTR_READ_ONLY, ATTR_READ_ONLY, -1 };
-        assertEquals("4 recipe slots checked  ·  3 read-only: STYLE, EV  ·  1 would not answer", lockReport(ids, attrs));
+        assertEquals("4 recipe slots checked  ·  3 read-only: Creative Style, Exposure  ·  1 would not answer", lockReport(ids, attrs));
     }
 
     @Test void theReportFileHasOneLinePerSlot() {

@@ -38,7 +38,7 @@ can still find theirs. The Chinese row label also says *Language* for the same r
 
 ## What changes, and what does not
 
-Every word on screen follows the language: the panel, chips, pill, legend, brand list, menus, prompts and toasts.
+Every word on screen follows the language: the panel, tabs, pill, legend, brand list, menus, prompts and toasts.
 Recipe names are translated too; a translated name keeps the canonical English name in small type under it, on the
 panel and in the brand list, because that is the name the looks are known by.
 
@@ -135,7 +135,7 @@ reserved) and point *Auto* for `th` at English.
 ## What is not verified
 
 Tests prove which text the app draws, not how the camera draws it. On a camera, still to check: that Chinese labels fit
-the chips, the legend and the menu at the camera's resolution (a contributor saw Simplified Chinese on a NEX-5R with the
+the tabs, the legend and the menu at the camera's resolution (a contributor saw Simplified Chinese on a NEX-5R with the
 earlier version of this change, #50); that the four CJK fonts load and render on the bodies people use; that the
-Vietnamese diacritics draw in the firmware font; that the Japanese, Korean and Vietnamese labels fit the chips, the
+Vietnamese diacritics draw in the firmware font; that the Japanese, Korean and Vietnamese labels fit the tabs, the
 legend and the menu; and what locale each body reports for *Auto*.

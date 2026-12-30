@@ -129,7 +129,7 @@ public class PickerView extends View {
                 Recipes.Recipe rc = lib.get(idx);
                 item.setColor(active ? INK : on ? ACCENT : 0xFFFFFFFF); item.setFakeBoldText(on);
                 // under the name only what tells recipes apart: the brand in All and Favorites, the canonical name under a
-                // translated one — the values are on the chips once it is picked. A row with neither centres its name
+                // translated one — the values are on the tabs once it is picked. A row with neither centres its name
                 String original = Recipes.originalName(rc), brand = mixed ? Recipes.groupLabel(rc.group) : null;
                 String detail = brand != null && original != null ? brand + "  ·  " + original : brand != null ? brand : original;
                 c.drawText(Recipes.displayName(rc), x, detail == null ? y + rh / 2 + item.getTextSize() * 0.36f : y + 13 * d, item);

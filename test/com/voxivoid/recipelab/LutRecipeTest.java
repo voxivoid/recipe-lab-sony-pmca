@@ -267,81 +267,26 @@ class LutRecipeTest {
         step(e, R_STRENGTH, -1, Q_FINE); assertEquals(95, e[R_STRENGTH]);
         e[R_STRENGTH] = 97; step(e, R_STRENGTH, -1, Q_FINE); assertEquals(95, e[R_STRENGTH]);
         e[R_STRENGTH] = 97; step(e, R_STRENGTH, +1, Q_FINE); assertEquals(100, e[R_STRENGTH]);
-        int[] before = e.clone();
-        step(e, R_MIXER, +1, Q_FINE); step(e, R_GRADE, -1, Q_FINE);
-        assertArrayEquals(before, e, "a chip that opens a page has no value to step");
         e[R_STRENGTH] = 3; step(e, R_STRENGTH, -1, Q_FINE); assertEquals(0, e[R_STRENGTH]);
     }
 
-    @Test void threeChipsStandForTheWholeLook() {
-        int[] e = Fixtures.factoryRows();
-        for (int r = R_MIX0; r <= R_GRADEEND; r++) {
-            assertFalse(rowVisible(r, e, cube(1, "x")), ROW_NAME[r]);
-            for (int o : ORDER) assertNotEquals(r, o);
-            assertTrue(lutRow(r));
-        }
-        assertTrue(lutRow(R_STRENGTH)); assertFalse(lutRow(R_MIXER)); assertFalse(lutRow(R_GRADE));
-        assertArrayEquals(new int[] { R_MIXER, R_GRADE, R_STRENGTH }, java.util.Arrays.copyOfRange(ORDER, 14, 17));
-        assertEquals(R_DRO, ORDER[13]); assertEquals(R_GAMMA, ORDER[17], "between the exposure and the profile");
-        assertEquals("MIXER", ROW_NAME[R_MIXER]); assertEquals("GRADE", ROW_NAME[R_GRADE]);
-        for (int r : new int[] { R_MIXER, R_GRADE, R_STRENGTH }) assertEquals(G_MIX, chipGroup(r));
-        assertEquals(G_PROFILE, chipGroup(R_SCURVE));
-        assertTrue(separatorBefore(R_MIXER, e, null)); assertFalse(separatorBefore(R_GRADE, e, null)); assertFalse(separatorBefore(R_STRENGTH, e, cube(1, "x")));
-        assertTrue(separatorBefore(R_GAMMA, e, null)); assertTrue(separatorBefore(R_GAMMA, e, cube(1, "x")));
-    }
-
-    @Test void theLutChipShowsOnlyWithACube() {
-        int[] e = Fixtures.factoryRows();
-        assertFalse(rowVisible(R_STRENGTH, e, null)); assertTrue(rowVisible(R_STRENGTH, e, cube(1, "x")));
-        assertEquals(R_GAMMA, nextChip(R_GRADE, +1, e, null));
-        assertEquals(R_STRENGTH, nextChip(R_GRADE, +1, e, cube(1, "x")));
-        assertEquals(R_STRENGTH, nextChip(R_GAMMA, -1, e, cube(1, "x")));
-        assertEquals(R_STRENGTH, enterChips(R_STRENGTH, e, cube(1, "x")));
-        assertEquals(R_QUAL, enterChips(R_STRENGTH, e, null), "the recipe under it has none now");
-    }
-
-    @Test void mixerAndGradeShowUnderBlackAndWhiteAndAnEffect() {
-        int[] e = Fixtures.factoryRows();
-        e[R_STYLE] = Recipes.MONO;
-        assertTrue(rowVisible(R_MIXER, e, null)); assertTrue(rowVisible(R_GRADE, e, null));
-        e[R_PE] = Recipes.PE_TOY;
-        assertTrue(rowVisible(R_MIXER, e, null)); assertTrue(rowVisible(R_GRADE, e, null));
-    }
-
-    @Test void theChipsSayOnOnceSomethingShows() {
-        int[] e = Fixtures.factoryRows();
-        Params.putLut(null, e);
-        assertEquals("off", fmt(R_MIXER, 0, e)); assertEquals("off", fmt(R_GRADE, 0, e));
-        for (int r : new int[] { R_MIX0, R_TONE0, R_MIXEND }) {
-            e[r] = -1; assertEquals("on", fmt(R_MIXER, 0, e)); assertEquals("off", fmt(R_GRADE, 0, e)); e[r] = 0;
-        }
-        e[R_GRADE0] = 90; e[R_GRADEEND] = 10;
-        assertEquals("off", fmt(R_GRADE, 0, e), "a hue and a balance colour nothing");
-        e[R_GRADE0 + 1] = 5;
-        assertEquals("on", fmt(R_GRADE, 0, e)); assertEquals("off", fmt(R_MIXER, 0, e));
-    }
-
-    @Test void aChipIsDirtyForAnyOfItsRowsAndIsNotCounted() {
+    @Test void aGradeThatColoursNothingIsNotDirty() {
         int[] cur = Fixtures.factoryRows(), e;
         Params.putLut(null, cur); e = cur.clone();
-        assertFalse(rowDirty(R_MIXER, cur, e, 0)); assertFalse(rowDirty(R_GRADE, cur, e, 0));
         for (int r : new int[] { R_MIX0, R_MIXEND }) {
             e[r] = 1;
-            assertTrue(rowDirty(R_MIXER, cur, e, 0)); assertFalse(rowDirty(R_GRADE, cur, e, 0));
-            assertEquals(1, dirtyRows(cur, null, e, null, 0), "the value, not its chip too");
+            assertTrue(rowDirty(r, cur, e, 0));
+            assertEquals(1, dirtyRows(cur, null, e, null, 0));
             assertTrue(writes(cur, e, 0).isEmpty());
             e[r] = 0;
         }
         e[R_GRADEEND] = 20;
-        assertFalse(rowDirty(R_GRADE, cur, e, 0), "a balance alone does nothing");
+        assertFalse(rowDirty(R_GRADEEND, cur, e, 0), "a balance alone does nothing");
         cur[R_GRADE0 + 2] = e[R_GRADE0 + 2] = 40;
-        assertTrue(rowDirty(R_GRADE, cur, e, 0), "the last grade value counts");
-        assertFalse(rowDirty(R_MIXER, cur, e, 0));
-        e[R_GRADEEND] = 0; e[R_GRADE0] = 5;
-        assertTrue(rowDirty(R_GRADE, cur, e, 0), "and the first");
+        assertTrue(rowDirty(R_GRADEEND, cur, e, 0), "with a tint or a brightness it does");
     }
 
-    @Test void theLutChipIsDirtyForAnotherCubeOrStrength() {
+    @Test void theLutIsDirtyForAnotherCubeOrStrength() {
         int[] cur = Fixtures.factoryRows(), e;
         Params.putLut(null, cur); e = cur.clone();
         LutLook.Cube a = cube(1, "x");
@@ -349,15 +294,6 @@ class LutRecipeTest {
         assertTrue(cubeDirty(cur, null, e, a)); assertTrue(cubeDirty(cur, a, e, cube(2, "x")));
         e[R_STRENGTH] = 95;
         assertTrue(cubeDirty(cur, a, e, a)); assertFalse(cubeDirty(cur, null, e, null));
-    }
-
-    @Test void theLutChipCutsALongNameAndKeepsTheStrength() {
-        TextFit.Width px = new TextFit.Width() { public float of(String s, int a, int b) { return 10 * (b - a); } };
-        assertEquals("Teal 80%", lutChip(cube(1, "Teal"), 80, px, 80), "just fits");
-        assertEquals("Te… 80%", lutChip(cube(1, "Teal"), 80, px, 70));
-        assertEquals("T… 100%", lutChip(cube(1, "Teal"), 100, px, 70));
-        assertEquals("55%", lutChip(cube(1, LutLook.CUBE_NAME), 55, px, 500), "a cube nobody named: the chip says LUT already");
-        assertEquals("100%", lutChip(null, 100, px, 500));
     }
 
     @Test void theDefaultsAreTheNeutralLook() {
@@ -398,6 +334,5 @@ class LutRecipeTest {
         assertTrue(with.endsWith(" LUT=80 CUBE=Teal_and_Orange"), with);
         assertTrue(with.contains(" SHADOWS_HUE=215 "), with);
         assertFalse(without.contains("LUT=") || without.contains("CUBE"), without);
-        assertFalse(with.contains("MIXER=") || with.contains("GRADE="), "the chips have no value of their own: " + with);
     }
 }

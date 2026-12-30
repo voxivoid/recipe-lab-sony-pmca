@@ -235,7 +235,7 @@ class ScreenFitTest {
 
     /** the keys the checks below measure through the app's builders (everything but toasts and the card) */
     private static final String[] PLACED = {
-        "lang_name", "lang_auto", "value_auto", "value_off", "value_on", "value_kelvin", "value_style", "value_effect", "value_level",
+        "lang_name", "lang_auto", "value_auto", "value_off", "value_on", "value_kelvin", "value_level",
         "value_seconds", "value_unknown", "state_preview", "state_active", "state_edited", "tag_jpeg_only", "mini_preview", "mini_active",
         "mini_quality", "meta_raw_effect_ignored", "meta_no_preview", "quality_prompt_title", "quality_prompt_effect", "quality_prompt_style",
         "quality_prompt_raw", "quality_slot_note", "reset_title", "reset_body", "button_accept", "button_reset", "button_cancel",
@@ -245,7 +245,7 @@ class ScreenFitTest {
         "share_show_qr", "share_saving", "button_share", "button_add", "menu_read_qr", "menu_read_qr_detail", "qr_share_hint", "qr_scan_title",
         "qr_scan_live", "qr_scan_shutter", "qr_scan_reading", "qr_no_photo", "qr_add_title", "name_title_new", "name_title_rename", "key_space", "key_ok",
         "name_empty", "name_too_long", "name_bad_chars", "name_taken", "action_pick", "action_browse", "action_favorite_hold", "action_menu_hold",
-        "action_hide", "action_exit", "action_exit_hold", "action_edit", "action_done", "action_recipes", "action_close", "action_back",
+        "action_hide", "action_exit", "action_exit_hold", "action_edit", "action_recipes", "action_close", "action_back",
         "action_move", "action_select", "action_change", "action_cancel", "action_options_hold", "action_type", "action_delete_char",
         "pp_title", "pp_body", "button_turn_off", "button_keep_on", "menu_browse", "menu_browse_detail", "menu_new", "menu_new_detail",
         "menu_transfer", "menu_transfer_detail", "menu_sync", "menu_sync_detail", "menu_panel", "menu_panel_detail", "menu_language",
@@ -265,15 +265,16 @@ class ScreenFitTest {
         "dev_chart", "dev_chart_detail", "chart_intro",
         "lut_test_start", "lut_test_stop", "button_yes", "button_no", "button_ok",
         "action_color", "action_range", "action_setting", "action_default", "lut_unseen",
-        "lut_red", "lut_orange", "lut_yellow", "lut_green", "lut_aqua", "lut_blue", "lut_purple", "lut_magenta", "lut_tone",
+        "lut_red", "lut_orange", "lut_yellow", "lut_green", "lut_aqua", "lut_blue", "lut_purple", "lut_magenta",
         "lut_hue", "lut_saturation", "lut_luminance", "lut_blacks", "lut_shadows", "lut_midtones", "lut_highlights", "lut_whites",
         "lut_global", "lut_blending", "lut_balance",
+        "tab_style", "tab_light", "tab_color", "tab_grading", "tab_mixer", "tab_lut", "tab_profile", "tab_quality",
     };
 
     // ------------------------------------------------------------ the legend, on every screen that has one
     @Test void everyLegendFitsItsLines() {
         final int[][] modes = {   // mode, the legend's width (the view's width less its padding)
-            { Keys.H_RECIPE, (int) PANEL_WIDTH }, { Keys.H_CHIPS, (int) PANEL_WIDTH }, { Keys.H_EDIT, (int) PANEL_WIDTH }, { Keys.H_ACTIONS, (int) PANEL_WIDTH },
+            { Keys.H_RECIPE, (int) PANEL_WIDTH }, { Keys.H_TABS, (int) PANEL_WIDTH }, { Keys.H_TABS_EDITED, (int) PANEL_WIDTH }, { Keys.H_VALUE, (int) PANEL_WIDTH }, { Keys.H_ACTIONS, (int) PANEL_WIDTH },
             { Keys.H_BRANDS, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES_CUSTOM, (int) (W - 2 * PICK_PAD) },
             { Keys.H_MENU_TOP, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_SUB, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_TOP_VALUE, (int) (W - 2 * MENU_PAD) },
             { Keys.H_MENU_SUB_VALUE, (int) (W - 2 * MENU_PAD) }, { Keys.H_PAGE, (int) (W - 2 * MENU_PAD) }, { Keys.H_LOGGER, (int) (W - 2 * MENU_PAD) },
@@ -363,62 +364,49 @@ class ScreenFitTest {
         verdict("main panel");
     }
 
-    @Test void everyChipStaysAThirdOfTheStrip() {
+    // ------------------------------------------------------------ the tabs of a recipe's settings
+    @Test void theTabsAndTheirValuesFit() {
         eachLanguage(new Runnable() { public void run() {
-            for (int row : Params.ORDER) {
-                String label = Params.rowName(row);
-                float lw = w(REGULAR, CHIP_LABEL, label);
-                Set<String> values = new LinkedHashSet<String>();
-                for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++)
-                    for (int wb : new int[] { Params.WB_AUTO, Params.WB_KELVIN })
-                        for (int v = Params.ROW_MIN[row]; v <= Params.ROW_MAX[row]; v++) {
-                            int[] edit = new int[Params.N];
-                            edit[Params.R_PE] = pe; edit[Params.R_WBMODE] = wb;
-                            try { values.add(Params.fmt(row, v, edit)); } catch (RuntimeException e) { /* a value no chip shows */ }
-                        }
-                if (row == Params.R_STRENGTH) {                 // the longest name a cube may have, as MainActivity cuts it
-                    LutLook.Cube cube = new LutLook.Cube(new byte[LutModel.BYTES], "WWWWWWWWWWWWWWWWWWWWWWWW");
-                    assertEquals(CustomRecipes.NAME_MAX, cube.name.length());
-                    for (int v : new int[] { 0, 5, 100 }) {
-                        String s = Params.lutChip(cube, v, ScreenText.measure(lang, BOLD, CHIP_VALUE), LUT_CHIP);
-                        assertTrue(s.endsWith("… " + v + "%"), s);
-                        values.add(s);
+            LutLook.Cube cube = new LutLook.Cube(new byte[LutModel.BYTES], "x");
+            for (int t : EditPage.tabs(cube)) {
+                String tab = EditPage.tabName(t);
+                fit("tab", "tab " + t, tab, w(REGULAR, PAGE_TAB, tab), pageTabRoom(EditPage.TABS));
+                EditPage p = new EditPage();
+                int[] e = Fixtures.factoryRows();
+                e[Params.R_WBMODE] = Params.WB_KELVIN; e[Params.R_GAMMA] = IspProfiles.SLOG3; e[Params.R_BGAMMA] = 1; e[Params.R_KNEE] = 90;
+                while (p.tab() != t) p.key(Keys.K_RIGHT, e, cube, Params.Q_FINE);
+                for (int g = 0; g < Math.max(1, p.groups()); g++) {
+                    if (p.groups() > 0) fit("tab group", tab, p.groupName(g), w(REGULAR, PAGE_SMALL, p.groupName(g)), pageGroupRoom(p.groups()));
+                    for (int pe = 0; pe < (t == EditPage.STYLE ? Recipes.PE_KEYS.length : 1); pe++) {
+                        e[Params.R_PE] = pe;
+                        for (int row : p.rows(e)) value(tab, row, e.clone());
                     }
-                }
-                for (String v : values) {
-                    float chip = Math.max(lw, w(BOLD, CHIP_VALUE, v)) + CHIP_PAD;
-                    fit("chip", Params.ROW_NAME[row] + " = " + v, label + " / " + v, chip, CHIP_MAX);
+                    e[Params.R_PE] = 0;
+                    for (int on = 0; on < 3; on++) {              // on the tab, a group, a value
+                        for (boolean edited : new boolean[] { false, true }) for (Keys.Caps caps : new Keys.Caps[] { Keys.Caps.UNKNOWN, new Keys.Caps(true) }) {
+                            int n = legendLines(lang, Keys.hints(p.legend(edited), caps), PANEL_WIDTH);
+                            float h = pageHeight(Math.min(EditPage.SHOWN, p.rows(e).length), p.groups() > 0, n);
+                            fit("page height", tab + ", cursor " + p.on() + (edited ? ", edited" : ""), n + " legend lines", h, PAGE_MAX);
+                        }
+                        p.key(Keys.K_ENTER, e, cube, Params.Q_FINE);
+                    }
+                    p.home();
+                    if (p.groups() > 0) { p.key(Keys.K_ENTER, e, cube, Params.Q_FINE); p.key(Keys.K_RIGHT, e, cube, Params.Q_FINE); p.home(); }
                 }
             }
         } });
-        verdict("chips");
+        verdict("tabs");
     }
 
-    // ------------------------------------------------------------ the mixer and grading pages
-    @Test void thePagesOfThe3dLutFit() {
-        assertTrue(pageHeight(5) <= PAGE_MAX, "the tallest page leaves two thirds of the live view: " + pageHeight(5));
-        eachLanguage(new Runnable() { public void run() {
-            for (int kind = 0; kind < LutPage.KINDS; kind++) {
-                LutPage p = new LutPage(kind);
-                String note = Lang.t("lut_unseen");
-                fit("page header", "lut_unseen", p.title() + "  " + note, w(REGULAR, PAGE_SMALL, p.title()) + 12 + w(REGULAR, PAGE_SMALL, note), PANEL_WIDTH);
-                for (int t = 0; t < p.tabs(); t++) {
-                    fit("page tab", "kind " + kind + " tab " + t, p.tabName(t), w(REGULAR, PAGE_SMALL, p.tabName(t)), pageTabRoom(p.tabs()));
-                    for (int i = 0; i < p.items(); i++) {
-                        fit("page value name", "kind " + kind + " tab " + t, p.itemName(i), w(REGULAR, PAGE_LABEL, p.itemName(i)), PAGE_NAME_ROOM);
-                        for (int v : new int[] { Params.ROW_MIN[p.row(t, i)], Params.ROW_MAX[p.row(t, i)] }) {
-                            int[] edit = new int[Params.N];
-                            edit[p.row(t, i)] = v;
-                            fit("page value", Params.ROW_NAME[p.row(t, i)], p.value(i, edit), w(REGULAR, PAGE_LABEL, p.value(i, edit)), PAGE_VALUE_ROOM);
-                        }
-                    }
-                    p.key(Keys.K_RIGHT, new int[Params.N]);
-                }
-                for (int n = 0; n < 2; n++, p.key(Keys.K_ENTER, new int[Params.N]))
-                    lines("page legend", "kind " + kind + (p.onValue() ? " on a value" : ""), "", legendLines(lang, Keys.hints(p.legend(), new Keys.Caps(true)), PANEL_WIDTH), 1);
-            }
-        } });
-        verdict("3D LUT pages");
+    private void value(String tab, int row, int[] e) {
+        String name = EditPage.name(row);
+        fit("value name", tab + " " + Params.ROW_NAME[row], name, w(REGULAR, PAGE_LABEL, name), PAGE_NAME_ROOM);
+        String[] sub = row == Params.R_SUB ? Recipes.subValues(e[Params.R_PE]) : null;
+        for (int v = Params.ROW_MIN[row]; v <= (sub != null ? sub.length - 1 : Params.ROW_MAX[row]); v++) {
+            e[row] = v;
+            String s = Params.fmt(row, v, e);
+            fit("value", tab + " " + Params.ROW_NAME[row], s, w(REGULAR, PAGE_LABEL, s), Params.isChoice(row) ? PAGE_CHOICE_ROOM : PAGE_VALUE_ROOM);
+        }
     }
 
     // ------------------------------------------------------------ the menus

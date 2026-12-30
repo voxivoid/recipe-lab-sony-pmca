@@ -78,9 +78,10 @@ when a string is too long:
 | **menu title** | app / developer menu rows | 13 dp bold, one line | **not cut**: runs under the value / off the screen. ≤ ~32 chars; ≤ ~24 on rows that show a value at the right (Panel visibility, Language, Settle delay). |
 | **menu detail** | grey line under a menu title | 10 dp, one line | **not cut**. ≤ ~70 chars; ≤ ~50 on rows with a value. |
 | **menu value** | right edge of a row, between drawn ◂ ▸ arrows | 13 dp bold | box is at least as wide as "English"; wider values push into the title/detail. ≤ ~10–12 chars. |
-| **chip label / value** | strip of setting chips in the bottom panel (scrolls sideways) | label 9 sp, value 13 sp bold, one line | the chip grows to its longest text; the strip scrolls, so nothing is cut, but long labels mean fewer chips on screen. English uses 2–7 letter abbreviations in capitals (SAT, CON, KELVIN): aim ≤ ~8 chars. |
+| **tab** | the line of tabs over the key legend, all eight in one row | 10 dp, one line | **not cut**: ≤ 61 px, ~10 Latin letters or 6 CJK characters. |
+| **value name / value** | a setting on its tab: name on the left, then a track and its number, or a choice between arrows | 11 dp, one line | **not cut**: name ≤ 144 px (~22 letters), number ≤ 46 px, choice ≤ 386 px. |
 | **badge / tag** | after the recipe name (panel) | 10 sp bold / 9 sp bold | the recipe name (21 sp, one line) is cut with … to make room, so long badges eat the name. ≤ ~9 chars. |
-| **edit button** | row under the chips (Save · Apply · Save as new · Discard) | 12 sp bold, one line | no wrapping; the row is cut at the panel edge. All four together ≤ ~48 chars. |
+| **edit button** | row under the tabs (Save · Apply · Save as new · Discard) | 12 sp bold, one line | no wrapping; the row is cut at the panel edge. All four together ≤ ~48 chars. |
 | **legend** | key hints at the bottom of every screen, each after a drawn key cap | 10 dp | a row that does not fit wraps onto another line (less room for the screen above); only a single item wider than the whole line shrinks. ≤ ~10 chars (≤ ~14 for the "(hold)" ones). |
 | **brand row** | brand list, left column (30 % of the width) | 13 dp, bold when highlighted | **not cut**; the count sits at the right of the column: ≤ ~14–16 chars. |
 | **recipe row / name** | brand list right column; panel name | 13 dp / 21 sp bold | list row not cut (≤ ~40 chars before the tag and star); panel name cut with … (≈ 36 chars beside its badges). |
@@ -90,9 +91,8 @@ when a string is too long:
 | **Transfer page** | Transfer to phone / Sync recipes | 9–11 dp | problem line and footer cut with …; instruction wraps to at most 3 lines, the last cut with …. |
 
 What the existing tables do to stay short (use them as length evidence, not as wording): Japanese and Chinese are
-naturally compact; Vietnamese (Latin script, similar to most of the new languages) mostly keeps the chip labels short
-but already has long ones (`row_c_sat` "Độ bão hòa màu", `effect_rough_mono` "Đơn sắc tương phản"), which make the chip
-strip scroll more. Where a row below quotes the Vietnamese, it is only to show what a Latin-script translation needed.
+naturally compact; Vietnamese (Latin script, similar to most of the new languages) mostly stays short too,
+with a few long names (`row_c_sat` "Độ bão hòa màu", `effect_rough_mono` "Đơn sắc tương phản"). Where a row below quotes the Vietnamese, it is only to show what a Latin-script translation needed.
 
 
 ## Strings in `TextEn.java`
@@ -107,17 +107,15 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `lang_name` | English | App menu → Language row value (when this language is chosen), drawn in the language's own font | menu value; ≤ ~16 chars (vi: «Tiếng Việt») | The language's name **in its own language and script**, as a speaker would look for it (e.g. Deutsch, Español, Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português, ไทย, Türkçe). Someone who landed in a language they can't read looks through the list of these names to find theirs, so never translate it into another language. A name wider than "English" widens the value box towards the row title (the language page has room to spare); *Bahasa Indonesia* (16) is the widest that still clears the short title 'Language'. |
 | `lang_auto` | Auto | App menu → Language row value meaning "follow the camera's own language" | menu value; ≤ ~10 chars (vi: «Tự động») | Short adjective/noun for automatic (not "automatically"). |
 
-### Values on the chips and in the HUD
+### Values on the tabs and in the HUD
 
 | key | English | where | room | notes |
 |---|---|---|---|---|
-| `value_auto` | auto | Chip value (WB row: auto white balance; DRO row: auto level) | chip value; ≤ ~8 chars (vi: «tự động») | Lower case in English because chip values are terse readouts. 'Automatic' — the camera's own abbreviation in that language is ideal (e.g. AUTO/Auto). |
-| `value_off` | off | Chip value (DRO off, Picture Profile gamma off, knee off) | chip value / menu value; ≤ ~6 chars (vi: «tắt») | Switched off. |
-| `value_on` | on | Chip value of the PP row (a Sony Picture Profile is on) | chip value; ≤ ~6 chars (vi: «bật») | Switched on. |
-| `value_kelvin` | kelvin | Chip value of the WB row when white balance is set by colour temperature | chip value; ≤ ~8 chars | The unit name *kelvin* (white balance by colour temperature). Usually unchanged or the language's spelling (e.g. Kelvin). |
-| `value_style` | style | Chip value of the LOOK row: the recipe's look is a Creative Style | chip value; ≤ ~9 chars (vi: «kiểu») | Short for Sony's *Creative Style* (the camera's colour preset). Not 'fashion style'. |
-| `value_effect` | effect | Chip value of the LOOK row: the look is a Picture Effect | chip value; ≤ ~9 chars (vi: «hiệu ứng») | Short for Sony's *Picture Effect* (toy camera, posterization…). |
-| `value_level` | Lv%1$d | Chip value of DRO (Dynamic Range Optimizer) level 1–5, e.g. Lv3 | chip value; ≤ ~5 chars incl. digit (vi: «Mức %1$d») | Abbreviation of 'level' as Sony's own menus write it (Lv). Keep %1$d. |
+| `value_auto` | auto | Value (White balance: auto white balance; DRO row: auto level) | value; ≤ ~8 chars (vi: «tự động») | Lower case in English because values are terse readouts. 'Automatic' — the camera's own abbreviation in that language is ideal (e.g. AUTO/Auto). |
+| `value_off` | off | Value (DRO off, Picture Profile gamma off, knee off) | value / menu value; ≤ ~6 chars (vi: «tắt») | Switched off. |
+| `value_on` | on | Value of the PP row (a Sony Picture Profile is on) | value; ≤ ~6 chars (vi: «bật») | Switched on. |
+| `value_kelvin` | kelvin | Value of White balance when white balance is set by colour temperature | value; ≤ ~8 chars | The unit name *kelvin* (white balance by colour temperature). Usually unchanged or the language's spelling (e.g. Kelvin). |
+| `value_level` | Lv%1$d | Value of DRO (Dynamic Range Optimizer) level 1–5, e.g. Lv3 | value; ≤ ~5 chars incl. digit (vi: «Mức %1$d») | Abbreviation of 'level' as Sony's own menus write it (Lv). Keep %1$d. |
 | `value_seconds` | %1$s s | Developer menu → Settle delay value, e.g. '0.8 s' | menu value; ≤ ~8 chars | Seconds. %1$s is already a formatted number (dot decimal); only the unit is translatable. |
 | `value_unknown` | unknown | About page values the camera did not report (firmware, platform…) | page value; ≤ ~12 chars | Lower case 'unknown' value. |
 
@@ -154,7 +152,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 
 | key | English | where | room | notes |
 |---|---|---|---|---|
-| `locked_one` | Not written — the camera holds this setting read-only: %1$s. | toast (long, 6+ s) when a recipe can't be written | toast | %1$s = a setting name (chip row name, e.g. SAT, DRO). Followed by unlock_hint in the same toast. |
+| `locked_one` | Not written — the camera holds this setting read-only: %1$s. | toast (long, 6+ s) when a recipe can't be written | toast | %1$s = a setting name (as on its tab, e.g. Saturation, DRO). Followed by unlock_hint in the same toast. |
 | `locked_many` | Not written — the camera holds these settings read-only: %1$s. | toast — plural of locked_one | toast | %1$s = comma-separated setting names. |
 | `unlock_hint` | Unlock the settings store with OpenMemories-Tweak (Protection → Unlock protected settings), then pick the recipe again. | toast, appended after locked_one/locked_many | toast; ≤ ~1.2× EN | **Keep 'OpenMemories-Tweak' and its menu path '(Protection → Unlock protected settings)' in English**: that third-party app is English-only and those are its literal labels. |
 | `write_failed_none` | WRITE FAILED on %1$s (%2$s): %3$s — nothing was written | toast (stays up): the camera rejected a write | toast | %1$s setting name, %2$s hex id, %3$s error (English). Keep 'WRITE FAILED' prominent (capitals) — the website's troubleshooting quotes it; translating it is fine but keep it in capitals. |
@@ -187,10 +185,10 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `custom_options_body` | Custom recipe, on the memory card as %1$s | Prompt body after holding MENU on a custom recipe (options Rename/Share/Delete/Cancel) | prompt body | %1$s = file path on the card (RECIPES/NAME.YML). |
 | `custom_delete_title` | Delete %1$s? | Prompt title before deleting a custom recipe | prompt title | %1$s = recipe name (up to 24 chars). |
 | `custom_delete_body` | Removes %1$s from the camera and the memory card. This cannot be undone. | Prompt body under it | prompt body | %1$s = file path. |
-| `button_save` | Save | Edit button under the chips (12 sp bold, in a row of up to 4: Save / Apply / Save as new / Discard) | edit button; ≤ ~10 chars (vi: «Lưu») | Verb: save changes into this custom recipe. |
-| `button_apply` | Apply | Edit button under the chips | edit button; ≤ ~10 chars (vi: «Áp dụng») | Verb: write the edited values to the camera without saving them to the recipe. |
-| `button_save_new` | Save as new | Edit button under the chips | edit button; ≤ ~14 chars (vi: «Lưu thành mới») | Save the edits as a new custom recipe (≈ 'Save as copy'). Referenced by custom_empty_hint and the website — keep wording in sync. |
-| `button_discard` | Discard | Edit button under the chips; prompt pill (discard question) | edit button / pill; ≤ ~10 chars (vi: «Bỏ») | Verb: throw away the edits. |
+| `button_save` | Save | Edit button under the tabs (12 sp bold, in a row of up to 4: Save / Apply / Save as new / Discard) | edit button; ≤ ~10 chars (vi: «Lưu») | Verb: save changes into this custom recipe. |
+| `button_apply` | Apply | Edit button under the tabs | edit button; ≤ ~10 chars (vi: «Áp dụng») | Verb: write the edited values to the camera without saving them to the recipe. |
+| `button_save_new` | Save as new | Edit button under the tabs | edit button; ≤ ~14 chars (vi: «Lưu thành mới») | Save the edits as a new custom recipe (≈ 'Save as copy'). Referenced by custom_empty_hint and the website — keep wording in sync. |
+| `button_discard` | Discard | Edit button under the tabs; prompt pill (discard question) | edit button / pill; ≤ ~10 chars (vi: «Bỏ») | Verb: throw away the edits. |
 | `custom_discard_title` | Discard edits to %1$s? | Prompt title when leaving an edited recipe | prompt title | %1$s = recipe name. |
 | `custom_discard_body` | Your changes are not saved anywhere. Discarding brings back the recipe's own values. | Prompt body | prompt body |  |
 | `button_rename` | Rename | Prompt pill (custom recipe options; 4 pills share one row) | pill; ≤ ~8 chars (vi: «Đổi tên») | Verb. |
@@ -201,7 +199,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `card_keep` | As set | Recipe card value for White balance when the recipe leaves it as the camera has it | card value; ≤ ~14 chars (vi: «Giữ như máy») | 'As set' = unchanged / whatever the camera is set to. Same meaning as Studio's card and recipelab.io (sharedRecipe.values.keep). |
 | `card_auto` | Auto | Recipe card value (WB auto, DRO auto) | card value; ≤ ~10 chars (vi: «Tự động») |  |
 | `card_off` | Off | Recipe card value (DRO off, knee off) | card value; ≤ ~8 chars (vi: «Tắt») |  |
-| `card_level` | Level %1$d | Recipe card value: DRO level | card value; ≤ ~10 chars (vi: «Mức %1$d») | Spelled out ('Level 3'), unlike the chip's Lv3. |
+| `card_level` | Level %1$d | Recipe card value: DRO level | card value; ≤ ~10 chars (vi: «Mức %1$d») | Spelled out ('Level 3'), unlike the tab's Lv3. |
 | `card_style` | Creative Style | Recipe card label | card label; ≤ ~16 chars | **Sony feature name 'Creative Style'**: use the name Sony's own camera menus/Help Guide use in that language (helpguide.sony.net, A6000, same language); keep the English only if Sony does. Must match recipelab.io sharedRecipe.settings.style and Studio's card. |
 | `card_effect` | Picture Effect | Recipe card label | card label; ≤ ~16 chars | **Sony feature name 'Picture Effect'** — the name Sony's localized A6000 menus/Help Guide use; match recipelab.io sharedRecipe.settings.effect and Studio. |
 | `card_saturation` | Saturation | Recipe card label | card label; ≤ ~16 chars (vi: «Bão hòa») | Card labels are ellipsized with '…' past ~16–20 chars. |
@@ -288,20 +286,19 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `action_hide` | hide | Legend (TRASH key): hide the panel | legend; ≤ ~10 chars (vi: «ẩn») |  |
 | `action_exit` | exit | Legend (MENU): leave the app/screen | legend; ≤ ~10 chars (vi: «thoát») |  |
 | `action_exit_hold` | exit (hold) | Legend on the key logger page | legend; ≤ ~14 chars (vi: «thoát (giữ)») |  |
-| `action_edit` | edit | Legend (centre) on the chip strip: edit the value | legend; ≤ ~10 chars (vi: «sửa») |  |
-| `action_done` | done | Legend (centre) while editing a value | legend; ≤ ~10 chars (vi: «xong») |  |
+| `action_edit` | edit | Legend (centre) on a tab: go to its values | legend; ≤ ~10 chars (vi: «sửa») |  |
 | `action_recipes` | recipes | Legend (centre) in the brand column: go to the recipes | legend; ≤ ~10 chars (vi: «công thức») | Noun: 'recipes'. |
 | `action_close` | close | Legend (MENU): close the list/menu | legend; ≤ ~10 chars (vi: «đóng») |  |
 | `action_back` | back | Legend (MENU): back to the previous screen | legend; ≤ ~10 chars (vi: «lùi») |  |
 | `action_move` | move | Legend (up/down or left/right arrows): move the highlight | legend; ≤ ~10 chars (vi: «dời») |  |
 | `action_select` | select | Legend (centre): select/activate | legend; ≤ ~10 chars (vi: «chọn») |  |
 | `action_change` | change | Legend (left/right): change a row's value | legend; ≤ ~10 chars (vi: «đổi») |  |
-| `action_color` | colour | Legend (left/right) on the mixer page: pick a colour (red, orange … tone) | legend; the page's five labels share one line; ≤ ~10 chars |  |
+| `action_color` | colour | Legend (left/right) on the Mixer tab: pick a colour (red, orange …) | legend; the page's five labels share one line; ≤ ~10 chars |  |
 | `action_range` | range | Legend (left/right) on the grading page: pick shadows, midtones, highlights … | legend; as above |  |
 | `action_setting` | setting | Legend (up/down) on both pages: pick hue, saturation, luminance … | legend; as above | Noun: one of the values on the page. |
 | `action_default` | default | Legend (trash) on both pages: put the value back at its default | legend; as above |  |
-| `lut_red` … `lut_magenta` | Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta | Tabs of the mixer page | 9 px, ≤ 64 px wide | The names photo apps use for the eight bands of a colour mixer; same as Studio's. |
-| `lut_tone` | Tone | The mixer page's last tab: brightness by tone | 9 px, ≤ 64 px wide |  |
+| `tab_style` … `tab_quality` | Style, Light, Color, Grading, Mixer, LUT, Profile, Quality | The tabs of a recipe's settings | tab | The names of the tools in Recipe Lab Studio's recipe editor, in the same words as Studio's translation (its `labels_*.dart`), shorter only where they do not fit. *Quality*, image quality, is the camera app's own. |
+| `lut_red` … `lut_magenta` | Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta | Colours on the Mixer tab | 9 px, ≤ 64 px wide | The names photo apps use for the eight bands of a colour mixer; same as Studio's. |
 | `lut_hue`, `lut_saturation`, `lut_luminance` | Hue, Saturation, Luminance | Value names on both pages | 11 px, ≤ 112 px wide |  |
 | `lut_blacks` … `lut_whites` | Blacks, Shadows, Midtones, Highlights, Whites | Value names on the Tone tab; the middle three are also tabs of the grading page | 11 px, ≤ 112 px wide | Tonal ranges, not colours. |
 | `lut_global` | Global | Tab of the grading page: tints the whole picture | 9 px, ≤ 119 px wide |  |
@@ -406,7 +403,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `dev_samples_detail` | One JPEG per recipe, in table order — MENU stops the run | Developer menu detail | menu detail | MENU = key. |
 | `dev_settle_detail` | Wait after applying a recipe before the shutter fires | Developer menu detail | menu detail |  |
 | `dev_keys_detail` | Show every key's scan code — hold MENU to leave | Developer menu detail | menu detail | 'scan code' = hardware key code. |
-| `dev_lut_test` | Colour mixer test | Developer menu row | menu title | 'Colour mixer': the chips that change the hue, saturation and brightness of eight colours. |
+| `dev_lut_test` | Colour mixer test | Developer menu row | menu title | 'Colour mixer': the settings that change the hue, saturation and brightness of eight colours. |
 | `dev_lut_test_detail` | Find how this camera takes the colour mixer — a few questions | Developer menu detail | menu detail |  |
 | `lut_test_title` | Colour mixer test | Title over every question of the test | one line | Same as dev_lut_test. |
 | `lut_test_intro` | Point the camera at something blue and keep it there. The app changes the blue in live view a few times and asks what you see. About two minutes; MENU stops it at any time. | Colour mixer test question (first) | strip at the bottom of live view; ≤ 1/3 of the screen high | MENU = key. |
@@ -486,48 +483,48 @@ and the fallback, so **a key you leave out shows the English**, and a translatio
 extra. The list is the full set, as `TextVi.java` has it; `LangTest` names any one a table is missing.
 
 
-### Chip labels (`row_*`)
+### Setting names (`row_*`)
 
-The small label over each chip in the bottom panel (9 sp), and the setting's name inside the "Not written — …: SAT, DRO" and "WRITE FAILED on …" toasts. English uses camera-style abbreviations in capitals; translations may use the term Sony's menu uses in that language, abbreviated. **chip label: aim ≤ ~8 chars, hard ceiling ~12** (the strip scrolls, so it never cuts, but every long label pushes the other chips off screen).
+A setting's name on its tab, and inside the "Not written — …: Saturation, DRO" and "WRITE FAILED on …" toasts. Use the
+words of Recipe Lab Studio's translation (its `labels_*.dart`), which follow Sony's menus. **≤ 144 px, ~22 letters.** The
+key comes from the short name the logs keep (`Params.ROW_NAME`), not from the English on screen.
 
 | key | English (canonical) | meaning | vi (length reference) |
 |---|---|---|---|
-| `row_recipe` | RECIPE | the recipe line (name) | Công thức |
-| `row_style` | STYLE | Creative Style | Kiểu |
-| `row_sat` | SAT | saturation | Bão hòa |
-| `row_con` | CON | contrast | Tương phản |
-| `row_sharp` | SHARP | sharpness | Sắc nét |
+| `row_recipe` | Recipe | the recipe line (name) | Công thức |
+| `row_style` | Creative Style | Creative Style | Creative Style |
+| `row_sat` | Saturation | saturation | Bão hòa |
+| `row_con` | Contrast | contrast | Tương phản |
+| `row_sharp` | Sharpness | sharpness | Độ sắc nét |
 | `row_pp` | PP | Picture Profile on/off | PP |
-| `row_effect` | EFFECT | Picture Effect | Hiệu ứng |
-| `row_sub` | SUB | the effect's sub-option (tint/tone/colour) | Phụ |
-| `row_wb` | WB | white balance mode | WB |
-| `row_kelvin` | KELVIN | colour temperature | Kelvin |
-| `row_a_b` | A-B | WB fine-tune amber–blue axis | Hổ phách–Lam |
-| `row_g_m` | G-M | WB fine-tune green–magenta axis | Lục–Tím |
-| `row_ev` | EV | exposure compensation | Bù sáng |
+| `row_effect` | Picture Effect | Picture Effect | Picture Effect |
+| `row_sub` | Effect option | the effect's sub-option (tint/tone/colour) | Tùy chọn hiệu ứng |
+| `row_wb` | White balance | white balance mode | Cân bằng trắng |
+| `row_kelvin` | Colour temperature | colour temperature | Nhiệt độ màu |
+| `row_a_b` | A/B | WB fine-tune amber–blue axis | A/B |
+| `row_g_m` | G/M | WB fine-tune green–magenta axis | G/M |
+| `row_ev` | Exposure | exposure compensation | Phơi sáng |
 | `row_dro` | DRO | Dynamic Range Optimizer | DRO |
-| `row_quality` | QUALITY | image quality (RAW/JPEG) | Chất lượng |
-| `row_gamma` | GAMMA | Picture Profile gamma | Gamma |
-| `row_color` | COLOR | Picture Profile colour mode | Chế độ màu |
-| `row_black` | BLACK | PP black level | Mức đen |
-| `row_b_gamma` | B.GAMMA | PP black gamma | Gamma đen |
-| `row_b_range` | B.RANGE | PP black gamma range | Dải gamma đen |
-| `row_knee` | KNEE | PP knee point | Knee |
-| `row_slope` | SLOPE | PP knee slope | Độ dốc knee |
-| `row_c_sat` | C.SAT | PP colour saturation (colour depth) | Độ bão hòa màu |
-| `row_phase` | PHASE | PP colour phase | Pha màu |
-| `row_s_curve` | S-CURVE | PP S-curve contrast | Đường cong S |
-| `row_look` | LOOK | Style or Effect switch | Diện mạo |
-| `row_mixer` | MIXER | Opens the colour mixer page; value on / off. Also the page's title | Trộn màu |
-| `row_grade` | GRADE | Opens the colour grading page (tints for shadows, midtones, highlights); value on / off. Also the page's title | Phân màu |
-| `row_lut` | LUT | The .cube look a recipe brings, its name and strength | LUT |
+| `row_quality` | Quality | image quality (RAW/JPEG) | Chất lượng |
+| `row_gamma` | Gamma | Picture Profile gamma | Gamma |
+| `row_color` | Colour mode | Picture Profile colour mode | Chế độ màu |
+| `row_black` | Black level | PP black level | Mức đen |
+| `row_b_gamma` | Black gamma | PP black gamma | Gamma vùng tối |
+| `row_b_range` | Range | PP black gamma range | Phạm vi |
+| `row_knee` | Knee | PP knee point | Knee |
+| `row_slope` | Knee slope | PP knee slope | Độ dốc knee |
+| `row_c_sat` | Colour saturation | PP colour saturation (colour depth) | Độ bão hòa màu |
+| `row_phase` | Colour phase | PP colour phase | Pha màu |
+| `row_s_curve` | S-curve | PP S-curve contrast | Đường cong S |
+| `row_look` | Type | a Creative Style or a Picture Effect: which one the look uses | Loại |
+| `row_lut` | Strength | how strong the recipe's .cube LUT is | Cường độ |
 
-The values behind MIXER and GRADE (RED HUE, BLACKS, SHADOWS LUM …; `LutMix`, `LutGrade`) have canonical English names in
-the logs and no `row_*` keys: on screen the pages name them with `lut_*`.
+The values of Mixer, Grading and the tone points (RED HUE, BLACKS, SHADOWS LUM …; `LutMix`, `LutGrade`) have canonical English names in
+the logs and no `row_*` keys: on screen the tabs name them with `lut_*`.
 
 ### Creative Styles (`style_*`)
 
-The STYLE chip's value (13 sp bold) and the recipe card's Creative Style value. These are **Sony's Creative Style names: use exactly the names a Sony A6000 menu shows in that language** (Help Guide → Creative Style). Note `mono` is shown as *B&W* and `red-leaves` as *Autumn* (Sony: *Autumn Leaves*). **≤ ~12 chars.**
+The value of Creative Style on the Style tab and the recipe card's Creative Style value. These are **Sony's Creative Style names: use exactly the names a Sony A6000 menu shows in that language** (Help Guide → Creative Style). Note `mono` is shown as *B&W* and `red-leaves` as *Autumn* (Sony: *Autumn Leaves*). **≤ ~12 chars.**
 
 | key | English (canonical) | meaning | vi (length reference) |
 |---|---|---|---|
@@ -547,46 +544,46 @@ The STYLE chip's value (13 sp bold) and the recipe card's Creative Style value. 
 
 ### Picture Effects (`effect_*`)
 
-**One key, two places:** the EFFECT chip's value (English uses a short form, e.g. *Toy*, *Watercol*) and the recipe card / brand-list detail (full name, e.g. *Toy camera*, *Watercolour*). Write one name that works in both: the full Sony name if it is short, otherwise a recognisable short form. Use the names Sony's localized Picture Effect menu uses. **≤ ~14 chars.**
+**One key, two places:** the value of Picture Effect on the Style tab (English uses a short form, e.g. *Toy*, *Watercol*) and the recipe card / brand-list detail (full name, e.g. *Toy camera*, *Watercolour*). Write one name that works in both: the full Sony name if it is short, otherwise a recognisable short form. Use the names Sony's localized Picture Effect menu uses. **≤ ~14 chars.**
 
 | key | English (canonical) | meaning | vi (length reference) |
 |---|---|---|---|
-| `effect_off` | chip: off · card: Off | runtime key `off` | Tắt |
-| `effect_toy_camera` | chip: Toy · card: Toy camera | runtime key `toy-camera` | Đồ chơi |
-| `effect_pop_color` | chip: Pop · card: Pop colour | runtime key `pop-color` | Màu pop |
-| `effect_posterization` | chip: Poster · card: Posterization | runtime key `posterization` | Poster hóa |
-| `effect_retro_photo` | chip: Retro · card: Retro | runtime key `retro-photo` | Ảnh cổ điển |
-| `effect_soft_high_key` | chip: High-key · card: Soft high-key | runtime key `soft-high-key` | Sáng mịn |
-| `effect_part_color` | chip: Part col · card: Part colour | runtime key `part-color` | Màu một phần |
-| `effect_rough_mono` | chip: HC mono · card: HC mono | runtime key `rough-mono` | Đơn sắc tương phản |
-| `effect_soft_focus` | chip: Soft foc · card: Soft focus | runtime key `soft-focus` | Lấy nét mềm |
-| `effect_hdr_art` | chip: HDR art · card: HDR art | runtime key `hdr-art` | HDR nghệ thuật |
-| `effect_richtone_mono` | chip: Rich mono · card: Rich-tone mono | runtime key `richtone-mono` | Đơn sắc nhiều tông |
-| `effect_miniature` | chip: Miniature · card: Miniature | runtime key `miniature` | Thu nhỏ |
-| `effect_illust` | chip: Illust · card: Illustration | runtime key `illust` | Minh họa |
-| `effect_watercolor` | chip: Watercol · card: Watercolour | runtime key `watercolor` | Màu nước |
+| `effect_off` | tab: off · card: Off | runtime key `off` | Tắt |
+| `effect_toy_camera` | tab: Toy · card: Toy camera | runtime key `toy-camera` | Đồ chơi |
+| `effect_pop_color` | tab: Pop · card: Pop colour | runtime key `pop-color` | Màu pop |
+| `effect_posterization` | tab: Poster · card: Posterization | runtime key `posterization` | Poster hóa |
+| `effect_retro_photo` | tab: Retro · card: Retro | runtime key `retro-photo` | Ảnh cổ điển |
+| `effect_soft_high_key` | tab: High-key · card: Soft high-key | runtime key `soft-high-key` | Sáng mịn |
+| `effect_part_color` | tab: Part col · card: Part colour | runtime key `part-color` | Màu một phần |
+| `effect_rough_mono` | tab: HC mono · card: HC mono | runtime key `rough-mono` | Đơn sắc tương phản |
+| `effect_soft_focus` | tab: Soft foc · card: Soft focus | runtime key `soft-focus` | Lấy nét mềm |
+| `effect_hdr_art` | tab: HDR art · card: HDR art | runtime key `hdr-art` | HDR nghệ thuật |
+| `effect_richtone_mono` | tab: Rich mono · card: Rich-tone mono | runtime key `richtone-mono` | Đơn sắc nhiều tông |
+| `effect_miniature` | tab: Miniature · card: Miniature | runtime key `miniature` | Thu nhỏ |
+| `effect_illust` | tab: Illust · card: Illustration | runtime key `illust` | Minh họa |
+| `effect_watercolor` | tab: Watercol · card: Watercolour | runtime key `watercolor` | Màu nước |
 
 ### Effect options (`sub_*`)
 
-The SUB chip's value and, on the card, after the effect ("Toy camera · Warm"). Colour/tint names of Sony's Picture Effect options. **≤ ~10 chars.**
+The value of Effect option on the Style tab and, on the card, after the effect ("Toy camera · Warm"). Colour/tint names of Sony's Picture Effect options. **≤ ~10 chars.**
 
 | key | English (canonical) | meaning | vi (length reference) |
 |---|---|---|---|
-| `sub_blue` | chip: blue · card: Blue | option of Soft high-key (tint), Part colour (colour kept) | Xanh dương |
-| `sub_pink` | chip: pink · card: Pink | option of Soft high-key | Hồng |
-| `sub_green` | chip: green · card: Green | option of Soft high-key, Toy camera, Part colour | Xanh lá |
-| `sub_normal` | chip: normal · card: Normal | option of Toy camera | Thường |
-| `sub_cool` | chip: cool · card: Cool | option of Toy camera | Mát |
-| `sub_warm` | chip: warm · card: Warm | option of Toy camera | Ấm |
-| `sub_magenta` | chip: magenta · card: Magenta | option of Toy camera | Đỏ tím |
-| `sub_red` | chip: red · card: Red | option of Part colour | Đỏ |
-| `sub_yellow` | chip: yellow · card: Yellow | option of Part colour | Vàng |
-| `sub_posterization_color` | chip: color · card: Colour | option of Posterization | Màu |
-| `sub_posterization_bw` | chip: bw · card: B&W | option of Posterization | Đen trắng |
+| `sub_blue` | tab: blue · card: Blue | option of Soft high-key (tint), Part colour (colour kept) | Xanh dương |
+| `sub_pink` | tab: pink · card: Pink | option of Soft high-key | Hồng |
+| `sub_green` | tab: green · card: Green | option of Soft high-key, Toy camera, Part colour | Xanh lá |
+| `sub_normal` | tab: normal · card: Normal | option of Toy camera | Thường |
+| `sub_cool` | tab: cool · card: Cool | option of Toy camera | Mát |
+| `sub_warm` | tab: warm · card: Warm | option of Toy camera | Ấm |
+| `sub_magenta` | tab: magenta · card: Magenta | option of Toy camera | Đỏ tím |
+| `sub_red` | tab: red · card: Red | option of Part colour | Đỏ |
+| `sub_yellow` | tab: yellow · card: Yellow | option of Part colour | Vàng |
+| `sub_posterization_color` | tab: color · card: Colour | option of Posterization | Màu |
+| `sub_posterization_bw` | tab: bw · card: B&W | option of Posterization | Đen trắng |
 
 ### Image quality (`quality_*`)
 
-The QUALITY chip value, the quality prompt ("Quality: RAW → RAW+JPEG") and the pill. Sony's quality names (RAW, RAW & JPEG, Fine, Standard). Keep RAW/JPEG; translate Fine/Std only as Sony does. **≤ ~12 chars.**
+The value on the Quality tab, the quality prompt ("Quality: RAW → RAW+JPEG") and the pill. Sony's quality names (RAW, RAW & JPEG, Fine, Standard). Keep RAW/JPEG; translate Fine/Std only as Sony does. **≤ ~12 chars.**
 
 | key | English (canonical) | meaning | vi (length reference) |
 |---|---|---|---|
@@ -719,6 +716,6 @@ The recipe's display name: panel (21 sp bold, cut with … beyond ~36 chars), pi
 - `lang_name` values *Bahasa Indonesia* / *Bahasa Melayu* are the widest language names in the Language row.
 - Long English toasts already wrap to 2–3 lines: `unlock_hint` (+ `locked_*`), `isp_untested`, `report_saved`,
   `write_failed_*`, `dev_shoot_failed`.
-- `effect_*` must work both as a short chip value and as the full name on the card.
+- `effect_*` must work both as a short value and as the full name on the card.
 - Thai: mark placement on Android 2.3 (see Fonts), and the card falls back from Studio's font to the Thai one.
 

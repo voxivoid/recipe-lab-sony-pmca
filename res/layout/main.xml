@@ -123,21 +123,12 @@
             android:textColor="#A6FFFFFF"
             android:maxLines="3" />
 
-        <HorizontalScrollView
-            android:id="@+id/chipscroll"
-            android:focusable="false"
-            android:focusableInTouchMode="false"
-            android:descendantFocusability="blocksDescendants"
+        <!-- the tabs the recipe's settings are on; with the cursor on them the page takes the panel's place -->
+        <com.voxivoid.recipelab.EditPageView
+            android:id="@+id/tabs"
             android:layout_width="fill_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:scrollbars="none">
-            <LinearLayout
-                android:id="@+id/chips"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+            android:layout_marginTop="7dp" />
 
         <!-- edit buttons, while the recipe has edits: Save, Copy, Apply, Restore -->
         <LinearLayout
@@ -155,9 +146,9 @@
             android:layout_marginTop="7dp" />
     </LinearLayout>
 
-    <!-- the colour mixer or grading page, in the panel's place while it is open -->
-    <com.voxivoid.recipelab.LutPageView
-        android:id="@+id/lutpage"
+    <!-- the tab the cursor is on, with its values, in the panel's place -->
+    <com.voxivoid.recipelab.EditPageView
+        android:id="@+id/editpage"
         android:layout_width="fill_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
