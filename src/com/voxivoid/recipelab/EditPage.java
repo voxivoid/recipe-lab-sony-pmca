@@ -8,11 +8,11 @@ import java.util.Arrays;
  * rows of {@link Params}: the ones that do something for the look staged ({@link Params#rowVisible}). Mixer and Grading hold
  * the same few for each of their colours or ranges, so they have a second line, the groups, between the tab and its values.
  *
- * The cursor is on one thing: the tab, a group, or a value. On screen the values are over the groups, and the groups over the
- * tabs, and UP / DOWN go that way; past the top value they come round to the tab, and DOWN from the tab leaves the page.
- * Centre goes in, and from a value back out. LEFT / RIGHT pick a tab or a group, or change a value; any wheel or dial does
- * too, except that on a group it changes the picked value and takes the cursor there. Trash puts a value at its default,
- * MENU goes back a step; on the tab both are the panel's own.
+ * The cursor is on one thing: the tab, a group, or a value. Centre goes in and MENU goes back a step; UP / DOWN never do
+ * either: they walk the values, round and round, and on the tab go to the panel's other lines. From a value of a group
+ * centre goes back to the groups, for the next one. LEFT / RIGHT pick a tab or a group, or change a value; any wheel or dial
+ * does too, except that on a group it changes the picked value and takes the cursor there. Trash puts a value at its default;
+ * on the tab it and MENU are the panel's own.
  *
  * What a key does and what the page shows is decided here; {@link EditPageView} draws it and MainActivity runs it.
  * Camera-free (tools/test.sh): no android.* import may appear here.
@@ -121,7 +121,6 @@ final class EditPage {
                 return MOVED;
             }
             switch (sc) {
-                case Keys.K_UP: if (groups() == 0) pick(rows(edit).length - 1, edit); on = inner(); return MOVED;   // the value just over the tabs
                 case Keys.K_ENTER: on = inner(); return MOVED;
                 case Keys.K_DOWN: return BELOW;
                 default: return PASS;
@@ -130,11 +129,10 @@ final class EditPage {
         if (on == ON_GROUP && turn == 0) {
             if (side != 0) { group[tab] = wrap(group(), side, groups()); return MOVED; }
             switch (sc) {
-                case Keys.K_UP: pick(rows(edit).length - 1, edit); on = ON_VALUE; return MOVED;
-                case Keys.K_DOWN: case Keys.K_MENU: case Keys.K_SK1: on = ON_TAB; return MOVED;
+                case Keys.K_MENU: case Keys.K_SK1: on = ON_TAB; return MOVED;
                 case Keys.K_ENTER: on = ON_VALUE; return MOVED;
             }
-            return own(sc) || Keys.isTrash(sc) ? NOTHING : PASS;
+            return own(sc) || sc == Keys.K_UP || sc == Keys.K_DOWN || Keys.isTrash(sc) ? NOTHING : PASS;
         }
         int item = item(edit), row = rows(edit)[item];
         pick(item, edit);                                        // the first of the tab counts as picked once it is used
@@ -146,9 +144,13 @@ final class EditPage {
             return Arrays.equals(was, edit) ? (moved ? MOVED : NOTHING) : quality ? QUALITY_PICKED : CHANGED;
         }
         switch (sc) {
-            case Keys.K_UP: if (item > 0) pick(item - 1, edit); else on = ON_TAB; return MOVED;
-            case Keys.K_DOWN: if (item < rows(edit).length - 1) pick(item + 1, edit); else on = outer(); return MOVED;
-            case Keys.K_ENTER: case Keys.K_MENU: case Keys.K_SK1: on = outer(); return MOVED;
+            case Keys.K_UP: case Keys.K_DOWN: {
+                int n = rows(edit).length;
+                pick(wrap(item, sc == Keys.K_UP ? -1 : 1, n), edit);
+                return n > 1 ? MOVED : NOTHING;
+            }
+            case Keys.K_ENTER: if (groups() == 0) return NOTHING; on = ON_GROUP; return MOVED;
+            case Keys.K_MENU: case Keys.K_SK1: on = outer(); return MOVED;
         }
         return own(sc) ? NOTHING : PASS;
     }
@@ -156,7 +158,7 @@ final class EditPage {
     /** the keys that do nothing off the tab, where they would leave the value for something else */
     private static boolean own(int sc) { return sc == Keys.K_FN || sc == Keys.K_PLAY || sc == Keys.K_AEL || sc == Keys.K_C1 || sc == Keys.K_DISP; }
 
-    /** a step in from the tab, and a step out from a value */
+    /** a step in from the tab, and a step back from a value */
     private int inner() { return groups() > 0 ? ON_GROUP : ON_VALUE; }
     private int outer() { return groups() > 0 ? ON_GROUP : ON_TAB; }
 

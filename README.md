@@ -259,12 +259,12 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 | key | does |
 |---|---|
 | **wheel**, **left / right**, **top dial** | next recipe on the name line · next tab on the tabs |
-| **up / down** | move between name, tabs and edit buttons |
+| **up / down** | move between name, tabs and edit buttons · in a tab, between its settings |
 | **centre** | pick the recipe · go into a tab · press a button |
 | **hold centre** | favorite on / off |
 | **TRASH** | panel: full → no keys → label → hidden, kept for the next time you open the app |
 | **hold TRASH** | back to the factory look (asks first) |
-| **MENU** | leave the app · close a list |
+| **MENU** | back out of a tab · leave the app · close a list |
 | **hold MENU** | app menu · in the brand list, a custom recipe's options |
 | **Fn** | brand list *(if your camera has Fn — everything works without it)* |
 | **shutter** | take a photo |
@@ -345,7 +345,7 @@ tabs and the values:
 |---|---|
 | **centre** | from the tab to its colours, from a colour to its values, and back to the colours |
 | **left / right** | on a colour: the next one. On a value: change it |
-| **up / down** | through the values, the colours and the tabs |
+| **up / down** | on a value: the one above or below |
 | **wheel**, **top dial** | on a colour or a value: change the value |
 | **TRASH** | on a value: back to its default |
 | **MENU** | back one step |

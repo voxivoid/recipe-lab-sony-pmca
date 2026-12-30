@@ -157,6 +157,7 @@ class KeysTest {
         assertEquals(Keys.I_DOWN, Keys.hints(Keys.H_TABS_EDITED, FN).icons[1]);
         Keys.Hints h = Keys.hints(Keys.H_VALUE, FN);
         assertEquals(Arrays.asList("setting", "change", "default", "back"), Arrays.asList(h.labels));
+        assertEquals(Keys.I_MENU, h.icons[3]); assertEquals(Keys.I_NONE, h.alts[3], "MENU alone goes back");
     }
 
     @Test void onACustomRecipeInTheListAMenuHoldOpensItsOptions() {
@@ -208,8 +209,8 @@ class KeysTest {
             String tab = mixer ? "colour" : "range";
             Keys.Hints h = Keys.hints(mixer ? Keys.H_MIXER : Keys.H_GRADING, caps);
             assertEquals(Arrays.asList(tab, "setting", "change", "back"), Arrays.asList(h.labels));
-            assertArrayEquals(new int[] { Keys.I_LEFTRIGHT, Keys.I_UPDOWN, Keys.I_WHEEL, Keys.I_MENU }, h.icons);
-            assertArrayEquals(new int[] { Keys.I_NONE, Keys.I_ENTER, Keys.I_NONE, Keys.I_NONE }, h.alts);
+            assertArrayEquals(new int[] { Keys.I_LEFTRIGHT, Keys.I_ENTER, Keys.I_WHEEL, Keys.I_MENU }, h.icons);
+            assertArrayEquals(new int[] { Keys.I_NONE, Keys.I_NONE, Keys.I_NONE, Keys.I_NONE }, h.alts);
             h = Keys.hints(mixer ? Keys.H_MIXER_VALUE : Keys.H_GRADING_VALUE, caps);
             assertEquals(Arrays.asList("setting", "change", "default", tab, "back"), Arrays.asList(h.labels));
             assertArrayEquals(new int[] { Keys.I_UPDOWN, Keys.I_WHEEL, Keys.I_TRASH, Keys.I_ENTER, Keys.I_MENU }, h.icons);

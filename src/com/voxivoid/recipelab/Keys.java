@@ -202,7 +202,7 @@ final class Keys {
             }
             case H_VALUE:
                 return new Row().add(I_UPDOWN, Lang.t("action_setting")).add(I_WHEEL, I_LEFTRIGHT, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default"))
-                        .add(I_MENU, I_ENTER, Lang.t("action_back")).done();
+                        .add(I_MENU, Lang.t("action_back")).done();
             case H_ACTIONS: return new Row().add(I_LEFTRIGHT, Lang.t("action_move")).add(I_ENTER, Lang.t("action_select")).add(I_MENU, Lang.t("action_exit")).done();
             case H_BRANDS: return new Row().add(I_ENTER, Lang.t("action_recipes")).add(I_MENU, fn, Lang.t("action_close")).done();
             case H_RECIPES: return new Row().add(I_ENTER, Lang.t("action_pick")).add(I_ENTER, Lang.t("action_favorite_hold")).add(I_MENU, fn, Lang.t("action_close")).done();
@@ -218,7 +218,7 @@ final class Keys {
             case H_TRANSFER: return new Row().add(I_MENU, Lang.t("action_stop")).done();
             case H_SHARE: return new Row().add(I_UPDOWN, Lang.t("action_move")).add(I_LEFTRIGHT, Lang.t("action_shape")).add(I_ENTER, Lang.t("action_select")).add(I_MENU, Lang.t("action_back")).done();
             case H_MIXER: case H_GRADING:                        // the wheel is named here: everywhere else it walks, as left / right do
-                return new Row().add(I_LEFTRIGHT, Lang.t(mode == H_MIXER ? "action_color" : "action_range")).add(I_UPDOWN, I_ENTER, Lang.t("action_setting"))
+                return new Row().add(I_LEFTRIGHT, Lang.t(mode == H_MIXER ? "action_color" : "action_range")).add(I_ENTER, Lang.t("action_setting"))
                         .add(I_WHEEL, Lang.t("action_change")).add(I_MENU, Lang.t("action_back")).done();
             case H_MIXER_VALUE: case H_GRADING_VALUE:
                 return new Row().add(I_UPDOWN, Lang.t("action_setting")).add(I_WHEEL, I_LEFTRIGHT, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default"))
