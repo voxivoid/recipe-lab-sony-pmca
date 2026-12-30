@@ -143,10 +143,10 @@ class ParamsChipsTest {
         int[] e = factoryRows();
         assertEquals(R_LOOK, nextChip(R_QUAL, +1, e, null));
         assertEquals(R_STYLE, nextChip(R_LOOK, +1, e, null));
-        assertEquals(R_GRADE, nextChip(R_QUAL, -1, e, null), "GRADE closes the strip without a cube; with GAMMA off the profile chips hide");
-        assertEquals(R_GAMMA, nextChip(R_DRO, +1, e, null));
-        assertEquals(R_MIXER, nextChip(R_GAMMA, +1, e, null), "the mixer follows GAMMA");
-        assertEquals(R_QUAL, nextChip(R_GRADE, +1, e, null));
+        assertEquals(R_GAMMA, nextChip(R_QUAL, -1, e, null), "GAMMA closes the strip while it is off: the profile chips hide");
+        assertEquals(R_MIXER, nextChip(R_DRO, +1, e, null));
+        assertEquals(R_GAMMA, nextChip(R_GRADE, +1, e, null), "the mixer and the grade come before GAMMA");
+        assertEquals(R_QUAL, nextChip(R_GAMMA, +1, e, null));
         assertEquals(R_AB, nextChip(R_WBMODE, +1, e, null), "kelvin hidden in AWB");
         e[R_WBMODE] = WB_KELVIN;
         assertEquals(R_KELVIN, nextChip(R_WBMODE, +1, e, null));
@@ -162,7 +162,7 @@ class ParamsChipsTest {
         // row 0 is not in ORDER; it counts as position 0 (QUALITY), so RIGHT from it lands after QUALITY
         int[] e = factoryRows();
         assertEquals(R_LOOK, nextChip(R_RECIPE, +1, e, null));
-        assertEquals(R_GRADE, nextChip(R_RECIPE, -1, e, null));
+        assertEquals(R_GAMMA, nextChip(R_RECIPE, -1, e, null));
     }
 
     @Test void downFromTheRecipeLineReturnsToTheLastChipIfStillVisible() {
@@ -216,7 +216,7 @@ class ParamsChipsTest {
         e[R_KNEE] = 90;
         assertTrue(rowVisible(R_KSLOPE, e, null), "the slope with a knee");
         assertEquals(R_GAMUT, nextChip(R_GAMMA, +1, e, null));
-        assertEquals(R_MIXER, nextChip(R_SCURVE, +1, e, null));
+        assertEquals(R_QUAL, nextChip(R_SCURVE, +1, e, null));
     }
 
     @Test void theProfileChipsStepAndLabel() {

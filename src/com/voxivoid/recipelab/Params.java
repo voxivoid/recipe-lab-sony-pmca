@@ -120,10 +120,10 @@ final class Params {
     static String qualityLabel(int q) { return q >= 0 && q < Q_LABEL.length ? Lang.label("quality_" + Lang.slug(Q_LABEL[q]), Q_LABEL[q]) : "?" + q; }
     /** chip display / navigation order (quality first) */
     static final int[] ORDER = { R_QUAL, R_LOOK, R_STYLE, R_SAT, R_CON, R_SHARP, R_PE, R_SUB, R_WBMODE, R_KELVIN, R_AB, R_GM, R_EV, R_DRO,
-            R_GAMMA, R_GAMUT, R_BLACK, R_BGAMMA, R_BRANGE, R_KNEE, R_KSLOPE, R_CSAT, R_PHASE, R_SCURVE,
-            R_MIXER, R_GRADE, R_STRENGTH };   // R_PP has no chip
+            R_MIXER, R_GRADE, R_STRENGTH,
+            R_GAMMA, R_GAMUT, R_BLACK, R_BGAMMA, R_BRANGE, R_KNEE, R_KSLOPE, R_CSAT, R_PHASE, R_SCURVE };   // R_PP has no chip
 
-    /** the chip groups a separator sets apart: quality, the look (style or effect), white balance, exposure, the picture profile, the 3D LUT */
+    /** the chip groups a separator sets apart: quality, the look (style or effect), white balance, exposure, the 3D LUT, the picture profile */
     static final int G_QUALITY = 0, G_LOOK = 1, G_WB = 2, G_EXPOSURE = 3, G_PROFILE = 4, G_MIX = 5;
 
     static int chipGroup(int row) {

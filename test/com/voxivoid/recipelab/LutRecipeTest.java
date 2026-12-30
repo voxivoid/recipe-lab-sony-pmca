@@ -281,19 +281,21 @@ class LutRecipeTest {
             assertTrue(lutRow(r));
         }
         assertTrue(lutRow(R_STRENGTH)); assertFalse(lutRow(R_MIXER)); assertFalse(lutRow(R_GRADE));
-        assertArrayEquals(new int[] { R_MIXER, R_GRADE, R_STRENGTH }, java.util.Arrays.copyOfRange(ORDER, ORDER.length - 3, ORDER.length));
+        assertArrayEquals(new int[] { R_MIXER, R_GRADE, R_STRENGTH }, java.util.Arrays.copyOfRange(ORDER, 14, 17));
+        assertEquals(R_DRO, ORDER[13]); assertEquals(R_GAMMA, ORDER[17], "between the exposure and the profile");
         assertEquals("MIXER", ROW_NAME[R_MIXER]); assertEquals("GRADE", ROW_NAME[R_GRADE]);
         for (int r : new int[] { R_MIXER, R_GRADE, R_STRENGTH }) assertEquals(G_MIX, chipGroup(r));
         assertEquals(G_PROFILE, chipGroup(R_SCURVE));
         assertTrue(separatorBefore(R_MIXER, e, null)); assertFalse(separatorBefore(R_GRADE, e, null)); assertFalse(separatorBefore(R_STRENGTH, e, cube(1, "x")));
+        assertTrue(separatorBefore(R_GAMMA, e, null)); assertTrue(separatorBefore(R_GAMMA, e, cube(1, "x")));
     }
 
     @Test void theLutChipShowsOnlyWithACube() {
         int[] e = Fixtures.factoryRows();
         assertFalse(rowVisible(R_STRENGTH, e, null)); assertTrue(rowVisible(R_STRENGTH, e, cube(1, "x")));
-        assertEquals(R_QUAL, nextChip(R_GRADE, +1, e, null));
+        assertEquals(R_GAMMA, nextChip(R_GRADE, +1, e, null));
         assertEquals(R_STRENGTH, nextChip(R_GRADE, +1, e, cube(1, "x")));
-        assertEquals(R_STRENGTH, nextChip(R_QUAL, -1, e, cube(1, "x")));
+        assertEquals(R_STRENGTH, nextChip(R_GAMMA, -1, e, cube(1, "x")));
         assertEquals(R_STRENGTH, enterChips(R_STRENGTH, e, cube(1, "x")));
         assertEquals(R_QUAL, enterChips(R_STRENGTH, e, null), "the recipe under it has none now");
     }

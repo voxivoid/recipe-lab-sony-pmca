@@ -806,7 +806,7 @@ import and comes back after, other bodies, and the failure lines (none could be 
 
 ## The mixer and grading pages
 
-Three chips at the end of the strip stand for the 43 values of the 3D LUT look: **MIXER** and **GRADE** say on or off
+Three chips, between the exposure and the picture profile, stand for the 43 values of the 3D LUT look: **MIXER** and **GRADE** say on or off
 and open a page (`LutPage.of`), **LUT** shows a cube's name and strength and is edited in place, 5% a step. LUT only
 shows with a cube (`Params.rowVisible`); a long name is cut to `LUT_CHIP` px and the strength kept (`Params.lutChip`).
 `R_MIXER` and `R_GRADE` are rows without a value: they are dirty when any row they stand for is (`Params.rowDirty`), and

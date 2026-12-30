@@ -111,7 +111,7 @@ class LutMixTest {
     @Test void theMixersRowsHaveNoChipOfTheirOwn() {
         int[] e = new int[Params.N];
         for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowVisible(r, e, null), "they are on the page MIXER opens");
-        assertEquals(Params.R_MIXER, Params.nextChip(Params.R_SCURVE, +1, e, null), "after the profile");
+        assertEquals(Params.R_MIXER, Params.nextChip(Params.R_DRO, +1, e, null), "before the profile");
         for (int r = Params.R_MIX0; r <= Params.R_MIXEND; r++) assertFalse(Params.rowDirty(r, e, new int[Params.N], 0), "same as stored: not dirty");
     }
 
