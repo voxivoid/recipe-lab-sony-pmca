@@ -3,15 +3,19 @@ New
 - The same cameras: colour grading. The new GRADE chip opens a page like the mixer's, with a tint and a brightness for the shadows, midtones, highlights or the whole picture. Not tried on a camera yet.
 - The same cameras: recipes from Recipe Lab Studio can bring a LUT. A LUT chip shows its name, and you set its strength there. Not tried on a camera yet.
 - What was tried: mixer colours work on the A6000, and owners' tests on the A6300, A6500 and A7 II showed the mixer changing live view and staying after the battery came out. Those tests covered the mixer only, and the new pages have not been tried on any camera yet.
-- Mixer, grading and LUT are kept in custom recipes. These recipes need the latest Recipe Lab Studio to sync, and cannot be shared as a QR code yet. Reset always puts the camera's own colours back.
+- Mixer, grading and LUT are kept in custom recipes. These recipes need the latest Recipe Lab Studio to sync. Reset always puts the camera's own colours back.
+- Recipes with a mixer or grading can be shared like any other, as a QR code, a picture or a link. A recipe with a LUT is too big for a QR code: copy its link from RECIPES/LINKS.TXT on the card, or use Sync recipes. Whoever opens one needs the latest version of the camera app or Recipe Lab Studio; an older one asks to be updated. Not tried on a camera yet.
+- Update Recipe Lab Studio on your phone too: older versions do not connect to this version over Wi-Fi.
 - On other cameras, the NEX-5R, 5T and 6 and the RX100 III, IV and V included, none of this shows yet. A new Colour mixer test (hold MENU, Developer tools) finds out how your camera can take it, by asking you a few questions while it changes the blue in live view.
 
 Fixed
 - NEX-5R: Save a bug report (hold MENU) no longer restarts the camera. Very likely the same on the NEX-5T and 6. Not tried on a NEX camera yet.
 - Reset to factory settings now takes the recipe list back to All, so scrolling no longer jumps back to the folder you were in. Not tried on a camera yet.
+- Read Recipe QR Code now adds a recipe that has the same name and settings as one of yours but another picture profile. It used to say you already had it. Not tried on a camera yet.
 
 Please try
 - NEX-5R, 5T and 6: hold MENU and pick Save a bug report first. If the camera stays on, attach RECIPLAB/REPORT.TXT to a GitHub issue, then try the Colour mixer test.
 - A6000: open MIXER and GRADE, change a few values and check live view and a photo follow. Apply, leave the app and check the colours stay, before and after turning the camera off and on. Then pick a plain recipe and check the camera's own colours come back.
+- Share a recipe with a mixer or grading as a QR code and read it with a phone and with another camera.
 - A6300 and A6500: the same, and send a report if the colours don't change or don't stay.
 - Any camera other than the A6000, A6300, A6500 and A7 II: point it at something blue, hold MENU, open Developer tools and pick Colour mixer test. Answer its questions; it tells you when to take the battery out. At the end it saves RECIPLAB/REPORT.TXT: attach it to a GitHub issue.

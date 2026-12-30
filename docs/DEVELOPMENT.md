@@ -391,7 +391,8 @@ does not report its model is not supported.
 - `MainActivity.ispApply` writes the file, deletes the old log, runs the helper and polls the log every 250 ms for 5 s
   (`IspProfiles.result`). It runs one at a time, and a change made meanwhile runs next. Only a problem is said (a toast);
   every run goes to `LOG.TXT` with the look and the helper's log.
-- A profile recipe is shared as a version 2 share code (QR, link and `LINKS.TXT`); one without a profile stays version 1.
+- A profile recipe is shared as a version 2 share code (QR, link and `LINKS.TXT`), or version 3 when it has a colour
+  mixer, grading or LUT too; one with none of these stays version 1.
 
 - *Hold MENU → Save a bug report* first runs `librlisp.so probe` in `RECIPLAB/ISP/PROBE/` (read only: never writes a
   setter or the ISP) and puts its log in `REPORT.TXT` under `PROBE`. A body with no row gets a RAM search for the gamma
@@ -585,7 +586,7 @@ failure is the reminder. Add the new `newer` rows to the vectors file when you b
 
 | byte | value |
 |---|---|
-| 0 | version: 1 for a recipe without a picture profile, 2 for one with |
+| 0 | version: 1 for a recipe without a picture profile, 2 for one with, 3 for one with a colour mixer, tone, grading or LUT |
 | 1 | camera family: `0` `sony-creative-style`. Another family's link is refused (*made for other cameras*); its values after this byte are its own |
 | 2 | style, index in `RecipeShare.STYLES` — the runtime names in the order of the file's `style` comment, not the stored enum |
 | 3, 4, 5 | saturation, contrast, sharpness, plus 3 |
@@ -602,7 +603,7 @@ Version 2 is version 1 with the picture profile between byte 12 and the name, as
 
 | byte | value |
 |---|---|
-| 13 | gamma, index in `IspProfiles.CURVE_CODES`: 1 .. 4 (0, no profile, is refused: that recipe is a version 1 link) |
+| 13 | gamma, index in `IspProfiles.CURVE_CODES`: 1 .. 11 (0, no profile, is refused: that recipe is a version 1 link) |
 | 14 | colour mode, index in `IspProfiles.GAMUT_CODES` |
 | 15 | black level, plus 15 |
 | 16 | black gamma, plus 7 |
@@ -614,12 +615,37 @@ Version 2 is version 1 with the picture profile between byte 12 and the name, as
 | 22 | s-curve, plus 7 |
 | 23 .. | the name, as version 1's |
 
+Version 3 holds what goes into the camera's 3D LUT (`LutLook`), with or without a picture profile:
+
+| byte | value |
+|---|---|
+| 13 | the parts that follow, a bit each: 1 picture profile, 2 mixer and tone, 4 grading, 8 LUT. Another bit, or none of 2, 4 and 8, is refused: a new part is a new version |
+| .. | the parts there are, in that order (below) |
+| .. | the name, as version 1's |
+
+| part | bytes |
+|---|---|
+| picture profile, 10 | version 2's bytes 13 .. 22 |
+| mixer and tone, 29 | the values in file key order (red hue, saturation, luminance .. magenta, then blacks .. whites), each plus its maximum: 30 for a hue, 20 for the others |
+| grading, 18 | for shadows, midtones, highlights and global: the hue in two bytes, high first (0 .. 359), saturation, luminance plus 100; then blending, balance plus 100 |
+| LUT, 2 + n + 1215 | strength, 0 .. 100; n, the length of its name, 1 .. 24; the name; the table's values plus 64, planes dY dCb dCr |
+
+A part that changes nothing (a mixer of zeros, a grade without saturation or luminance) is not written; a reader drops
+one, and refuses a link left with no mixer, grading or LUT. A LUT counts at strength 0, as it can be raised again.
+
+**A recipe with a LUT is a link only, about 1,800 characters: no QR code** (`RecipeShare.fitsQr`). Share says so and
+names `RECIPES/LINKS.TXT` and Sync recipes instead. Without one the longest link is 150 characters.
+
 A recipe without a profile is always written as version 1, so apps from before version 2 (camera up to v1.13.1, and
 Studio and recipelab.io before it) keep reading it; they refuse a version 2 link rather than read it without its
-profile, another look under the same name.
+profile, another look under the same name. Likewise only a recipe with a mixer, grading or LUT is version 3: the apps
+that read version 2 (camera v1.14.0 to v1.18.0) say *update the app* to it. Camera v1.12.0 to v1.13.1 had no such answer
+yet, and call any later version damaged.
 
 The tables are frozen: a new style, effect, gamma or colour mode goes at the end. The longest version 1 code fits a
-version 5 QR code (37 × 37) at error correction M, the longest version 2 code a version 6 (41 × 41).
+version 5 QR code (37 × 37) at error correction M, the longest version 2 code a version 6 (41 × 41), the longest version
+3 code without a LUT a version 8 (49 × 49): 7 whole pixels a module on the camera's 640 × 480 screen
+(`RecipeShare.modulePixels`).
 
 ### On the camera
 
@@ -1024,7 +1050,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `LinkServerTest` | the protocol 8 server on an ephemeral port against a temporary card, over real sockets: DELETE of a recipe file (removed, refused, missing), PUT of a recipe file (new, replaced, refused, too large, a folder that links out), `/api/info`, the ARW and JPEG listing, ARW and JPEG previews (the Exif thumbnail, the file itself, none), the clip listing, thumbnails and a ranged clip download, `/api/recipes` in any case, ranges, HEAD, 405, path traversal and symlinks that lead out, concurrent downloads, the counters |
 | `FileIndexTest`, `ArwPreviewTest` | the photo listing (ARW and JPEG, `type`, newest first, `PRIVATE` / `AVF_INFO` / `RECIPES` / dot-folders skipped) and the recipe listing; the TIFF walk on synthetic ARWs and on JPEGs with an Exif thumbnail (both byte orders, kept inside the segment). `RECIPELAB_TEST_ARW=/path/to/A6000.ARW` adds checks against a real file |
 | `HttpRequestTest`, `ByteRangeTest`, `StorageRootTest`, `SmallPartsTest` | request parsing, `Range`, the path rules, JSON escaping, the info document, the rate meter |
-| `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes; a generated code read back from a live view frame, a photo, small and off centre, light on dark; what a code holds; which pictures a press added and which to read; the photo's read size |
+| `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes, every byte of version 3 and any of its links cut short; a generated code read back from a live view frame, a photo, small and off centre, light on dark, the largest code turned and blurred at both photo sizes; what a code holds; which pictures a press added and which to read; the photo's read size |
 | `RecipeCardLayoutTest`, `ImageCanvasTest` | the card in each shape: Studio's numbers, nothing overlapping or off the picture, a story inside its safe area, the cells' words; the scaler's steps and the memory checks of a picture into playback |
 | `LangTest` | the display language: every table has every key and keeps English's placeholders, every key the code asks for exists, the language page's choices and moves, what Auto resolves to, that samples.txt, locks.txt and favorites stay English in any language, and that each bundled font has a glyph for every character its table uses (read from the font's own cmap) |
 

@@ -106,15 +106,16 @@ public class QrView extends View {
     private void drawShare(Canvas c, float w, float h, float pad, float legTop) {
         c.drawRect(0, 0, w, h, bg);
         // the code on the left as tall as the screen allows, the words on the right
-        float side = legTop - 2 * pad, x0 = pad, y0 = pad;
+        int side = (int) (legTop - 2 * pad), x0 = Math.round(pad), y0 = x0;
         c.drawRect(x0, y0, x0 + side, y0 + side, white);
         if (modules != null && size > 0) {
-            float m = side / (size + 8);                         // four light modules of quiet zone each side
+            int m = RecipeShare.modulePixels(side, size);        // whole pixels: a code of 49 modules has 7 a module here
+            int in = (side - size * m) / 2;                      // centred: four light modules of quiet zone each side, or more
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                     if (modules[y * size + x]) {
-                        float l = x0 + (x + 4) * m, t = y0 + (y + 4) * m;
-                        c.drawRect(l, t, l + m + 0.5f, t + m + 0.5f, ink);
+                        int l = x0 + in + x * m, t = y0 + in + y * m;
+                        c.drawRect(l, t, l + m, t + m, ink);
                     }
         }
         float tx = x0 + side + 2 * pad, tw = w - tx - pad;

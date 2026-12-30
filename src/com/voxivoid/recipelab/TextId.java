@@ -110,7 +110,7 @@ final class TextId {
         { "menu_read_qr_detail", "Menambah resep dari kode QR di ponsel atau kamera lain" },
         { "qr_share_hint", "Pindai dengan kamera ponsel untuk menambahkannya di Recipe Lab Studio, atau dengan Baca QR Code resep di kamera lain" },
         { "qr_share_failed", "%1$s tidak dapat dibagikan: %2$s" },
-        { "qr_share_mixer", "Resep dengan mixer warna, grading, atau LUT belum bisa dibagikan sebagai kode QR" },
+        { "qr_share_lut", "Resep dengan LUT terlalu besar untuk kode QR. Tautannya ada di RECIPES/LINKS.TXT pada kartu, atau kirim lewat Sinkron resep" },
         { "qr_scan_title", "Baca QR Code resep" },
         { "qr_scan_live", "Arahkan kamera ke kode. Tekan setengah untuk fokus." },
         { "qr_scan_shutter", "Arahkan kamera ke kode lalu tekan rana." },

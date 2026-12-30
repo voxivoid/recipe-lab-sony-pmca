@@ -400,7 +400,8 @@ Leaving a changed recipe asks first: **Discard** or **Cancel**.
   **Save image** (a picture with the settings and a QR code, in playback like a photo) or **Show QR code** (on the
   screen, for someone next to you). A phone with [Recipe Lab Studio](https://recipelab.io/studio) adds the recipe by
   scanning the code; anywhere else the link shows the recipe on recipelab.io.
-- **Links:** each recipe's link is in `RECIPES/LINKS.TXT` on the card, to copy into a chat or a post.
+- **Links:** each recipe's link is in `RECIPES/LINKS.TXT` on the card, to copy into a chat or a post. A recipe with a LUT
+  is shared this way or with **Sync recipes** only: its link is too long for a QR code.
 - **Add a shared recipe:** **hold MENU** → **Read Recipe QR Code**, then press the shutter with the code in the frame.
   The photo it takes is deleted once the code is read.
 - Each recipe is a small YAML file in `RECIPES` on the card — e.g. `RECIPES/GOLDENHO.YML` — and a copy of it is kept in

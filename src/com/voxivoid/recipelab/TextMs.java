@@ -108,7 +108,7 @@ final class TextMs {
         { "menu_read_qr_detail", "Menambah resipi daripada kod QR pada telefon atau kamera lain" },
         { "qr_share_hint", "Imbas dengan kamera telefon untuk menambahnya dalam Recipe Lab Studio, atau dengan Baca Kod QR Resipi pada kamera lain" },
         { "qr_share_failed", "%1$s tidak boleh dikongsi: %2$s" },
-        { "qr_share_mixer", "Resipi dengan pengadun warna, penggredan atau LUT belum boleh dikongsi sebagai kod QR" },
+        { "qr_share_lut", "Resipi dengan LUT terlalu besar untuk kod QR. Pautannya ada dalam RECIPES/LINKS.TXT pada kad, atau hantar dengan Segerak resipi" },
         { "qr_scan_title", "Baca Kod QR Resipi" },
         { "qr_scan_live", "Halakan kamera ke kod. Tekan separuh untuk fokus." },
         { "qr_scan_shutter", "Halakan kamera ke kod dan tekan butang pengatup." },

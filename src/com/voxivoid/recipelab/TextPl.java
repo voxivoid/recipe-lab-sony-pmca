@@ -108,7 +108,7 @@ final class TextPl {
         { "menu_read_qr_detail", "Dodaje recepturę z kodu QR na telefonie lub innym aparacie" },
         { "qr_share_hint", "Zeskanuj aparatem telefonu, by dodać ją w Recipe Lab Studio, albo opcją Czytaj kod QR receptury na innym aparacie" },
         { "qr_share_failed", "Nie można udostępnić %1$s: %2$s" },
-        { "qr_share_mixer", "Receptur z mikserem kolorów, gradingiem lub LUT nie można jeszcze udostępnić jako kodu QR" },
+        { "qr_share_lut", "Receptura z LUT jest za duża na kod QR. Jej link jest w RECIPES/LINKS.TXT na karcie, możesz też wysłać ją przez Synchronizuj" },
         { "qr_scan_title", "Czytaj kod QR receptury" },
         { "qr_scan_live", "Skieruj aparat na kod. Wciśnij spust do połowy, by ustawić ostrość." },
         { "qr_scan_shutter", "Skieruj aparat na kod i naciśnij spust migawki." },

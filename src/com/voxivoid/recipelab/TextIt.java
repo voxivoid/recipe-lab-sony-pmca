@@ -108,7 +108,7 @@ final class TextIt {
         { "menu_read_qr_detail", "Aggiunge una ricetta da un QR code su telefono o altra fotocamera" },
         { "qr_share_hint", "Inquadra il codice con la fotocamera di un telefono per aggiungere la ricetta in Recipe Lab Studio, o usa Leggi QR Code ricetta su un'altra fotocamera" },
         { "qr_share_failed", "Impossibile condividere %1$s: %2$s" },
-        { "qr_share_mixer", "Le ricette con mixer colore, color grading o LUT non si possono ancora condividere come codice QR" },
+        { "qr_share_lut", "Una ricetta con LUT è troppo grande per un codice QR. Il link è in RECIPES/LINKS.TXT sulla scheda, oppure inviala con Sincronizza" },
         { "qr_scan_title", "Leggi QR Code ricetta" },
         { "qr_scan_live", "Inquadra il codice. Premi a metà il pulsante di scatto per mettere a fuoco." },
         { "qr_scan_shutter", "Inquadra il codice e premi il pulsante di scatto." },

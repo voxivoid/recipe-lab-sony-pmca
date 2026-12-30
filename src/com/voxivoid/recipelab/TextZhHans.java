@@ -107,7 +107,7 @@ final class TextZhHans {
         { "menu_read_qr_detail", "从手机或其他相机上的二维码添加配方" },
         { "qr_share_hint", "用手机相机扫描即可添加到 Recipe Lab Studio；在其他相机上请使用“读取配方二维码”" },
         { "qr_share_failed", "无法分享 %1$s：%2$s" },
-        { "qr_share_mixer", "带调色混合器、色彩分级或 LUT 的配方暂不能以二维码分享" },
+        { "qr_share_lut", "带 LUT 的配方太大，无法做成二维码。请使用存储卡上 RECIPES/LINKS.TXT 里的链接，或用“同步配方”发送" },
         { "qr_scan_title", "读取配方二维码" },
         { "qr_scan_live", "将相机对准二维码。半按快门对焦。" },
         { "qr_scan_shutter", "将相机对准二维码并按下快门。" },

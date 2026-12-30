@@ -32,6 +32,9 @@ final class LutLook {
         private final byte[] table;
         Cube(byte[] table, String name) { this.table = table.clone(); this.name = name; }
 
+        /** the {@link LutModel#BYTES} table values, a copy */
+        byte[] table() { return table.clone(); }
+
         /** null when the table and name are ones a file may hold, else the key of the one that is not */
         String problem() {
             if (table.length != LutModel.BYTES) return K_CUBE;

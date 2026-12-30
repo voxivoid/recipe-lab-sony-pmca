@@ -87,7 +87,7 @@ class LutRecipeTest {
             assertTrue(r.hasLut());
             assertEquals(4, RecipeFormats.writerFor(r).version());
             assertEquals(l, RecipeFormats.parse(RecipeFormats.write(r, null), "x").recipe.lut);
-            assertNull(RecipeShare.encode(r), "no link carries it");
+            assertEquals(l, RecipeShare.decode(RecipeShare.encode(r)).lut, "and its link carries it");
         }
         Recipes.Recipe idle = recipe("x", new LutLook(null, LutLookTest.grade(0, 200, 0, 0), null, 100));
         assertFalse(idle.hasLut());
@@ -127,6 +127,24 @@ class LutRecipeTest {
         assertFalse(CustomRecipes.sameLook(recipe("a", mixedLook()), recipe("a", null)));
         assertFalse(CustomRecipes.sameLook(recipe("a", null), recipe("a", mixedLook())));
         assertTrue(CustomRecipes.sameLook(recipe("a", mixedLook()), recipe("b", mixedLook())));
+    }
+
+    /** RECIPES/LINKS.TXT: the only place a recipe with a LUT is shared from, as no QR code holds it */
+    @Test void theLinksFileHoldsARecipeWithALutToo() {
+        Recipes.Recipe r = largest(Recipes.LANDSCAPE, 3, 0);
+        assertFalse(RecipeShare.fitsQr(r));
+        String text = CustomRecipes.linksText(java.util.Arrays.asList(new CustomRecipes.Entry(recipe("Plain", null), "PLAIN.YML"), new CustomRecipes.Entry(r, "BIG.YML")));
+        String[] lines = text.split("\r\n");
+        assertEquals("Plain", lines[2]);
+        assertEquals(r.name, lines[5]);
+        assertEquals(r.lut, RecipeShare.decode(lines[6]).lut, "one line, whole");
+        assertTrue(lines[6].length() > 1700 && lines[6].length() < 1900, lines[6].length() + " characters");
+    }
+
+    @Test void aScannedRecipeIsNewNextToOneWithAnotherLookOfItsName() {
+        java.util.List<CustomRecipes.Entry> have = Collections.singletonList(new CustomRecipes.Entry(recipe("a", null), "A.YML"));
+        assertEquals("a 2", CustomRecipes.sharedName(recipe("a", mixedLook()), have));
+        assertNull(CustomRecipes.sharedName(recipe("A", null), have));
     }
 
     // ------------------------------------------------------------ the rows, and the cube beside them

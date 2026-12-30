@@ -519,6 +519,7 @@ final class CustomRecipes {
         return a.style == b.style && a.sat == b.sat && a.con == b.con && a.sharp == b.sharp && a.wbMode == b.wbMode
                 && (a.wbMode != Params.WB_KELVIN || a.kelvin == b.kelvin) && a.ab == b.ab && a.gm == b.gm && a.pe == b.pe
                 && a.ev == b.ev && a.dro == b.dro && (Recipes.subValues(a.pe) == null || a.sub == b.sub)
+                && (a.hasProfile() ? b.hasProfile() && a.look.normal().equals(b.look.normal()) : !b.hasProfile())
                 && (a.lut == null ? b.lut == null : a.lut.equals(b.lut));
     }
 

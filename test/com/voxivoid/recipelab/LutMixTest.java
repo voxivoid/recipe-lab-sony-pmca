@@ -193,9 +193,9 @@ class LutMixTest {
         assertEquals(Params.lut(rows, null), CustomRecipes.recipe("x", rows, null).lut, "and it is kept in a recipe made from the rows");
     }
 
-    @Test void aLinkCannotCarryAMixerYet() {
+    @Test void aLinkCarriesAMixer() {
         int[] m = zero(); m[0] = 5;
-        assertNull(RecipeShare.encode(withMix(m, null)));
-        assertNotNull(RecipeShare.encode(withMix(null, null)));
+        assertArrayEquals(m, RecipeShare.decode(RecipeShare.encode(withMix(m, null))).lut.mix());
+        assertFalse(RecipeShare.decode(RecipeShare.encode(withMix(null, null))).hasLut());
     }
 }

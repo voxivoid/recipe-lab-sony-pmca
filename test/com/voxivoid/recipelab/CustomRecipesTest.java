@@ -475,9 +475,18 @@ class CustomRecipesTest {
         assertEquals("Warm 3", CustomRecipes.sharedName(shared("Warm", 1), Arrays.asList(have(shared("Warm", 2)), have(shared("Warm 2", 3)))));
     }
 
+    private static Recipes.Recipe profiled(Recipes.Recipe r, IspProfiles.Look l) {
+        return new Recipes.Recipe(r.group, r.name, r.style, r.sat, r.con, r.sharp, r.wbMode, r.kelvin, r.ab, r.gm, r.pe, r.ev, r.dro, r.sub, l);
+    }
+
     @Test void sameLookComparesEveryValueButTheName() {
         Recipes.Recipe a = shared("A", 1);
         assertTrue(CustomRecipes.sameLook(a, shared("B", 1)));
+        Recipes.Recipe log2 = profiled(a, new IspProfiles.Look(IspProfiles.SLOG2, IspProfiles.SGAMUT3)), log3 = profiled(a, new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3));
+        assertFalse(CustomRecipes.sameLook(a, log2), "a picture profile counts");
+        assertFalse(CustomRecipes.sameLook(log2, a));
+        assertFalse(CustomRecipes.sameLook(log2, log3));
+        assertTrue(CustomRecipes.sameLook(log2, profiled(a, new IspProfiles.Look(IspProfiles.SLOG2, IspProfiles.SGAMUT3))));
         Recipes.Recipe[] others = {
             new Recipes.Recipe(Recipes.CUSTOM, "A", Recipes.STD, 1, 0, 0, Params.WB_KELVIN, 5600, 1, -1, 0, 3, 2, 0),
             new Recipes.Recipe(Recipes.CUSTOM, "A", Recipes.VIVID, 2, 0, 0, Params.WB_KELVIN, 5600, 1, -1, 0, 3, 2, 0),
