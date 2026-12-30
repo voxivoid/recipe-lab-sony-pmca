@@ -182,7 +182,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // costs no camera round trip. Null after the camera is opened again or the store is written
     private Map<String, String> previewSent;
     private final Runnable ispPoll = new Runnable() { public void run() { ispCheck(); } };
-    private boolean photosOnlySaid;                            // the note that live view does not show a profile here: once an opening
     private String ispModel, ispFw;                             // this camera, as IspBodies and the helper's body file know it
     private int probePolls, probeResends;
     private String probeCmd;
@@ -1152,7 +1151,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void markLiveView(File dir) throws java.io.IOException {
         new File(dir, "regtry").delete();
         File f = new File(dir, "liveview");
-        if (IspBodies.liveViewApart(ispModel, ispFw) && previewOk) new FileOutputStream(f).close(); else f.delete();
+        if (IspBodies.liveViewApart(ispModel, ispFw) && previewOk && resumed) new FileOutputStream(f).close(); else f.delete();
     }
 
     /** runs the helper for {@code l} (null restores the camera's setters), then reads its log until it answers */
@@ -1226,7 +1225,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         switch (r) {
             case IspProfiles.R_OK:
                 syncState();
-                if (!photosOnlySaid && IspBodies.liveViewApart(ispModel, ispFw)) { photosOnlySaid = true; msg = Lang.t("isp_photos_only"); }
                 break;
             case IspProfiles.R_OFF: break;
             case IspProfiles.R_REFUSED: { String[] no = IspBodies.refusal(IspProfiles.resultLine(text)); msg = Lang.t(no[0], no[1]); break; }
@@ -2836,7 +2834,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String warning = Params.metaLine(edit, previewOk ? null : previewErr);
             boolean unseen = lutUnseen && (page.tab() == EditPage.MIXER || page.tab() == EditPage.GRADING);
             pageView.set(page, edit, editCube, Recipes.displayName(r), Lang.t(dirty ? "state_preview" : "state_active") + (edited() ? "  " + Lang.t("state_edited") : ""),
-                    unseen ? Lang.t("lut_unseen") : warning.isEmpty() ? null : warning, actions().length > 0, overlay != OV_QUIET);
+                    unseen ? Lang.t(IspBodies.liveViewApart(ispModel, ispFw) ? "lut_photos_only" : "lut_unseen") : warning.isEmpty() ? null : warning, actions().length > 0, overlay != OV_QUIET);
             return;
         }
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);

@@ -213,8 +213,9 @@ persistent.
 
 Read from Sony's updaters (5R 1.03, 5T 1.01, 6 1.03). **On a NEX-5R 1.03 a photo came out in the profile** (an owner's
 Colour mixer test, 2026-12-30: S-Log3's tones, registers still ours after the photo, the camera's own back after
-`ppback`); **live view did not change**. Nothing has run on a 5T or 6, and on no NEX were video, a power-off or the
-colours checked. The image processor has the A6000's register
+`ppback`), and a later test showed the profile's tones in live view too, once its own gamma was written (next points).
+The owner also saw S-Log2 on the screen whenever a video recording started, so recording seems to run on the photo
+registers; no clip was looked at. Nothing has run on a 5T or 6, and on no NEX was a power-off checked. The image processor has the A6000's register
 layout at another address: gamma `0xF4015300` (96 words), nine more gamma words at `0xF4015494`, matrix flags at `0xF4015500`,
 matrix `0xF401550C` (9 words). The two setters are the same instructions in all three builds:
 
@@ -231,9 +232,12 @@ matrix `0xF401550C` (9 words). The two setters are the same instructions in all 
 - **Live view is a second pipeline.** While a mode byte (`ctrl+0x81`) is 9, as in the app's live view, av-cam feeds another
   block instead (NEX-5R file `0xab154`): the same 96 gamma words packed two to a register, the first one high, at
   `0xF401C700` (writers: 5R `0x291cb8`, 5T `0x2928f0`, 6 `0x28e1bc`), and the same matrix, 13 bits signed, from `0xF401C308`
-  (5R `0x291a78`). It has no 3D LUT. So a profile shows in photos only, and the app says so once per opening
-  (`IspBodies.liveViewApart`). `pptry` also freezes that gamma writer and writes the profile's gamma there, to find out
-  whether live view can follow (log lines `LIVE …`; `ppback` undoes it); a recipe's profile never does.
+  (5R `0x291a78`). It has no 3D LUT. So `apply` also freezes that gamma writer and writes the profile's gamma there
+  (log lines `LIVE …`), and `off` undoes it. On an owner's NEX-5R 1.03 (2026-12-30) that turned live view flat, held
+  through a photo and came back. Only the tones follow: the live matrix is left alone, so the profile's colours show in
+  photos only. **It lasts while the app is open.** The keep-alive loop's `apply` gives the writer back when the app is
+  left, because nothing outside the app writes those registers again after a sleep; the camera's own live view then
+  looks normal while photos keep the profile.
 - **The stock matrix comes from live view.** The photo registers held the identity (`1024 0 0 / 0 1024 0 / 0 0 1024`) in the
   owner's report, which is a blank default and no style's matrix, so the colours of that photo were built on the wrong
   base. On a NEX the identity is now never a stock: with the app open the matrix is read from live view's block (`STOCK live

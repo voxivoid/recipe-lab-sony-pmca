@@ -472,6 +472,9 @@ static int stock_usable(const long *s)
     return 0;
 }
 static int nex_live_matrix(long *m);
+static void nex_live_try(const ul *gamma);
+static void nex_live_back(void);
+static void nex_live_print(void);
 
 static void read_profile(struct profile *p)
 {
@@ -531,6 +534,8 @@ static void cmd_apply(const struct profile *pp, const int st[2])
     volatile ul *g = isp(g_row->gamma_pa), *mx = isp(g_row->matrix_pa);
     if (p.flags & F_GAMMA) for (int i = 0; i < NG; i++) g[i] = p.gamma[i] & 0x3FF;
     if (p.flags & F_MATRIX) for (int i = 0; i < NM; i++) mx[i] = (ul)m[i] & 0xFFFF;
+    /* the NEX's live view has a gamma of its own: ours too while the app's live view runs, the camera's again after it */
+    if ((p.flags & F_GAMMA) && in_app()) nex_live_try(p.gamma); else nex_live_back();
 
     int bad = 0;
     if (p.flags & F_GAMMA) for (int i = 0; i < NG; i++) if (g[i] != (p.gamma[i] & 0x3FF)) bad++;
@@ -545,6 +550,7 @@ static void cmd_off(void)
 {
     int st[2]; check_body(st, 0);
     for (int i = 0; i < 2; i++) if (st[i] == ST_PATCHED) setter_set(i, 0);
+    nex_live_back();
     finish("OFF", 0);
 }
 
@@ -566,12 +572,9 @@ static void cmd_reapply(const struct profile *p, const int st[2])
  * ---- the developer menu's test: a profile on a row that is not enabled yet, and a sure way back ----
  * pptry keeps the camera's own two tables in pporig.bin while both setters are its own, then applies profile.bin.
  * status prints what the registers hold now. ppback writes the kept tables back and gives the setters back: unlike off,
- * the picture returns at once, without waiting for the camera to write the tables itself. On the NEX both do the same to
- * live view's own gamma (nex_live_try).
+ * the picture returns at once, without waiting for the camera to write the tables itself. Live view's own gamma on the NEX
+ * comes and goes with apply and off (nex_live_try, nex_live_back).
  */
-static void nex_live_try(const ul *gamma);
-static void nex_live_back(void);
-static void nex_live_print(void);
 static void cmd_pptry(void)
 {
     static struct profile p;
@@ -585,7 +588,6 @@ static void cmd_pptry(void)
         for (int i = 0; i < NM; i++) orig[NG + i] = isp(g_row->matrix_pa)[i];
         if (write_file(path(g_dir, "pporig.bin"), orig, sizeof orig)) fail("write pporig.bin");
     }
-    nex_live_try(p.gamma);
     cmd_apply(&p, st);
 }
 
@@ -821,10 +823,10 @@ static const u8 NEX_CHK[16] = { 0xf0, 0xb5, 0x87, 0xb0, 0x04, 0x46, 0x01, 0x68, 
  * camera swapping the two each frame (NEX-5R 1.03: file 0x33850 and 0x338a6; the owner report that showed it: 2026-12-30).
  */
 #define NEX_OWNER2 0xeacUL
-static const struct nex_build { const char *model, *fw; ul chk, tmpl, owner, work, live; } NEX_BUILD[] = {
-    { "NEX-6", "1.03", 0x3625f8, 0xc3972828, 0xc3aab0a4, 0xc3aacc4c, 0x28e1bc },
-    { "NEX-5R", "1.03", 0x366120, 0xc397640c, 0xc3aaef2c, 0xc3ab0ad4, 0x291cb8 },
-    { "NEX-5T", "1.01", 0x3675b8, 0xc3977b64, 0xc3ab08fc, 0xc3ab24a4, 0x2928f0 },
+static const struct nex_build { const char *model, *fw; ul chk, tmpl, owner, work, live, flag; } NEX_BUILD[] = {
+    { "NEX-6", "1.03", 0x3625f8, 0xc3972828, 0xc3aab0a4, 0xc3aacc4c, 0x28e1bc, 0xc3b7e224 },
+    { "NEX-5R", "1.03", 0x366120, 0xc397640c, 0xc3aaef2c, 0xc3ab0ad4, 0x291cb8, 0xc3b821a4 },
+    { "NEX-5T", "1.01", 0x3675b8, 0xc3977b64, 0xc3ab08fc, 0xc3ab24a4, 0x2928f0, 0xc3b83ca4 },
 };
 static const struct nex_build *nex_build(void)
 {
@@ -898,8 +900,10 @@ static ul nex_mmio(ul va)
  * the profile, live view did not change), av-cam feeds another block instead of the one bodies.h points at (NEX-5R 1.03
  * file 0xab154): the same 96 gamma words, packed two to a register with the first one high, at 0xF401C700 (writer: live
  * in NEX_BUILD), and the same 9 matrix values, 13 bits signed, at 0xF401C308.. (file 0x291a78). It has no 3D LUT.
- * The matrix is only read, as the style's stock. The gamma is written by the developer menu's test alone, until an owner
- * has seen it work. Both need the app's live view to be running (in_app).
+ * The matrix is only read, as the style's stock. The gamma is written with the profile's, its writer frozen (an owner's NEX-5R
+ * 1.03, 2026-12-30: live view turned flat, held through a photo and came back). Both need the app's live view to be
+ * running (in_app). Once the app is left the writer goes back to the camera: these registers are not touched outside the
+ * app, so nothing could fill them again after a sleep.
  */
 #define NEX_LIVE 0xF401C000UL
 #define NLG (NG / 2)
@@ -1721,6 +1725,30 @@ static int lut_poke(int n, int verbose)
     nap_ms(150);                                       /* the camera publishes the new LUT right after */
     return 1;
 }
+/*
+ * The NEX builds a photo's LUT only when its change check says so, and for a photo (owner type 2) that check compares one
+ * thing: LutMode with the copy it cached at work+0x840 (+0x841 when the owner's index byte is 1). REF0 is not looked at, so
+ * a new table is never picked up by itself (an owner's NEX-5R 1.03, 2026-12-30: REF0 held the mix, the photo did not). The
+ * camera forgets a cached copy by writing 0xff there, and has a request byte (flag) that makes the check say yes
+ * whatever the copies hold. Both are used. The next photo writes LutMode back over the 0xff, which lutread prints:
+ * 00 means a photo's check ran. Read from the firmware of all three; not seen to work on a camera yet.
+ */
+#define NEX_MODE_COPY 0x840
+static void nex_lut_state(void)
+{
+    u8 c[2], f; const struct nex_build *nb = nex_build();
+    if (!nb || !mem_try(va2pa(nb->work + NEX_MODE_COPY), c, 2) || !mem_try(va2pa(nb->flag), &f, 1)) { out("NEX photo LUT unreadable\n"); return; }
+    out("NEX photo LUT copies "); outx(c[0], 2); out(" "); outx(c[1], 2); out(" request "); outd(f); out("\n");
+}
+static void nex_lut_request(void)
+{
+    static const u8 forget[2] = { 0xff, 0xff }, one = 1; const struct nex_build *nb = nex_build();
+    if (!nb) return;
+    nex_lut_state();
+    mem_put(va2pa(nb->work + NEX_MODE_COPY), forget, 2);
+    mem_put(va2pa(nb->flag), &one, 1);
+    nex_lut_state();
+}
 /* REF0 = the camera's own table + <dir>/lut.bin, clamped; returns whether it is the camera's own table */
 static int lut_write_mix(void)
 {
@@ -1742,6 +1770,7 @@ static void cmd_lutmix(void)
     lut_check();
     if (!lut_own_table()) finish("LUT REFUSE no stock table", 2);   /* before any write: Reset must always be able to put it back */
     lut_write_mix();
+    if (is_nex()) nex_lut_request();
     int n = lut_trigger_n();
     if (n < 0) { out("LUT stored, no trigger\n"); finish("LUT NOTRIGGER", 3); }
     if (lut_poke(n, 0)) finish("OK", 0);
@@ -1804,6 +1833,7 @@ static void cmd_lutread(void)
         mix = bytes_eq(cur, nw, REF_BYTES);
     }
     out("REF0 fnv "); outx(fnv(cur, REF_BYTES), 8); out("\n");
+    if (is_nex()) nex_lut_state();
     finish(bytes_eq(cur, base, REF_BYTES) ? "LUT READ stock" : mix ? "LUT READ mix" : "LUT READ other", 0);
 }
 

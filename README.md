@@ -355,8 +355,8 @@ A recipe from Recipe Lab Studio can bring a LUT. The **LUT** tab then shows its 
 ## Picture profiles
 
 **Tried on these**, each on the firmware named: A6000 (3.21), A5000 (1.10), A5100 (3.10), A6300 (2.01), A7 (3.20) and
-A7R II (4.01). **In photos only:** NEX-5R (1.03), where live view keeps its normal look; one owner's test photo came out in the
-profile. **Switched on but not tried yet:** A6500 (1.06), A7R (3.20), A7S (3.20), A7 II (4.01), A7S II (3.01),
+A7R II (4.01). **Partly tried:** NEX-5R (1.03), where one owner's photos came out in the profile. Live view shows its
+tones while the app is open, and the camera's normal look after you leave it. **Switched on but not tried yet:** A6500 (1.06), A7R (3.20), A7S (3.20), A7 II (4.01), A7S II (3.01),
 RX100 III, IV and V (2.00) and HX60 / HX60V (2.10). On older firmware the app names the version to install, and other
 cameras say the profile does not work there yet. If it does not work on yours, hold **MENU → Save a bug report** and
 attach `RECIPLAB/REPORT.TXT` to a
@@ -381,7 +381,7 @@ a Sony Picture Profile menu does:
 | **Colour phase** | turns every hue a little, -7 .. +7 |
 | **S-curve** | contrast around middle grey, -7 .. +7 |
 
-The profile covers live view, photos and video, and shows as you change them (on the NEX-5R, photos only; video there is not tried). It lives in the camera's memory
+The profile covers live view, photos and video, and shows as you change them (on the NEX-5R, live view shows the tones only, and only in the app; video there is not checked). It lives in the camera's memory
 only, so the app puts it back by itself at every power-on, without being opened: for up to a minute after switching
 on, live view can show the normal look before the profile returns. It shapes the JPEG and video, never the RAW. DRO and the style's own contrast reshape the
 picture too, so the built-in profiles turn DRO off. A recipe with a profile can be shared like any other. A

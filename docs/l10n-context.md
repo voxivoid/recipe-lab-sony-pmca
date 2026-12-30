@@ -304,6 +304,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `lut_global` | Global | Tab of the grading page: tints the whole picture | 9 px, ≤ 119 px wide |  |
 | `lut_blending`, `lut_balance` | Blending, Balance | Last tab of the grading page and its two values: how far the ranges reach into each other; more to the shadows or to the highlights | 11 px, ≤ 112 px wide |  |
 | `lut_unseen` | Live view does not show this yet | Note at the top right of both pages, when the camera did not take the change | 9 px, one line beside the title |  |
+| `lut_photos_only` | Only photos can show this here, not live view | The same note on the NEX-5R, 5T and 6, whose live view can never show it | 9 px, one line beside the title | 'Here' is this camera. |
 | `action_cancel` | cancel | Legend (MENU) in the name editor | legend; ≤ ~10 chars (vi: «hủy») |  |
 | `action_options_hold` | options (hold) | Legend (MENU, held) on a custom recipe | legend; ≤ ~16 chars (vi: «tùy chọn (giữ)») |  |
 | `action_type` | type | Legend (centre) in the name editor: type the highlighted key | legend; ≤ ~10 chars (vi: «nhập») | Verb 'type' (keyboard), not noun 'type/kind'. |
@@ -355,7 +356,6 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `isp_update_fw` | Picture profiles need camera firmware %1$s — update the camera to use them | toast when a Picture Profile recipe can't run | toast | %1$s = firmware version (e.g. 3.21). recipelab.io says the same (cameraPage.firmware.profiles). |
 | `isp_not_yet` | Picture profiles do not work on this camera yet | toast | toast | 'picture profiles' = Sony Picture Profiles feature. |
 | `isp_untested` | Picture profiles are not confirmed on this camera yet — save a bug report (hold MENU) and send it to help switch them on | toast | toast; ≤ ~1.2× EN | Names menu_report ('save a bug report') and 'hold MENU'. |
-| `isp_photos_only` | This camera shows the picture profile in photos, not in live view | toast, once per opening, on the NEX-5R | toast; ≤ ~1.2× EN | Said when a profile went on fine: nothing is wrong. |
 | `isp_not_ready` | The camera's image processor is not ready yet — try again in a moment | toast | toast | 'image processor' = the camera's imaging chip. |
 | `report_probing` | Checking the camera for picture profiles… | Spinner text while checking | ≤ ~50 chars |  |
 | `isp_mismatch` | The profile did not hold — try again | toast | toast |  |
