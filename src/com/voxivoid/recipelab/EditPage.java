@@ -9,8 +9,8 @@ import java.util.Arrays;
  * the same few for each of their colours or ranges, so they have a second line, the groups, between the tab and its values.
  *
  * The cursor is on one thing: the tab, a group, or a value. Centre goes in and MENU goes back a step; UP / DOWN never do
- * either: they walk the values, round and round, and on the tab go to the panel's other lines. From a value of a group
- * centre goes back to the groups, for the next one. LEFT / RIGHT pick a tab or a group, or change a value; any wheel or dial
+ * either: they walk the values, round and round, and on the tab go to the panel's other lines. Centre on a value goes back
+ * too: to the tab, or to the groups, for the next one. LEFT / RIGHT pick a tab or a group, or change a value; any wheel or dial
  * does too, except that on a group it changes the picked value and takes the cursor there. Trash puts a value at its default;
  * on the tab it and MENU are the panel's own.
  *
@@ -149,8 +149,7 @@ final class EditPage {
                 pick(wrap(item, sc == Keys.K_UP ? -1 : 1, n), edit);
                 return n > 1 ? MOVED : NOTHING;
             }
-            case Keys.K_ENTER: if (groups() == 0) return NOTHING; on = ON_GROUP; return MOVED;
-            case Keys.K_MENU: case Keys.K_SK1: on = outer(); return MOVED;
+            case Keys.K_ENTER: case Keys.K_MENU: case Keys.K_SK1: on = outer(); return MOVED;
         }
         return own(sc) ? NOTHING : PASS;
     }

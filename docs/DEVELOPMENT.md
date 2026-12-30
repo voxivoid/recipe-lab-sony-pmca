@@ -825,7 +825,7 @@ a longer tab scrolls; the room under the tabs is the same on every tab, so the t
 | wheel, any dial | the next tab | changes the value picked last, and takes the cursor to it | changes it |
 | up | the recipe's name | nothing | the one above, wrapping |
 | down | the edit buttons, else the recipe's name | nothing | the one below, wrapping |
-| centre | in: the group, else the value picked last | the value picked last | back to the group; nothing on a tab without groups |
+| centre | in: the group, else the value picked last | the value picked last | back to the group, else the tab |
 | trash | the panel's: hide, hold to reset | nothing | its default (`Params.reset`), on the press |
 | MENU | the panel's: leave, hold for the app menu | the tab | the group or the tab |
 | Fn | the brand list | nothing | nothing |

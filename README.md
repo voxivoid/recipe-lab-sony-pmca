@@ -260,7 +260,7 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 |---|---|
 | **wheel**, **left / right**, **top dial** | next recipe on the name line · next tab on the tabs |
 | **up / down** | move between name, tabs and edit buttons · in a tab, between its settings |
-| **centre** | pick the recipe · go into a tab · press a button |
+| **centre** | pick the recipe · go into a tab and back out · press a button |
 | **hold centre** | favorite on / off |
 | **TRASH** | panel: full → no keys → label → hidden, kept for the next time you open the app |
 | **hold TRASH** | back to the factory look (asks first) |

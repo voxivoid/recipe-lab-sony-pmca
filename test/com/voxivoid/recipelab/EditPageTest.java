@@ -92,10 +92,11 @@ class EditPageTest {
         e[R_PE] = Recipes.PE_RETRO; assertArrayEquals(new int[] { R_LOOK, R_PE }, p.rows(e));
     }
 
-    @Test void centreGoesInToTheValuePickedLastAndMenuBackOut() {
+    @Test void centreGoesInToTheValuePickedLastAndBackOut() {
         press(Keys.K_ENTER); at(R_LOOK);
         press(Keys.K_DOWN, Keys.K_DOWN); at(R_SAT);
-        assertEquals(EditPage.NOTHING, press(Keys.K_ENTER)); at(R_SAT);
+        assertEquals(EditPage.MOVED, press(Keys.K_ENTER)); assertEquals(EditPage.ON_TAB, p.on());
+        press(Keys.K_ENTER); at(R_SAT);
         press(Keys.K_MENU); assertEquals(EditPage.ON_TAB, p.on());
         press(Keys.K_RIGHT, Keys.K_LEFT, Keys.K_ENTER); at(R_SAT);
         for (int k : new int[] { Keys.K_MENU, Keys.K_SK1 }) { assertEquals(EditPage.MOVED, press(k)); assertEquals(EditPage.ON_TAB, p.on()); press(Keys.K_ENTER); }
@@ -166,7 +167,7 @@ class EditPageTest {
     @Test void offTheTabTheShutterWorksAndNoOtherKeyGetsOut() {
         for (int t : new int[] { EditPage.STYLE, EditPage.MIXER }) {
             open(t); press(Keys.K_ENTER);
-            for (int n = 0; n < 2; n++, press(Keys.K_ENTER)) {
+            for (int n = 0; n < (t == EditPage.MIXER ? 2 : 1); n++, press(Keys.K_ENTER)) {
                 assertNotEquals(EditPage.ON_TAB, p.on());
                 for (int k : new int[] { Keys.K_S1, Keys.K_S2, Keys.K_MOVIE, Keys.K_ZOOM_T }) assertEquals(EditPage.PASS, press(k), Keys.name(k));
                 for (int k : new int[] { Keys.K_FN, Keys.K_PLAY, Keys.K_AEL, Keys.K_C1, Keys.K_DISP }) assertEquals(EditPage.NOTHING, press(k), Keys.name(k));

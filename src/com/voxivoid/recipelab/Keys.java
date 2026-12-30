@@ -202,7 +202,7 @@ final class Keys {
             }
             case H_VALUE:
                 return new Row().add(I_UPDOWN, Lang.t("action_setting")).add(I_WHEEL, I_LEFTRIGHT, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default"))
-                        .add(I_MENU, Lang.t("action_back")).done();
+                        .add(I_MENU, I_ENTER, Lang.t("action_back")).done();
             case H_ACTIONS: return new Row().add(I_LEFTRIGHT, Lang.t("action_move")).add(I_ENTER, Lang.t("action_select")).add(I_MENU, Lang.t("action_exit")).done();
             case H_BRANDS: return new Row().add(I_ENTER, Lang.t("action_recipes")).add(I_MENU, fn, Lang.t("action_close")).done();
             case H_RECIPES: return new Row().add(I_ENTER, Lang.t("action_pick")).add(I_ENTER, Lang.t("action_favorite_hold")).add(I_MENU, fn, Lang.t("action_close")).done();

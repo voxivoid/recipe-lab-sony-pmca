@@ -157,7 +157,7 @@ class KeysTest {
         assertEquals(Keys.I_DOWN, Keys.hints(Keys.H_TABS_EDITED, FN).icons[1]);
         Keys.Hints h = Keys.hints(Keys.H_VALUE, FN);
         assertEquals(Arrays.asList("setting", "change", "default", "back"), Arrays.asList(h.labels));
-        assertEquals(Keys.I_MENU, h.icons[3]); assertEquals(Keys.I_NONE, h.alts[3], "MENU alone goes back");
+        assertEquals(Keys.I_MENU, h.icons[3]); assertEquals(Keys.I_ENTER, h.alts[3], "centre goes back too");
     }
 
     @Test void onACustomRecipeInTheListAMenuHoldOpensItsOptions() {
