@@ -30,10 +30,10 @@ class IspBodiesTest {
     }
 
     @Test void anUnknownBodyIsNotYetSupported() {
-        assertEquals(IspBodies.NO, IspBodies.status("NEX-6", "1.03"));
+        assertEquals(IspBodies.NO, IspBodies.status("ILCE-QX1", "1.03"));
         assertEquals(IspBodies.NO, IspBodies.status(null, "3.21"), "a body that does not say what it is never runs it");
         assertEquals(IspBodies.NO, IspBodies.status("", ""));
-        assertArrayEquals(new String[] { "isp_not_yet", null }, IspBodies.refusal("NEX-6", "1.03"));
+        assertArrayEquals(new String[] { "isp_not_yet", null }, IspBodies.refusal("ILCE-QX1", "1.03"));
         assertFalse(IspBodies.bootAllowed(null, null));
     }
 
@@ -44,6 +44,15 @@ class IspBodiesTest {
             assertFalse(IspBodies.bootAllowed((String) r[0], (String) r[1]));
             assertArrayEquals(new String[] { "isp_untested", null }, IspBodies.refusal((String) r[0], (String) r[1]));
         }
+    }
+
+    @Test void theNexIsOnlyTriedByTheTest() {
+        for (String[] b : new String[][] { { "NEX-5R", "1.03" }, { "NEX-5T", "1.01" }, { "NEX-6", "1.03" } }) {
+            assertTrue(IspBodies.testsProfile(b[0], b[1]), b[0]);
+            assertFalse(IspBodies.bootAllowed(b[0], b[1]), b[0]);
+        }
+        assertFalse(IspBodies.testsProfile("NEX-6", "1.01"), "the addresses are the newest firmware's");
+        assertFalse(IspBodies.testsProfile("ILCE-6000", "3.21"), "a body with profiles on has nothing to test");
     }
 
     @Test void theBodyFileIsModelThenFirmware() {

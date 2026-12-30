@@ -1378,12 +1378,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try { String s = readSmall(new File("/proc/sys/kernel/random/boot_id")); return s == null ? "" : s.trim(); } catch (Throwable t) { return ""; }
     }
 
+    /** the camera's own two tables, kept by the helper's pptry until its ppback answers */
+    private File ppOriginal() { return new File(ispDir(), "pporig.bin"); }
+
     private File lutTestFile() { return new File(lutDir(), LutTest.FILE); }
 
     private void startLutTest() {
         if (lutTest != null) { lutTestStep(); return; }
         if (!previewOk) { showToast(Lang.t("lut_test_no_preview"), 5000); return; }
         lutTest = new LutTest(); lutTestReported = false;
+        lutTest.profile = IspBodies.testsProfile(ispModel, ispFw);   // one sitting, one report for both
         new File(lutDir(), "trigger").delete();                 // found again: an old answer must not decide this one
         log(CardLog.LUTTEST, "start  ·  " + IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' '));
         lutTestStep();
@@ -1391,6 +1395,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** an opening: a test waiting for a cold start goes on, one cut short by leaving the app shows its step again */
     private void resumeLutTest() {
+        if (lutTest == null && ppOriginal().exists()) {           // the app was closed with the test's profile on
+            lutTest = LutTest.undoProfile(); lutTestReported = false;
+            log(CardLog.LUTTEST, "the test's profile may still be on: putting the camera's picture back");
+        }
         if (lutTest == null) {
             File f = lutTestFile();
             String s = null;
@@ -1414,6 +1422,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 showToast(Lang.t("lut_test_working"), 0);
                 lutTestRun();
                 return;
+            case LutTest.DO_SHOOT: lutTestShoot(); return;
             case LutTest.DO_FINISH: endLutTest(); return;
             case LutTest.DO_WAIT_POWER:
                 t.boot = bootId();
@@ -1466,11 +1475,30 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } catch (Throwable x) { log(CardLog.FAIL, "lut trigger: " + x); }
     }
 
+    /** the time a photo gets to reach the card before the test goes on */
+    private static final int PP_PHOTO_MS = 6000;
+
+    /** a photo with the test's profile on: the owner sends it, since a photo may take another route than live view */
+    private void lutTestShoot() {
+        lutTestBusy = true;
+        showToast(Lang.t("lut_test_working"), 0);
+        boolean ok = true;
+        try { shoot("picture profile test"); } catch (Throwable x) { ok = false; }
+        final boolean taken = ok;
+        handler.postDelayed(new Runnable() { @Override public void run() {
+            cancelCapture(); resumePreview();
+            lutTestBusy = false;
+            if (lutTest == null || lutTest.step != LutTest.PP_SHOOT) return;
+            log(CardLog.LUTTEST, lutTest.shot(taken));
+            lutTestStep();
+        } }, PP_PHOTO_MS);
+    }
+
     private void lutTestRun() {
         LutTest t = lutTest;
         if (t == null) return;
         if (lutRunning || ispRunning || probeCmd != null) { handler.postDelayed(lutTestRetry, 300); return; }   // one command at a time
-        File dir = lutDir(), log = new File(dir, "log");
+        File dir = lutTestDir(t), log = new File(dir, "log");
         String helper = getApplicationInfo().nativeLibraryDir + "/librlisp.so";
         String cmd = IspProfiles.command(helper, t.op(), dir.getPath());
         try {
@@ -1478,8 +1506,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (t.arg() != null) cmd += " " + t.arg();
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
             writeBody(dir);
-            FileOutputStream o = new FileOutputStream(new File(dir, "lut.bin"));
-            try { o.write(LutMix.delta(t.mix())); } finally { o.close(); }
+            FileOutputStream o = new FileOutputStream(new File(dir, t.onProfile() ? "profile.bin" : "lut.bin"));
+            try { o.write(t.onProfile() ? IspProfiles.encode(LutTest.look()) : LutMix.delta(t.mix())); } finally { o.close(); }
             log.delete();
             NativeShell.exec(cmd);
         } catch (Throwable x) {
@@ -1491,9 +1519,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.postDelayed(lutTestPoll, ISP_POLL_MS);
     }
 
+    /** where the running step's helper reads and writes: the profile's folder or the mixer's */
+    private File lutTestDir(LutTest t) { return t.onProfile() ? ispDir() : lutDir(); }
+
     private void lutTestCheck() {
         String text = null;
-        try { text = readSmall(new File(lutDir(), "log")); } catch (Throwable x) {}
+        try { text = readSmall(new File(lutTest == null ? lutDir() : lutTestDir(lutTest), "log")); } catch (Throwable x) {}
         ++lutTestPolls;
         if (IspProfiles.resend(text, lutTestPolls, lutTestResends)) {
             lutTestResends++; lutTestPolls = 0;
@@ -1504,6 +1535,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutTestBusy = false;
         if (lutTest == null) return;
         String line = IspProfiles.resultLine(text);
+        if (lutTest.step == LutTest.PP_BACK && line != null) ppOriginal().delete();   // answered: not asked again at the next opening
         log(CardLog.LUTTEST, lutTest.result(line) + "  ·  " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         lutTestStep();
     }

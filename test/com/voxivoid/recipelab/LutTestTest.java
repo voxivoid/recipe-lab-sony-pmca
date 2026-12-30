@@ -241,10 +241,98 @@ class LutTestTest {
         assertNull(LutTest.parse(t.text()));
     }
 
+    private static LutTest profileTest() {
+        LutTest t = new LutTest();
+        t.profile = true;
+        t.answer(YES);
+        return t;
+    }
+
+    @Test void theProfileIsTriedPhotographedAndUndoneBeforeTheMixer() {
+        LutTest t = profileTest();
+        assertEquals("pptry", t.op()); assertNull(t.arg()); assertTrue(t.onProfile());
+        t.result("OK");
+        assertEquals(LutTest.ASK_PP, t.step);
+        t.answer(YES);
+        assertEquals(LutTest.DO_SHOOT, t.todo());
+        t.shot(true);
+        assertEquals("status", t.op());
+        t.result("STATUS on");
+        assertEquals("ppback", t.op());
+        t.result("OFF");
+        assertEquals(LutTest.ASK_PP_BACK, t.step);
+        t.answer(YES);
+        assertEquals(LutTest.TRYING, t.step);
+        assertFalse(t.onProfile());
+        assertEquals("luttry", t.op());
+        assertTrue(t.summary().startsWith("profile shown  ·  photo taken  ·  picture back yes  ·  trigger none"), t.summary());
+    }
+
+    @Test void aProfileNotSeenIsStillPhotographedAndUndone() {
+        LutTest t = profileTest();
+        t.result("OK"); t.answer(NO);
+        assertEquals(LutTest.DO_SHOOT, t.todo());
+        t.shot(false);
+        t.result("STATUS on");
+        assertEquals("ppback", t.op());
+        t.result("OFF");
+        assertEquals(LutTest.TRYING, t.step, "nothing was seen, so nothing to ask");
+        assertTrue(t.summary().startsWith("profile unseen  ·  trigger"));
+    }
+
+    @Test void aRefusedProfileDoesNotStopTheMixersPart() {
+        for (String r : new String[] { "REFUSE map", "REFUSE sig", "MISMATCH", null }) {
+            LutTest t = profileTest();
+            t.result(r);
+            assertEquals("ppback", t.op(), "whatever was written goes back");
+            t.result("OFF");
+            assertEquals(LutTest.TRYING, t.step);
+            assertTrue(t.summary().startsWith("profile " + (r == null ? "no answer" : r)));
+        }
+    }
+
+    @Test void stoppingWithTheProfileOnPutsThePictureBackAndEnds() {
+        LutTest t = profileTest();
+        t.result("OK");
+        t.stop();
+        assertEquals("ppback", t.op());
+        t.result("OFF");
+        assertEquals(LutTest.DO_FINISH, t.todo());
+        LutTest left = LutTest.undoProfile();
+        assertEquals("ppback", left.op());
+        left.result("OFF");
+        assertEquals(LutTest.DO_FINISH, left.todo());
+    }
+
+    @Test void withoutAProfileRowTheTestStartsWithTheMixer() {
+        LutTest t = new LutTest();
+        t.answer(YES);
+        assertEquals(LutTest.TRYING, t.step);
+        assertTrue(t.summary().startsWith("trigger"));
+    }
+
+    @Test void theProfilesAnswerOutlivesTheColdStart() {
+        LutTest t = waiting(0);
+        t.pp = "shown"; t.photo = true; t.ppBack = true;
+        LutTest back = LutTest.parse(t.text());
+        assertEquals("shown", back.pp);
+        assertTrue(back.photo); assertTrue(back.ppBack);
+        LutTest old = LutTest.parse(waiting(0).text());         // as written before these lines joined format 1
+        assertEquals("", old.pp); assertFalse(old.photo);
+    }
+
+    @Test void theOwnerIsAskedForThePhotoOnlyWhenOneWasTaken() {
+        LutTest t = new LutTest();
+        t.step = LutTest.DONE;
+        assertFalse(t.body("R").contains(Lang.t("lut_test_photo")));
+        t.photo = true;
+        assertTrue(t.body("R").contains(Lang.t("lut_test_photo")));
+    }
+
     @Test void everyQuestionHasTextAndOptions() {
         LutTest t = new LutTest();
         for (int s : new int[] { LutTest.ASK_START, LutTest.ASK_CHANGED, LutTest.ASK_BACK, LutTest.POWER, LutTest.ASK_POWER,
-                LutTest.POWER_RESTORE, LutTest.DONE }) {
+                LutTest.POWER_RESTORE, LutTest.DONE, LutTest.ASK_PP, LutTest.ASK_PP_BACK }) {
             t.step = s;
             assertFalse(t.body("RECIPLAB/REPORT.TXT").isEmpty(), LutTest.name(s));
             assertTrue(t.options().length > 0, LutTest.name(s));

@@ -35,6 +35,9 @@ final class IspBodies {
         { "DSC-RX100M5", "2.00", true },
         { "DSC-HX60V", "2.10", true },
         { "DSC-HX60", "2.10", true },
+        { "NEX-6", "1.03", false },                          // the developer menu's test only, until an owner's report
+        { "NEX-5R", "1.03", false },
+        { "NEX-5T", "1.01", false },
     };
 
     static final int SUPPORTED = 0, UNTESTED = 1, OLD_FW = 2, NO = 3;
@@ -60,6 +63,9 @@ final class IspBodies {
         for (Object[] r : ROWS) if (r[0].equals(m) && r[1].equals(f)) return r;
         return null;
     }
+
+    /** whether the colour mixer test also tries a picture profile: a body whose row waits for an owner's report */
+    static boolean testsProfile(String model, String fw) { return status(model, fw) == UNTESTED; }
 
     private static String clean(String s) {
         if (s == null) return null;

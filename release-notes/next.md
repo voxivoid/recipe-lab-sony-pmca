@@ -6,7 +6,7 @@ New
 - Mixer, grading and LUT are kept in custom recipes. These recipes need the latest Recipe Lab Studio to sync. Reset always puts the camera's own colours back.
 - Recipes with a mixer or grading can be shared like any other, as a QR code, a picture or a link. A recipe with a LUT is too big for a QR code: copy its link from RECIPES/LINKS.TXT on the card, or use Sync recipes. Whoever opens one needs the latest version of the camera app or Recipe Lab Studio; an older one asks to be updated. Not tried on a camera yet.
 - Update Recipe Lab Studio on your phone too: older versions do not connect to this version over Wi-Fi.
-- On other cameras, the NEX-5R, 5T and 6 and the RX100 III, IV and V included, none of this shows yet. A new Colour mixer test (hold MENU, Developer tools) finds out how your camera can take it, by asking you a few questions while it changes the blue in live view.
+- On other cameras, the NEX-5R, 5T and 6 and the RX100 III, IV and V included, none of this shows yet. A new Colour mixer test (hold MENU, Developer tools) finds out how your camera can take it, by asking you a few questions while it changes the blue in live view. On the NEX-5R and 6 (firmware 1.03) and the NEX-5T (firmware 1.01) it also tries a picture profile and takes one photo with it. Not tried on a NEX camera yet.
 
 Fixed
 - NEX-5R: Save a bug report (hold MENU) no longer restarts the camera. Very likely the same on the NEX-5T and 6. Not tried on a NEX camera yet.
@@ -14,7 +14,7 @@ Fixed
 - Read Recipe QR Code now adds a recipe that has the same name and settings as one of yours but another picture profile. It used to say you already had it. Not tried on a camera yet.
 
 Please try
-- NEX-5R, 5T and 6: hold MENU and pick Save a bug report first. If the camera stays on, attach RECIPLAB/REPORT.TXT to a GitHub issue, then try the Colour mixer test.
+- NEX-5R, 5T and 6: hold MENU and pick Save a bug report first. If the camera stays on, attach RECIPLAB/REPORT.TXT to a GitHub issue, then try the Colour mixer test. Update the camera first: it needs firmware 1.03 on the NEX-5R and 6, and 1.01 on the NEX-5T. Attach the new REPORT.TXT and the photo the test took.
 - A6000: open MIXER and GRADE, change a few values and check live view and a photo follow. Apply, leave the app and check the colours stay, before and after turning the camera off and on. Then pick a plain recipe and check the camera's own colours come back.
 - Share a recipe with a mixer or grading as a QR code and read it with a phone and with another camera.
 - A6300 and A6500: the same, and send a report if the colours don't change or don't stay.

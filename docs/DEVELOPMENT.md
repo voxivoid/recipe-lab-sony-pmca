@@ -168,7 +168,7 @@ The **developer menu** holds the tools that are not part of using the app:
 | **Shoot samples — 89 recipes** | the sample run below |
 | **Settle delay** | a value — the delay the sample run waits after applying a recipe; left / right step through 0.8 / 1.2 / 2.0 / 3.0 / 5.0 s in place (centre steps forward), kept in the app's preferences |
 | **Key logger** | every key event on screen, newest first, and appended to `RECIPLAB/LOGS/KEYS.TXT` on the card (`keys.txt` in `getFilesDir()` without one): scan code, down / up, repeat count, Sony's logic code; the header is the model, the platform and what the probe found. Nothing else happens while it runs; **hold MENU** leaves |
-| **Colour mixer test** | finds the 3D LUT's trigger on an unproven body by asking what live view did ([A6000_3D_LUT.md](A6000_3D_LUT.md)) |
+| **Colour mixer test** | finds the 3D LUT's trigger on an unproven body by asking what live view did ([A6000_3D_LUT.md](A6000_3D_LUT.md)); on a NEX-5R, 5T or 6 it tries a picture profile first ([PICTURE-PROFILES.md](PICTURE-PROFILES.md#the-nex-5r-5t-and-6-cxd4132)) |
 | **Colour chart shots** | nine photos of `tools/lut-chart.py`'s chart, each under its own test table, and `RECIPLAB/CHART.TXT` for the script ([the colour model](A6000_3D_LUT.md#the-colour-model)). MENU stops. However it ends, the camera's colours go back |
 
 New functions go in as app menu rows, not on new keys — see [Keys on every body](#keys-on-every-body).
@@ -366,7 +366,7 @@ does not report its model is not supported.
   - Gamuts: S-Gamut = S-Gamut3, S-Gamut3.Cine, BT.2020 and ALEXA Wide Gamut 3. ITU709 keeps the camera's colour (identity).
 - `jni/rlisp/rlisp.c` is the root helper. It is freestanding (raw syscalls, no libc), built by `build.sh` / `build.cmd` with
   the NDK's gcc and shipped as `lib/armeabi/librlisp.so` so the installer unpacks it executable. It runs `ping | apply |
-  reapply | off | status | probe <dir>`.
+  reapply | off | status | pptry | ppback | probe <dir>`.
   - It reads `<dir>/body` (model and firmware, `IspBodies.bodyFile`) and picks that row of `bodies.h`; none means
     `RESULT REFUSE body` or `REFUSE fw <wanted>`, a row not yet enabled `REFUSE untested`.
   - It finds av-cam's load address (the row's, a cached one in `<dir>/base`, or the one page-aligned base in System RAM

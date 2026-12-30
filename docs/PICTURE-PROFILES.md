@@ -205,7 +205,37 @@ persistent.
 - **Gamma rewrites after 2 minutes:** none seen so far. If one turns up, lengthen the loop (both the outer and inner
   `for` count toward the 255 chars).
 - Proven only on **A6000 FW 3.21**. Other CXD90014 bodies have rows from their updaters, switched on for owners to try
-  (their reports, with the probe, confirm each one); the rest are told the profile does not work there yet.
+  (their reports, with the probe, confirm each one); the NEX-5R, 5T and 6 are tried only by the developer menu's test (below); the rest are told the profile does not work there yet.
+
+---
+
+## The NEX-5R, 5T and 6 (CXD4132)
+
+Read from Sony's updaters (5R 1.03, 5T 1.01, 6 1.03), **not run on a NEX yet**. The image processor has the A6000's register
+layout at another address: gamma `0xF4015300` (96 words), nine more gamma words at `0xF4015494`, matrix flags at `0xF4015500`,
+matrix `0xF401550C` (9 words). The two setters are the same instructions in all three builds:
+
+| | gamma setter | matrix setter |
+|---|---|---|
+| NEX-5R 1.03 | `0x3879b4` | `0x292ce4` |
+| NEX-5T 1.01 | `0x388e4c` | `0x29391c` |
+| NEX-6 1.03 | `0x383e8c` | `0x28f1e4` |
+
+- **Those are av-cam's virtual addresses.** The updaters don't say the physical ones, and a wrong register access can hang a
+  camera, so `rlisp` reads them from the page table in RAM that maps av-cam to where it was found (`nex_mmio`; log line
+  `MMU tables …`). No such table, or two that disagree: `REFUSE map`, before any write. The probe prints the address only and
+  reads no register on a NEX.
+- **There is a second route.** When a mode byte is set, the camera writes gamma and matrix into a copy of the registers in RAM
+  instead (NEX-5R `0x388074` and `0x293bd8`, pointers set by `0x3880a8`). What uses it is not known; photos may. It is not
+  patched: that copy starts out cleared, so without its writer it would hold a zero gamma. If a report shows a flat live view
+  and a normal photo, this is why.
+- **The rows are off** (`enabled` 0): no boot loop, and a recipe's profile is refused as untested. Only the developer menu's
+  Colour mixer test applies one, through `pptry` (keeps the camera's two tables in `pporig.bin`, then `apply`) and `ppback`
+  (writes them back and frees the setters, so the picture returns at once). If the app is closed with the test's profile on,
+  the next opening puts the picture back; a battery pull does too.
+- Reading the report: `profile-try` has `MMU tables`, the camera's own tables, then `RESULT OK` when the registers took ours.
+  `profile-check` is taken after the photo: a `GAMMA` line that still starts like the one in `profile-try` means the setters
+  stayed frozen. Then the owner's answers, and the photo.
 
 ---
 

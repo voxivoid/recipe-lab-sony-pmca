@@ -341,14 +341,25 @@ static void setter_set(int i, int patch)
 
 /* ---- ISP registers (MMIO) through an mmap of /dev/mem: both tables sit in one page ---- */
 static volatile ul *g_isp;
+static int is_nex(void);
+static ul nex_mmio(ul va);
+/* the physical page of a row's tables: the row's own, except on the NEX, where the row has av-cam's virtual address */
+static ul isp_page(ul page)
+{
+    if (!is_nex()) return page;
+    ul pa = nex_mmio(page);
+    if (!pa) finish("REFUSE map", 2);
+    return pa;
+}
 static volatile ul *isp(ul pa)
 {
     ul page = g_row->gamma_pa & ~(PAGE - 1);
     if ((g_row->matrix_pa & ~(PAGE - 1)) != page || pa < page || pa >= page + PAGE) fail("ISP tables not in one page");
     if (!g_isp) {
+        ul phys = isp_page(page);
         long fd = sc(SYS_open, (long)"/dev/mem", 2 | 0x101000 /*O_RDWR|O_SYNC*/, 0, 0, 0);
         if (fd < 0) fail("open /dev/mem");
-        long m = sc6(SYS_mmap2, 0, PAGE, 3, 1 /*MAP_SHARED*/, fd, (long)(page >> 12));
+        long m = sc6(SYS_mmap2, 0, PAGE, 3, 1 /*MAP_SHARED*/, fd, (long)(phys >> 12));
         if ((ul)m > (ul)-4096) fail("mmap ISP");
         g_isp = (volatile ul *)m;
     }
@@ -507,6 +518,44 @@ static void cmd_reapply(const struct profile *p, const int st[2])
     cmd_apply(p, st);
 }
 
+/*
+ * ---- the developer menu's test: a profile on a row that is not enabled yet, and a sure way back ----
+ * pptry keeps the camera's own two tables in pporig.bin while both setters are its own, then applies profile.bin.
+ * status prints what the registers hold now. ppback writes the kept tables back and gives the setters back: unlike off,
+ * the picture returns at once, without waiting for the camera to write the tables itself.
+ */
+static void cmd_pptry(void)
+{
+    static struct profile p;
+    static ul orig[NG + NM];
+    int st[2];
+    read_profile(&p);
+    check_body(st, 0);
+    print_tables();                                           /* maps the registers: refuses here, before any write */
+    if (st[0] == ST_ORIG && st[1] == ST_ORIG) {
+        for (int i = 0; i < NG; i++) orig[i] = isp(g_row->gamma_pa)[i];
+        for (int i = 0; i < NM; i++) orig[NG + i] = isp(g_row->matrix_pa)[i];
+        if (write_file(path(g_dir, "pporig.bin"), orig, sizeof orig)) fail("write pporig.bin");
+    }
+    cmd_apply(&p, st);
+}
+
+static void cmd_ppback(void)
+{
+    static ul orig[NG + NM];
+    int st[2];
+    check_body(st, 0);
+    if (st[0] == ST_PATCHED || st[1] == ST_PATCHED) {
+        if (read_file(path(g_dir, "pporig.bin"), orig, sizeof orig) == (long)sizeof orig) {
+            for (int i = 0; i < NG; i++) isp(g_row->gamma_pa)[i] = orig[i];
+            for (int i = 0; i < NM; i++) isp(g_row->matrix_pa)[i] = orig[NG + i];
+        } else out("no pporig.bin: the camera writes its own tables at its next event\n");
+        for (int i = 0; i < 2; i++) if (st[i] == ST_PATCHED) setter_set(i, 0);
+        print_tables();
+    }
+    finish("OFF", 0);
+}
+
 static void print_tables(void)
 {
     volatile ul *g = isp(g_row->gamma_pa), *m = isp(g_row->matrix_pa);
@@ -578,7 +627,6 @@ static void probe_scan(const struct body *r)
 static void lut_census(ul base);
 /* av-cam's load PA in every CXD90014 updater read (13 bodies): the census's base on a body with no row yet */
 #define LUT_BASE_GUESS 0x83541000UL
-static int is_nex(void);
 static ul nex_base(void);
 /* read only: never writes the setters or the ISP, never drops stop */
 static void cmd_probe(void)
@@ -606,7 +654,12 @@ static void cmd_probe(void)
     out(g_row->enabled ? "ROW enabled\n" : "ROW disabled\n");
     out("ROW off "); outx(g_row->off[0], 6); out(" "); outx(g_row->off[1], 6); out(" guess "); outx(g_row->base, 8); out("\n");
     out("BASE "); outx(base, 8); out(" "); out(g_base_how); out("\n");
-    if (!base) { probe_scan(g_row); lut_census(g_row->base); finish("PROBE fail", 0); }   /* the row's guess */
+    if (!base) {
+        probe_scan(g_row);
+        ul nb = is_nex() ? nex_base() : g_row->base;          /* the row's guess; the NEX has none */
+        if (nb) lut_census(nb);
+        finish("PROBE fail", 0);
+    }
     if (base) {
         int st[2];
         for (int i = 0; i < 2; i++) {
@@ -616,7 +669,9 @@ static void cmd_probe(void)
             st[i] = sig_state(b, g_row->sig[i]);
             out(i ? "SETTER matrix " : "SETTER gamma "); out(state_name(st[i])); out(" "); outx(g_set[i], 8); out(" "); outhex(b, 16); out("\n");
         }
-        if (st[0] != ST_UNKNOWN && st[1] != ST_UNKNOWN) {
+        if (is_nex()) {                                       /* where the registers are, not what they hold: pptry reads them */
+            ok = st[0] != ST_UNKNOWN && st[1] != ST_UNKNOWN && nex_mmio(g_row->gamma_pa & ~(PAGE - 1)) != 0;
+        } else if (st[0] != ST_UNKNOWN && st[1] != ST_UNKNOWN) {
             print_tables();
             ok = 1;                                       /* the signatures decide; the tables are information only */
             out(isp_sane() ? "ISP sane\n" : "ISP gamma over 10 bits (normal before ISP init)\n");
@@ -749,6 +804,42 @@ static ul nex_base(void)
     if (n != 1) return 0;
     write_file(path(g_dir, "nexbase"), &found, sizeof found);
     return found;
+}
+/*
+ * What a page table at tab (an ARMv6/v7 first level table, 16 KB) maps va to; 0 when it does not. Sections, supersections
+ * and coarse tables with large and small pages.
+ */
+static ul mmu_walk(ul tab, ul va)
+{
+    ul e;
+    if (!mem_try(tab + ((va >> 20) << 2), &e, 4)) return 0;
+    if ((e & 3) == 2) return e & (1UL << 18) ? (e & 0xff000000UL) | (va & 0xffffffUL) : (e & 0xfff00000UL) | (va & 0xfffffUL);
+    if ((e & 3) != 1 || !mem_try((e & ~0x3ffUL) + ((va >> 12 & 0xff) << 2), &e, 4) || !(e & 3)) return 0;
+    return (e & 3) == 1 ? (e & 0xffff0000UL) | (va & 0xffffUL) : (e & 0xfffff000UL) | (va & 0xfffUL);
+}
+/*
+ * The physical address of a register page av-cam uses on the NEX. Nothing in the updaters says it, and a wrong register
+ * access can hang a camera, so it is read from the page table in use: a 16 KB aligned table that maps av-cam's first 10 MB
+ * to the RAM it was found in. Every such table that maps va must give the same page, outside System RAM; 0 otherwise.
+ */
+static ul nex_mmio(ul va)
+{
+    ul base = nex_base(), pa = 0; int n = 0, mapped = 0, bad = 0;
+    if (!base) { out("MMU no base\n"); return 0; }
+    for (int k = 0; k < g_nram; k++)
+        for (ul t = (g_ram[k][0] + 0x3fff) & ~0x3fffUL; t + 0x3fff <= g_ram[k][1]; t += 0x4000) {
+            int fit = 1;
+            for (ul o = 0; o < 0xa00000UL && fit; o += 0x100000UL) fit = mmu_walk(t, NEX_VA + o) == base + o;
+            if (!fit) continue;
+            n++;
+            ul p = mmu_walk(t, va);
+            if (!p) continue;
+            if (!mapped++) pa = p;
+            else if (p != pa) bad = 1;
+        }
+    out("MMU tables "); outd(n); out(" mapped "); outd(mapped); out(" "); outx(va, 8); out(" -> "); outx(pa, 8);
+    out(bad ? " differ\n" : pa && in_ram(pa, PAGE) ? " in RAM\n" : "\n");
+    return bad || !pa || in_ram(pa, PAGE) ? 0 : pa;
 }
 static ul lut_link(void) { return is_nex() ? NEX_VA : AV_VA; }
 
@@ -1268,7 +1359,7 @@ static void lut_check(void)
     read_ram();
     const struct body *same;
     g_row = find_row(&same);
-    ul base = g_row ? find_base(g_row, 1) : 0;
+    ul base = g_row && !is_nex() ? find_base(g_row, 1) : 0;   /* the NEX has its own search, below */
     if (a6000 && !base) finish("LUT REFUSE sig", 2);
     if (!base) base = g_row ? g_row->base : LUT_BASE_GUESS;   /* the owner pointing at REF0 decides below */
     if (is_nex() && !(base = nex_base())) finish("LUT REFUSE base", 2);
@@ -1665,7 +1756,7 @@ static void cmd_matload(const char *name)
 
 void cmain(int argc, char **argv)
 {
-    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|probe|lutprobe|lutmix|lutread <dir>, luttry <dir> <n>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
+    if (argc < 3) { out("usage: rlisp ping|apply|reapply|off|status|pptry|ppback|probe|lutprobe|lutmix|lutread <dir>, luttry <dir> <n>\n"); sc(SYS_exit, 64, 0, 0, 0, 0); }
     const char *op = argv[1];
     g_dir = argv[2];
     if (streq(op, "probe") && probe_answered()) sc(SYS_exit, 0, 0, 0, 0, 0);   /* a resend of a request already answered */
@@ -1681,6 +1772,8 @@ void cmain(int argc, char **argv)
         if (streq(op, "apply")) cmd_apply(&p, st); else cmd_reapply(&p, st);
     }
     else if (streq(op, "off")) cmd_off();
+    else if (streq(op, "pptry")) cmd_pptry();
+    else if (streq(op, "ppback")) cmd_ppback();
     else if (streq(op, "status")) cmd_status();
     else if (streq(op, "probe")) cmd_probe();
     else if (streq(op, "lutprobe")) cmd_lutprobe();

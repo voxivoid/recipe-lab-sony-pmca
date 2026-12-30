@@ -260,6 +260,7 @@ class ScreenFitTest {
         "transfer_hotspot_failed", "transfer_hotspot_timeout", "transfer_no_card", "transfer_port_failed", "transfer_waiting",
         "transfer_phone_joined", "transfer_phone_left", "transfer_totals", "transfer_totals_active", "action_stop",
         "dev_lut_test", "dev_lut_test_detail", "lut_test_title", "lut_test_intro", "lut_test_ask_changed", "lut_test_ask_back", "lut_test_slept",
+        "lut_test_ask_profile", "lut_test_ask_profile_back", "lut_test_photo",
         "lut_test_again", "lut_test_power", "lut_test_ask_power", "lut_test_power_restore", "lut_test_failed", "lut_test_done",
         "dev_chart", "dev_chart_detail", "chart_intro",
         "lut_test_start", "lut_test_stop", "button_yes", "button_no", "button_ok",
