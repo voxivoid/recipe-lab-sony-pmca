@@ -49,7 +49,7 @@ src/com/voxivoid/recipelab/
                                pictures a shutter press added (to read, then delete) — no Android, covered by test/
   QrView.java                  Canvas-drawn QR screens: a recipe's code, the scanner's frame, the black cover with its
                                ring, Share's card with its rows
-  RecipeCardLayout.java        the picture Share saves: shapes, where everything goes, what it says (Recipe Lab Studio's
+  RecipeCardLayout.java        the picture Share saves: shapes, where everything goes (Recipe Lab Studio's
                                numbers) — no Android, covered by test/; CardPainter.java draws it
   Playback.java                a picture into playback as a photo the camera took (decode, scale, write rows, export) and
                                a shot deleted the camera's way; NativePlayback.java + jni/playback.c, jni/canvas.c write
@@ -652,7 +652,8 @@ version 5 QR code (37 × 37) at error correction M, the longest version 2 code a
 
 **Share** (hold MENU on a custom recipe): the card is Studio's — its layout (`RecipeCardLayout`), colours and fonts
 (`CardPainter`: static Latin cuts of Inter, Archivo and Space Mono made by `tools/card-fonts.py`, Flutter's letter
-spacing and line boxes; CJK lines in the language's font). The card screen, the picture on the left in the chosen shape (4:5, 1:1, 9:16,
+spacing and line boxes; CJK lines in the language's font). It shows the recipe's name, a line to make people want it
+(`card_pitch`) and a big QR code, and no settings: recipelab.io/r, where the code leads, draws those. The card screen, the picture on the left in the chosen shape (4:5, 1:1, 9:16,
 kept in the preferences as `cardShape`), rows on the right. **Save image** puts the picture into playback the way the
 overlay app does (`Playback`: the camera released, one of its photos decoded and scaled to the picture's size, the
 picture's rows written into it, `JpegExporter`, the camera opened again); it needs one photo the camera took on the
@@ -1064,7 +1065,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `HttpRequestTest`, `ByteRangeTest`, `StorageRootTest`, `SmallPartsTest` | request parsing, `Range`, the path rules, JSON escaping, the info document, the rate meter |
 | `ReleasedFilesTest` | updating the app loses nothing: `test/fixtures/released` holds what released versions wrote, made by running their code (recipe files of formats 1 to 3, the preferences, the built-in recipes' order), and it must read as it was saved; a recipe without a mixer, grading or LUT is still written byte for byte as v1.17.3 did; a newer app's files and links are left alone |
 | `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes, every byte of version 3 and any of its links cut short; a generated code read back from a live view frame, a photo, small and off centre, light on dark, the largest code turned and blurred at both photo sizes; what a code holds; which pictures a press added and which to read; the photo's read size |
-| `RecipeCardLayoutTest`, `ImageCanvasTest` | the card in each shape: Studio's numbers, nothing overlapping or off the picture, a story inside its safe area, the cells' words; the scaler's steps and the memory checks of a picture into playback |
+| `RecipeCardLayoutTest`, `ImageCanvasTest` | the card in each shape: Studio's numbers, nothing overlapping or off the picture, a story inside its safe area; the scaler's steps and the memory checks of a picture into playback |
 | `LangTest` | the display language: every table has every key and keeps English's placeholders, every key the code asks for exists, the language page's choices and moves, what Auto resolves to, that samples.txt, locks.txt and favorites stay English in any language, and that each bundled font has a glyph for every character its table uses (read from the font's own cmap) |
 
 **What is not, and cannot be.** `MainActivity` (key dispatch, overlays, the camera and the JNI store), the

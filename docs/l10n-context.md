@@ -53,7 +53,7 @@ the same screen. Check Sony's Help Guide for the A6000 in the target language (h
   character (Thai, CJK, some Latin Extended-B) falls back to the language's own font. Card text in pl/tr is covered
   (ą ę ł ś ź ż ć ń ó, ğ ı ş İ are all Latin Extended-A).
 - Uppercasing: some strings are shown in capitals by the code (`picker_brand` header, brand header, name editor
-  title, card group titles, `card_heading`) using English rules (`toUpperCase(Locale.US)` on the card): ß → SS, and
+  title, `card_heading`) using English rules (`toUpperCase(Locale.US)` on the card): ß → SS, and
   Turkish i → I (not İ). Strings already written in capitals in English (`PREVIEW`, `ACTIVE`, `EDITED`, `BRAND`,
   `ABOUT`, `DEV TOOLS`, `TRANSFER TO PHONE`, `SYNC RECIPES`) should be written in capitals in the translation too.
 
@@ -195,29 +195,8 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `button_delete` | Delete | Prompt pill (options; delete question) | pill; ≤ ~8 chars (vi: «Xóa») | Verb. |
 | `action_shape` | shape | Legend label on the Share screen: left/right changes the card's shape | legend; ≤ ~10 chars (vi: «khung») | Noun/verb 'shape' = card format (portrait/square/story). |
 | `card_heading` | Shared recipe | Recipe card image (Share → Save image): small header under RECIPE LAB, printed in CAPITALS (uppercased with English rules) | card; ≤ ~20 chars | This text is baked into a JPEG people post online. Uppercased with Locale.US: avoid ß and Turkish dotted/dotless i pitfalls (write it so plain A–Z uppercasing reads correctly). |
+| `card_pitch` | Love this look? Make it yours. | Recipe card image: under the recipe's name, inviting whoever sees the picture to get the recipe | card; one line, ≤ ~40 chars (drawn smaller when longer) | Friendly and short, as an ad line; translate the idea, not the words. Do not mention scanning (the line under the code does). Same text as Studio's `shareCardPitch`. |
 | `card_scan` | Scan to add | Recipe card image: under the QR code, followed by ' · recipelab.io' | card; ≤ ~20 chars | Imperative: scan (this code) to add (the recipe). |
-| `card_keep` | As set | Recipe card value for White balance when the recipe leaves it as the camera has it | card value; ≤ ~14 chars (vi: «Giữ như máy») | 'As set' = unchanged / whatever the camera is set to. Same meaning as Studio's card and recipelab.io (sharedRecipe.values.keep). |
-| `card_auto` | Auto | Recipe card value (WB auto, DRO auto) | card value; ≤ ~10 chars (vi: «Tự động») |  |
-| `card_off` | Off | Recipe card value (DRO off, knee off) | card value; ≤ ~8 chars (vi: «Tắt») |  |
-| `card_level` | Level %1$d | Recipe card value: DRO level | card value; ≤ ~10 chars (vi: «Mức %1$d») | Spelled out ('Level 3'), unlike the tab's Lv3. |
-| `card_style` | Creative Style | Recipe card label | card label; ≤ ~16 chars | **Sony feature name 'Creative Style'**: use the name Sony's own camera menus/Help Guide use in that language (helpguide.sony.net, A6000, same language); keep the English only if Sony does. Must match recipelab.io sharedRecipe.settings.style and Studio's card. |
-| `card_effect` | Picture Effect | Recipe card label | card label; ≤ ~16 chars | **Sony feature name 'Picture Effect'** — the name Sony's localized A6000 menus/Help Guide use; match recipelab.io sharedRecipe.settings.effect and Studio. |
-| `card_saturation` | Saturation | Recipe card label | card label; ≤ ~16 chars (vi: «Bão hòa») | Card labels are ellipsized with '…' past ~16–20 chars. |
-| `card_contrast` | Contrast | Recipe card label | card label; ≤ ~16 chars (vi: «Tương phản») |  |
-| `card_sharpness` | Sharpness | Recipe card label | card label; ≤ ~16 chars (vi: «Độ sắc nét») |  |
-| `card_dro` | DRO | Recipe card label | card label | Sony abbreviation (Dynamic Range Optimizer): keep 'DRO'. |
-| `card_white_balance` | White balance | Recipe card label and group title (group title in CAPITALS) | card label; ≤ ~16 chars (vi: «Cân bằng trắng») |  |
-| `card_exposure` | Exposure | Recipe card label and group title | card label; ≤ ~16 chars (vi: «Phơi sáng») | Exposure compensation (value shown as '+0.7 EV'). |
-| `card_gamma` | Gamma | Recipe card label (Picture Profile group) | card label; ≤ ~16 chars | Sony PP parameter: Gamma. Use Sony's localized PP menu term. |
-| `card_color_mode` | Colour mode | Recipe card label (Picture Profile) | card label; ≤ ~16 chars (vi: «Chế độ màu») | Sony PP parameter 'Color Mode' (S-Gamut, Cinema…). British spelling in the English source. |
-| `card_black_level` | Black level | Recipe card label (Picture Profile) | card label; ≤ ~16 chars (vi: «Mức đen») | Sony PP parameter. |
-| `card_black_gamma` | Black gamma | Recipe card label (Picture Profile) | card label; ≤ ~16 chars (vi: «Gamma vùng tối») | Sony PP parameter. |
-| `card_knee` | Knee | Recipe card label (Picture Profile) | card label | Sony PP parameter 'Knee' (highlight compression). Usually kept as Knee. |
-| `card_color_saturation` | Colour saturation | Recipe card label (Picture Profile) | card label; ≤ ~18 chars (vi: «Độ bão hòa màu») | Sony PP parameter 'Color Depth'/'Saturation' — distinct from card_saturation (Creative Style). |
-| `card_color_phase` | Colour phase | Recipe card label (Picture Profile) | card label; ≤ ~16 chars (vi: «Pha màu») | Sony PP parameter 'Color Phase' (hue rotation). |
-| `card_s_curve` | S-curve | Recipe card label (Picture Profile) | card label (vi: «Đường cong S») | Contrast S-curve. |
-| `card_look` | Look | Recipe card group title (CAPITALS) | card title; ≤ ~16 chars | 'Look' = the recipe's visual style group (Creative Style or Picture Effect). Match recipelab.io sharedRecipe.groups.look. |
-| `card_picture_profile` | Picture Profile | Recipe card group title (CAPITALS) | card title; ≤ ~18 chars | **Sony feature name 'Picture Profile'** — the name Sony's localized menus/Help Guide use; match recipelab.io sharedRecipe.groups.pictureProfile. |
 | `share_shape` | Shape | Share screen, first row (left/right steps the value '4:5', '1:1', '9:16' drawn at its right) | share row; ≤ ~16 chars | Card shape/format. |
 | `share_save` | Save image | Share screen row: save the card picture into the camera's playback | share row; ≤ ~24 chars | The website instructions quote this label as [cam:Save image] — keep them identical. |
 | `share_show_qr` | Show QR code | Share screen row: show the QR code full screen | share row; ≤ ~24 chars | Website quotes it as [cam:Show QR code]. |
@@ -361,9 +340,9 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `isp_mismatch` | The profile did not hold — try again | toast | toast |  |
 | `isp_no_root` | No answer from the camera's system shell | toast | toast | 'system shell' = technical (root shell). |
 | `isp_error` | Picture profile failed: %1$s | toast | toast | %1$s error. |
-| `isp_range_narrow` | Narrow | Recipe card value of Black gamma range (after ' · ') | card value; ≤ ~10 chars (vi: «Hẹp») | Sony PP Black Gamma *Range*: Narrow / Middle / Wide. Use Sony's localized PP menu words if known; match recipelab.io sharedRecipe.ranges. |
-| `isp_range_middle` | Middle | Recipe card value | card value; ≤ ~10 chars (vi: «Vừa») |  |
-| `isp_range_wide` | Wide | Recipe card value | card value; ≤ ~10 chars (vi: «Rộng») |  |
+| `isp_range_narrow` | Narrow | Value of Black gamma range (after ' · ') | value; ≤ ~10 chars (vi: «Hẹp») | Sony PP Black Gamma *Range*: Narrow / Middle / Wide. Use Sony's localized PP menu words if known; match recipelab.io sharedRecipe.ranges. |
+| `isp_range_middle` | Middle | Black gamma range value | value; ≤ ~10 chars (vi: «Vừa») |  |
+| `isp_range_wide` | Wide | Black gamma range value | value; ≤ ~10 chars (vi: «Rộng») |  |
 | `menu_reset` | Reset settings | App menu row | menu title |  |
 | `menu_reset_detail` | Back to the camera's factory look | App menu row detail | menu detail | 'factory look' = the camera's default look (not a full camera reset). |
 | `menu_about` | About | App menu row | menu title |  |

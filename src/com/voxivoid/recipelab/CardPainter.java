@@ -14,7 +14,7 @@ import android.graphics.Typeface;
  * cannot draw (Chinese, Japanese, Korean) is drawn in the language's own font.
  */
 final class CardPainter {
-    private static final int BG = 0xFF10161F, INK = 0xFFE7E4DD, FAINT = 0xFF7C8794, MUTED = 0xFFA7B0BA;
+    private static final int BG = 0xFF10161F, INK = 0xFFE7E4DD, MUTED = 0xFFA7B0BA;
     private static final int[] DUSK = { 0xFFE6D49A, 0xFFD9A178, 0xFFC98B86, 0xFFA8433E };
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -52,38 +52,22 @@ final class CardPainter {
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(BG);
         c.drawRect(0, 0, l.width, l.height, fill);
-        float band = l.width / (float) DUSK.length;
-        for (int i = 0; i < DUSK.length; i++) { fill.setColor(DUSK[i]); c.drawRect(i * band, 0, (i + 1) * band + 0.5f, RecipeCardLayout.STRIPE, fill); }
+        logo(c, RecipeCardLayout.MARGIN, l.headerTop, 80);
+        line(c, "RECIPE LAB", header(l, 4, 40, WORDMARK), 40, INK, WORDMARK, false);
+        line(c, Lang.upper(Lang.t("card_heading")), header(l, 52, 22, PLATE), 22, MUTED, PLATE, false);
 
-        float m = RecipeCardLayout.MARGIN;
-        logo(c, m, l.headerTop, 80);
-        line(c, "RECIPE LAB", m + 104, l.headerTop + 4, 40, INK, WORDMARK, 0, false);
-        line(c, Lang.upper(Lang.t("card_heading")), m + 106, l.headerTop + 52, 22, MUTED, PLATE, 0, false);
+        line(c, recipe.name, l.name, l.nameSize, INK, TITLE, false);
+        line(c, RecipeCardLayout.pitchLine(), l.pitch, l.pitchSize, MUTED, LABEL, false);
 
-        float[] name = l.nameRect();
-        line(c, recipe.name, name[0], name[1], 64, INK, TITLE, name[2] - name[0], false);
-
-        String[] titles = RecipeCardLayout.groupTitles(l.groups.length);
-        for (int i = 0; i < titles.length; i++) {
-            float[] g = l.groups[i];
-            line(c, Lang.upper(titles[i]), g[0], g[1] + RecipeCardLayout.TITLE_TOP, RecipeCardLayout.TITLE_SIZE, DUSK[0], PLATE, g[2] - g[0] - 24, false);
-        }
-        String[][] cells = RecipeCardLayout.cells(recipe);
-        for (int i = 0; i < cells.length && i < l.cells.length; i++) {
-            float[] cell = l.cells[i];
-            float w = cell[2] - cell[0] - 24;
-            line(c, cells[i][0], cell[0], cell[1], l.labelSize, FAINT, LABEL, w, false);
-            line(c, cells[i][1], cell[0], cell[1] + l.valueTop, l.valueSize, INK, VALUE, w, false);
-        }
-
+        float stripe = (l.band[3] - l.band[1]) / DUSK.length;
+        for (int i = 0; i < DUSK.length; i++) { fill.setColor(DUSK[i]); c.drawRect(0, l.band[1] + i * stripe, l.width, l.band[1] + (i + 1) * stripe, fill); }
         float[] t = l.tile();
         fill.setColor(0xFFFFFFFF);
         r.set(t[0], t[1], t[2], t[3]);
         c.drawRoundRect(r, 28, 28, fill);
         qr(c, l.qr, modules, size);
 
-        float[] s = l.scanBand();
-        line(c, RecipeCardLayout.scanLine(), s[0], s[1], 28, MUTED, LABEL, s[2] - s[0], true);
+        line(c, RecipeCardLayout.scanLine(), l.scan, l.scanSize, INK, VALUE, true);
     }
 
     /** the code, black on the white the tile already is, four modules of quiet zone around it */
@@ -99,32 +83,34 @@ final class CardPainter {
                 }
     }
 
+    /** a line beside the logo, {@code down} the header, as tall as its line box, so its text starts at the top of it */
+    private static float[] header(RecipeCardLayout l, float down, float size, int style) {
+        float left = RecipeCardLayout.MARGIN + 104;
+        return RecipeCardLayout.rect(left, l.headerTop + down, l.width - RecipeCardLayout.MARGIN - left, HEIGHT[style] * size);
+    }
+
     /**
      * One line of text in {@code style}, laid out as Flutter lays out Studio's: its line box ({@link #HEIGHT} × size)
-     * from {@code top}, the leading split in proportion to the font's ascent and descent, {@link #SPACING} after every
-     * character. Cut with "…" to {@code maxWidth} (0: no limit), centred in it when {@code centre}.
+     * centred down {@code at}, the leading split in proportion to the font's ascent and descent, {@link #SPACING} after
+     * every character. Drawn smaller when it is wider than {@code at}; centred across it when {@code centre}.
      */
-    private void line(Canvas c, String s, float left, float top, float size, int colour, int style, float maxWidth, boolean centre) {
+    private void line(Canvas c, String s, float[] at, float size, int colour, int style, boolean centre) {
         Typeface studioFace = fonts[style];
         boolean own = studioFace != null && RecipeCardLayout.latin(s);
         boolean strong = style != LABEL;
         text.setTypeface(own ? studioFace : strong ? bold : face);
         text.setFakeBoldText(!own && strong && bold == face);  // a CJK face has no bold of its own
-        text.setTextSize(size);
         text.setColor(colour);
-        float spacing = own ? SPACING[style] * size : 0;
-        String shown = s;
-        if (maxWidth > 0 && width(shown, spacing) > maxWidth) {
-            float room = maxWidth - width("…", spacing);
-            int n = s.length();
-            while (n > 0 && width(s.substring(0, n), spacing) > room) n--;
-            shown = s.substring(0, n).trim() + "…";
-        }
-        float x = centre ? left + (maxWidth - width(shown, spacing)) / 2 : left;
-        float baseline = RecipeCardLayout.baseline(top, HEIGHT[style] * size, -text.ascent(), text.descent());
-        if (spacing == 0) { c.drawText(shown, x, baseline, text); return; }
-        for (int i = 0; i < shown.length(); i++) {
-            String ch = shown.substring(i, i + 1);
+        text.setTextSize(size);
+        float room = at[2] - at[0], em = own ? SPACING[style] : 0;
+        float fit = RecipeCardLayout.fitted(size, width(s, em * size), room);
+        text.setTextSize(fit);
+        float spacing = em * fit, box = HEIGHT[style] * fit;
+        float x = centre ? at[0] + (room - width(s, spacing)) / 2 : at[0];
+        float baseline = RecipeCardLayout.baseline((at[1] + at[3] - box) / 2, box, -text.ascent(), text.descent());
+        if (spacing == 0) { c.drawText(s, x, baseline, text); return; }
+        for (int i = 0; i < s.length(); i++) {
+            String ch = s.substring(i, i + 1);
             c.drawText(ch, x, baseline, text);
             x += text.measureText(ch) + spacing;
         }

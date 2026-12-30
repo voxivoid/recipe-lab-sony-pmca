@@ -39,16 +39,13 @@ import org.junit.jupiter.api.Test;
  * RECIPELAB_FIT_REPORT=<file> to get every failure as a tab-separated list. Needs the camera's font
  * (tools/fetch-test-fonts.sh, which tools/test.sh runs); without it every test here is skipped, and says why.
  *
- * Not checked: the recipe card image (Share → Save image; its own fonts, every line ellipsized to its cell by design,
+ * Not checked: the recipe card image (Share → Save image; its own fonts, every line drawn smaller to fit by design,
  * RecipeCardLayout), the file header written into LINKS.TXT, and English-only text (key logger, file names, errors).
  */
 class ScreenFitTest {
-    /** the keys the card image draws (CardPainter / RecipeCardLayout): cut with … to their cell by design */
+    /** the keys the card image draws (CardPainter / RecipeCardLayout): drawn smaller when too long, by design */
     private static final Set<String> CARD = new TreeSet<String>(Arrays.asList(
-        "card_heading", "card_scan", "card_keep", "card_auto", "card_off", "card_level", "card_style", "card_effect", "card_saturation",
-        "card_contrast", "card_sharpness", "card_dro", "card_white_balance", "card_exposure", "card_gamma", "card_color_mode",
-        "card_black_level", "card_black_gamma", "card_knee", "card_color_saturation", "card_color_phase", "card_s_curve", "card_look",
-        "card_picture_profile"));
+        "card_heading", "card_pitch", "card_scan"));
     /** written into a file, not drawn */
     private static final Set<String> NOT_DRAWN = new TreeSet<String>(Arrays.asList("links_file_header"));
 
