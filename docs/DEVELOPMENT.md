@@ -525,7 +525,7 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
   luminance does nothing and is dropped; a cube is kept at strength 0. The mixer and the
   grade have a page each ([The mixer and grading pages](#the-mixer-and-grading-pages)); a cube only comes from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
   written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
-  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A QR code cannot carry any of it yet. The look is applied the moment
+  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A link of version 3 carries it too; one with a cube is too long for a QR code. The look is applied the moment
   a chip changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
 - Format 3 exists for the picture profile: an older app, or a Studio that predates it, would read a profile recipe's
   Creative Style keys and drop the rest — another look under the same name. They skip a format 3 file instead, and a
