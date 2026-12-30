@@ -376,6 +376,16 @@ public class MenuView extends View {
                     c.drawRoundRect(box, d, d, glyph);
                 }
                 return;
+            case DevTools.IC_CHART:                                 // a colour chart: a frame of three by three patches, every other one filled
+                box.set(cx - s, cy - s, cx + s, cy + s);
+                c.drawRect(box, glyph);
+                glyph.setStyle(Paint.Style.FILL);
+                for (int k = 0; k < 9; k += 2) {
+                    float px = cx + (k % 3 - 1) * s * 0.58f, py = cy + (k / 3 - 1) * s * 0.58f, h = s * 0.2f;
+                    box.set(px - h, py - h, px + h, py + h);
+                    c.drawRect(box, glyph);
+                }
+                return;
             case DevTools.IC_CLOCK:                                 // a clock
                 c.drawCircle(cx, cy, s, glyph);
                 c.drawLine(cx, cy, cx, cy - s * 0.6f, glyph);

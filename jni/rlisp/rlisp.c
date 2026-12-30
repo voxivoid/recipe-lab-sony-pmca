@@ -1143,9 +1143,13 @@ done:
  * original byte back itself.
  *
  *   rlisp luttrig <dir>          trigger a rebuild with the tables as they are
- *   rlisp lutload <dir> <file>   write <dir>/<file> (1215 int8 bytes, planes Y Cb Cr, each in [-64, 63]) into REF0,
- *                                then trigger; the first lutload saves the camera's own REF0 to <dir>/orig0.bin.
- *                                "lutload <dir> orig0.bin" puts the camera's own table back.
+ *   rlisp lutload <dir> <file>   write <dir>/<file> (1215 int8 bytes, planes Y Cb Cr, each in [-64, 63]) into REF0 as it
+ *                                is, then make the camera rebuild the way lutmix does: OK within about 100 ms, or LUT
+ *                                NOTRIGGER. The app's chart run (LutChart) loads its tables with it and reads the "LUT
+ *                                loaded" line to know which one went in. The first lutload saves the camera's own table
+ *                                to <dir>/orig0.bin, from the helper's copy and never from REF0, which may hold a mix or
+ *                                a test table; "lutload <dir> orig0.bin" puts it back. A body whose own table we don't
+ *                                carry is refused: nothing could undo the load.
  * Owner and work area are the ones lutprobe found (av-cam's .bss, fixed for this build); both are checked first.
  */
 #define LUT_OWNER0 0x43ea0788UL
@@ -1341,24 +1345,6 @@ static void lut_trigger(void)
     finish("LUT TRIGGERED", 0);
 }
 static void cmd_luttrig(void) { lut_check(); lut_trigger(); }
-static void cmd_lutload(const char *name)
-{
-    static u8 cur[REF_BYTES], nw[REF_BYTES + 1];
-    lut_check();
-    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
-    out("REF0 now"); out_planes(cur);
-    if (read_file(path(g_dir, "orig0.bin"), nw, sizeof nw) != REF_BYTES) {
-        if (write_file(path(g_dir, "orig0.bin"), cur, REF_BYTES)) fail("save orig0.bin");
-        out("SAVED orig0.bin\n");
-    }
-    if (read_file(path(g_dir, name), nw, sizeof nw) != REF_BYTES) fail("table file missing or not 1215 bytes");
-    for (int i = 0; i < REF_BYTES; i++) { int v = (signed char)nw[i]; if (v < -64 || v > 63) fail("table value outside [-64, 63]"); }
-    mem_put(va2pa(g_ref0), nw, REF_BYTES);
-    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
-    out("REF0 new"); out_planes(cur);
-    lut_trigger();
-}
-
 /*
  * lutmix <dir>: the app's colour mixer. Adds <dir>/lut.bin (1215 int8 deltas, planes Y Cb Cr) to the camera's own table,
  * which the helper carries (lutstock.h: the one table every ILCE body ships, the RX100 III-V's; the HX60's is all zeros), clamps each to
@@ -1489,6 +1475,28 @@ static void cmd_lutmix(void)
     int n = lut_trigger_n();
     if (n < 0) { out("LUT stored, no trigger\n"); finish("LUT NOTRIGGER", 3); }
     if (lut_poke(n, 0)) finish("OK", 0);
+    finish("LUT NOTRIGGER", 3);
+}
+/* lutload <dir> <file>: a whole table into REF0, nothing added (see luttrig / lutload above) */
+static void cmd_lutload(const char *name)
+{
+    static u8 cur[REF_BYTES], nw[REF_BYTES + 1];
+    lut_check();
+    const u8 *own = lut_own_table();
+    if (!own) finish("LUT REFUSE no stock table", 2);
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES)) fail("read REF0");
+    out("REF0 now"); out_planes(cur);
+    if (read_file(path(g_dir, "orig0.bin"), nw, sizeof nw) != REF_BYTES) {
+        if (write_file(path(g_dir, "orig0.bin"), own, REF_BYTES)) fail("save orig0.bin");
+        out("SAVED orig0.bin\n");
+    }
+    if (read_file(path(g_dir, name), nw, sizeof nw) != REF_BYTES) fail("table file missing or not 1215 bytes");
+    for (int i = 0; i < REF_BYTES; i++) { int v = (signed char)nw[i]; if (v < -64 || v > 63) fail("table value outside [-64, 63]"); }
+    mem_put(va2pa(g_ref0), nw, REF_BYTES);
+    if (!mem_try(va2pa(g_ref0), cur, REF_BYTES) || !bytes_eq(cur, nw, REF_BYTES)) fail("REF0 readback");
+    out("LUT loaded fnv "); outx(fnv(cur, REF_BYTES), 8); out("\n");
+    int n = lut_trigger_n();
+    if (n >= 0 && lut_poke(n, 0)) finish("OK", 0);
     finish("LUT NOTRIGGER", 3);
 }
 /*

@@ -425,6 +425,16 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `lut_test_stopped` | Colour mixer test stopped | toast | toast |  |
 | `lut_test_newer` | A colour mixer test from a newer Recipe Lab is waiting — update the app | toast | toast |  |
 | `lut_test_no_preview` | No live view — the colour mixer test needs the camera | toast | toast |  |
+| `dev_chart` | Colour chart shots | Developer menu row | menu title | The app photographs a printed or on-screen colour chart (a grid of colour patches) nine times. |
+| `dev_chart_detail` | Nine test photos of a colour chart, by itself — MENU stops | Developer menu detail | menu detail | MENU = key. |
+| `chart_intro` | Fill the frame with the chart, camera on a tripod, manual focus slightly blurred. Set mode M, a fixed ISO and a shutter speed at which no white is blown out. The app takes %1$d photos by itself, in about two minutes. MENU stops and puts the colours back. | Question before the run | strip at the bottom of live view; ≤ 1/3 of the screen high | %1$d number of photos. 'Mode M' = the dial's manual exposure. MENU = key. |
+| `chart_unfit` | Set mode M, a fixed ISO and single shooting first (now: %1$s) | toast, instead of starting | toast | %1$s what is wrong now, in English (mode program-auto, ISO AUTO). |
+| `chart_failed` | Chart shots stopped: %1$s  ·  %2$d of %3$d photos taken | toast | toast | %1$s reason, in English; %2$d photos taken, %3$d wanted. |
+| `chart_done` | Chart shots done, the camera's colours are back. Photos listed in %1$s | toast (end of the run) | toast | %1$s file path (RECIPLAB/CHART.TXT). 'Colours' = the camera's own colour rendering. |
+| `chart_restoring` | Putting the camera's colours back — keep it on | toast (stays up a moment after the run) | toast | 'keep it on' = do not switch the camera off. |
+| `chart_restored` | A chart run was cut short: the camera's colours are back now | toast, on opening the app | toast | The app or camera stopped in the middle of the run last time. |
+| `chart_not_restored` | Test colours may still be in the camera. Open Recipe Lab again before taking photos | toast | toast | A warning: photos would come out with wrong colours. |
+| `chart_newer` | %1$s is from a newer Recipe Lab — update the app | toast | toast | %1$s file name (CHART.TXT). |
 | `lut_look_newer` | The stored colour look is from a newer Recipe Lab — update the app | toast on opening | toast | The colour mixer, grading and LUT values kept on the memory card were written by a newer version of this app. |
 | `button_yes` | Yes | Answer to a colour mixer test question | pill |  |
 | `button_no` | No | Answer to a colour mixer test question | pill |  |

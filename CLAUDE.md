@@ -74,7 +74,7 @@ Closes #123
 - `./tools/test.sh` runs the unit tests: the `test` CI job, also run by `dev-build` and `create-release`; JDK 17 only, no SDK. Logic that needs no camera
   goes in `Params.java`, `Recipes.java`, `Favorites.java`, `DevTools.java`, `Keys.java`, `KeyProbe.java`, `Lang.java`,
   `CustomRecipes.java`, `CardLog.java`, `RecipeFormats.java` (and its `RecipeFormat*` versions), `Library.java`, `NameEntry.java`,
-  `Dcf.java`, `TextFit.java`, `LutModel.java`, `LutMix.java`, `LutGrade.java`, `LutLook.java`, `LutPage.java` (or another class `tools/test.sh` lists) **with a test**, never into `MainActivity`. All of them are compiled there **without** `android.jar`, so an `android.*` import
+  `Dcf.java`, `TextFit.java`, `LutModel.java`, `LutMix.java`, `LutGrade.java`, `LutLook.java`, `LutPage.java`, `LutChart.java` (or another class `tools/test.sh` lists) **with a test**, never into `MainActivity`. All of them are compiled there **without** `android.jar`, so an `android.*` import
   in any of them breaks the job.
 - **Every word on screen goes through `Lang`** (`Lang.t` with a key in `TextEn`, or `Lang.label` for names whose English
   is canonical data). A new or changed string needs every language's table too (context for each key in

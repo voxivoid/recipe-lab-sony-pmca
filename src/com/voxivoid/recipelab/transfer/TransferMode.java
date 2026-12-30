@@ -158,8 +158,11 @@ public final class TransferMode {
         return i;
     }
 
+    /** The camera's auto power-off, off while something runs with no key pressed; asked for again once a minute at most. */
+    public static void autoPowerOff(Context c, boolean enable) { c.sendBroadcast(apoIntent(enable)); }
+
     private void setAutoPowerOff(boolean enable) {
-        try { activity.sendBroadcast(apoIntent(enable)); } catch (Throwable t) { logger.error("apo", t); }
+        try { autoPowerOff(activity, enable); } catch (Throwable t) { logger.error("apo", t); }
         lastApoMs = now();
     }
 

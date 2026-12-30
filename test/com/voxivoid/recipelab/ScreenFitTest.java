@@ -66,6 +66,7 @@ class ScreenFitTest {
         "report_saved", "report_failed", "report_need_card", "dev_no_preview", "dev_progress", "dev_done", "dev_stopped_none",
         "dev_stopped", "dev_shoot_failed", "favorite_empty_hint", "custom_empty_hint",
         "qr_share_mixer", "lut_test_working", "lut_test_stopped", "lut_test_newer", "lut_look_newer", "lut_test_no_preview",
+        "chart_unfit", "chart_failed", "chart_done", "chart_restoring", "chart_restored", "chart_not_restored", "chart_newer",
     };
     /** appended to a toast: measured inside the message they end */
     private static final String[] TOAST_PARTS = { "unlock_hint", "lock_report_unreadable", "custom_bad_value", "custom_twice",
@@ -101,6 +102,11 @@ class ScreenFitTest {
         ARGS.put("report_saved", new Object[] { "RECIPLAB/LOGS/REPORT.TXT" });
         ARGS.put("report_failed", new Object[] { "EIO" });
         ARGS.put("dev_progress", new Object[] { 12, 76, "Kodak Portra 400" });
+        ARGS.put("chart_intro", new Object[] { 9 });
+        ARGS.put("chart_unfit", new Object[] { "mode P, ISO AUTO, drive continuous, Adobe RGB" });
+        ARGS.put("chart_failed", new Object[] { "live view did not take the table", 3, 9 });
+        ARGS.put("chart_done", new Object[] { "RECIPLAB/CHART.TXT" });
+        ARGS.put("chart_newer", new Object[] { "CHART.TXT" });
         ARGS.put("dev_done", new Object[] { 76, 76, "samples.txt" });
         ARGS.put("dev_stopped", new Object[] { 12, 76, "samples.txt" });
         ARGS.put("dev_shoot_failed", new Object[] { 12, "busy", 11, "samples.txt" });
@@ -255,6 +261,7 @@ class ScreenFitTest {
         "transfer_phone_joined", "transfer_phone_left", "transfer_totals", "transfer_totals_active", "action_stop",
         "dev_lut_test", "dev_lut_test_detail", "lut_test_title", "lut_test_intro", "lut_test_ask_changed", "lut_test_ask_back", "lut_test_slept",
         "lut_test_again", "lut_test_power", "lut_test_ask_power", "lut_test_power_restore", "lut_test_failed", "lut_test_done",
+        "dev_chart", "dev_chart_detail", "chart_intro",
         "lut_test_start", "lut_test_stop", "button_yes", "button_no", "button_ok",
         "action_color", "action_range", "action_setting", "action_default", "lut_unseen",
         "lut_red", "lut_orange", "lut_yellow", "lut_green", "lut_aqua", "lut_blue", "lut_purple", "lut_magenta", "lut_tone",
@@ -583,6 +590,11 @@ class ScreenFitTest {
                 }
         } });
         verdict("colour mixer test");
+    }
+
+    @Test void theColourChartQuestionFitsItsStrip() {
+        eachLanguage(new Runnable() { public void run() { compactPrompt(LutChart.title(), LutChart.body(), LutChart.options()); } });
+        verdict("colour chart shots");
     }
 
     /** PromptView.onMeasure and onDraw with setCompact, measured */

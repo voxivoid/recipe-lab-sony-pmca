@@ -83,7 +83,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /**
      * the questions the prompt asks: quality change, reset, discard a recipe's edits, a custom recipe's options, delete it
      */
-    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_LUT = 7;
+    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_LUT = 7, P_CHART = 8;
     private Runnable afterDiscard;                               // what the discard question goes on to do when answered Discard
     // the name editor, and what its OK does: keep a recipe's edits as a copy and store it, keep the camera's settings, rename
     private KeyboardView keyboard;
@@ -134,6 +134,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private IspProfiles.Look ispStored;                         // the look of the recipe last stored: the profile rows' "cur", applied again on every start
     private IspProfiles.Look ispLive;                           // what the image processor holds, as far as the app knows
     private boolean ispKnown, ispRunning, ispQueued;            // ispLive is known · the helper is running · the rows changed meanwhile
+    private boolean ispFailed;                                  // the last run of the helper did not do what it was asked
     private IspProfiles.Look ispRunningLook;                    // the look the running helper applies
     private int ispPolls, ispResends;
     private String ispCmd;                                      // the running helper's command line, sent again when the shell dropped it
@@ -160,6 +161,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable lutTestPoll = new Runnable() { public void run() { lutTestCheck(); } };
     private final Runnable lutTestRetry = new Runnable() { public void run() { lutTestRun(); } };
     private final Runnable lutPoll = new Runnable() { public void run() { lutCheck(); } };
+    /** the colour chart shots (developer menu) while they run, else null: they own the LUT meanwhile */
+    private LutChart chart;
+    /** a test table that may still be in the camera, there from before the first load until a lutmix has answered OK */
+    private final LutChart.Leftover chartLeft = new LutChart.Leftover();
+    private boolean chartBusy;                                  // its helper command is running
+    private int chartPolls, chartResends, chartPhotoPolls;
+    private String chartCmd, chartMsg;                          // the running command · the run's last word, said once the colours are back
+    private int[] chartEdit; private LutLook.Cube chartCube;    // the staged look the run covers, back when it ends
+    private java.util.Set<String> chartBefore; private long chartPhotoLength;
+    private String chartFlat;                                   // the camera's parameters at the last shot, for the list
+    private final Runnable chartNext = new Runnable() { public void run() { chartStep(); } };
+    private final Runnable chartPoll = new Runnable() { public void run() { chartCheck(); } };
+    private final Runnable chartFire = new Runnable() { public void run() { chartShoot(); } };
+    private final Runnable chartPhoto = new Runnable() { public void run() { chartFindPhoto(); } };
+    private final Runnable chartUndo = new Runnable() { public void run() { if (chartLeft.there && chart == null) { resumePreview(); lutForce = true; lutSync(true); } } };
     // the pages over live view that edit the 3D LUT's rows (LutPage), opened from the MIXER and GRADE chips; each keeps its place while the app is open
     private final LutPage[] lutPages = new LutPage[LutPage.KINDS];
     private LutPage page;                                       // the one that is open, else null
@@ -532,6 +548,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             previewOk = true;
         } catch (Throwable t) { previewOk = false; previewErr = String.valueOf(t); logPreview("camera did not open: " + previewErr); }
         logOpen();
+        findChartMark();
         showRecipe();                                          // with the edits last applied, when the camera still holds them
         applyPreview(); render();
         if (!prefs.getBoolean("keysNoticeSeen", false)) {               // the keys moved in this build (issue #18): say so once
@@ -539,6 +556,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             prefs.edit().putBoolean("keysNoticeSeen", true).commit();
         }
         if (Params.asksPictureProfileOff(cur)) openPrompt(P_PP, Params.PP_DEFAULT);   // every time: no recipe shows while it runs (#90)
+        if (chartLeft.there) lutSync(true);                      // also with no camera to preview on: the table is in its memory either way
         resumeLutTest();                                         // a colour mixer test waiting for a cold start picks up here
     }
 
@@ -826,7 +844,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void renderPrompt() {
         Recipes.Recipe r = library.get(recipe);
-        placePrompt(promptKind == P_LUT);
+        placePrompt(promptKind == P_LUT || promptKind == P_CHART);
         switch (promptKind) {
             case P_RESET: prompt.set(DevTools.resetTitle(), DevTools.resetBody(), DevTools.resetOptions(), promptSel, null); break;
             case P_DISCARD: prompt.set(CustomRecipes.discardTitle(Recipes.displayName(r)), CustomRecipes.discardBody(), CustomRecipes.discardOptions(), promptSel, null); break;
@@ -834,6 +852,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_DELETE: prompt.set(CustomRecipes.deleteTitle(r.name), CustomRecipes.deleteBody(library.entry(recipe).file), CustomRecipes.deleteOptions(), promptSel, null); break;
             case P_PP: { String[] q = Params.pictureProfilePrompt(); prompt.set(q[0], q[1], Params.pictureProfileOptions(), promptSel, null); break; }
             case P_ADD: prompt.set(Lang.t("qr_add_title", scanName), scanFound.summary(), CustomRecipes.addOptions(), promptSel, null); break;
+            case P_CHART: prompt.set(LutChart.title(), LutChart.body(), LutChart.options(), promptSel, null); break;
             case P_LUT: if (lutTest != null) prompt.set(LutTest.title(), lutTest.body(CardLog.DIR + "/" + CardLog.REPORT), lutTest.options(), promptSel, null); break;
             default: {
                 String[] q = Params.qualityPrompt(cur, edit);
@@ -894,6 +913,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 return;
             case P_DELETE: if (promptSel == 0) deleteCustom(); return;
             case P_LUT: lutTestAnswer(promptSel); return;
+            case P_CHART: if (promptSel == 0) runChart(); return;
             case P_PP: if (promptSel == Params.PP_OFF) turnPictureProfileOff(); else showToast(Lang.t("status_pp_kept"), 3000); return;
             default: if (promptSel == 0) writeAll(true); else showToast(Lang.t("status_not_picked"), 2000);   // cancel: recipe stays previewed only
         }
@@ -1075,6 +1095,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case DevTools.ROW_SETTLE: stepMenuValue(+1); break;
             case DevTools.ROW_KEYS: closeMenu(); startLogger(); break;
             case DevTools.ROW_LUT_TEST: closeMenu(); startLutTest(); break;
+            case DevTools.ROW_CHART: closeMenu(); startChart(); break;
         }
     }
 
@@ -1162,7 +1183,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         IspProfiles.Look want = Params.look(edit);
         if (ispKnown && same(want, ispLive)) return;
         if (!now) { handler.postDelayed(ispApplySoon, ISP_SETTLE_MS); return; }
-        if (ispRunning || lutRunning || probeCmd != null) { ispQueued = true; return; }   // the shell runs one command at a time
+        if (ispRunning || lutRunning || probeCmd != null || chartBusy) { ispQueued = true; return; }   // the shell runs one command at a time
         ispApply(want);
     }
 
@@ -1171,6 +1192,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File dir = ispDir(), log = new File(dir, "log");
         String helper = getApplicationInfo().nativeLibraryDir + "/librlisp.so";
         String cmd = IspProfiles.command(helper, l == null ? "off" : "apply", dir.getPath());
+        ispFailed = false;
         ispLive = l; ispKnown = true;                            // also when it fails: not tried again until the rows change
         String[] no = IspBodies.refusal(ispModel, ispFw);
         if (no != null) {                                        // this body or firmware has no row: the helper is not run
@@ -1205,6 +1227,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             log.delete();
             NativeShell.exec(cmd);
         } catch (Throwable t) {
+            ispFailed = true;
             log(CardLog.FAIL, "isp: " + t);
             showToast(Lang.t("isp_error", String.valueOf(t.getMessage())), 0);
             return;
@@ -1226,6 +1249,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (IspProfiles.keepWaiting(text, ispPolls)) { handler.postDelayed(ispPoll, ISP_POLL_MS); return; }
         ispRunning = false;
+        ispFailed = r != IspProfiles.R_OK && r != IspProfiles.R_OFF;
         log(r == IspProfiles.R_OK || r == IspProfiles.R_OFF ? CardLog.INFO : CardLog.FAIL,
                 "isp " + (ispRunningLook == null ? "off" : ispRunningLook.toString()) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         String msg = null;
@@ -1256,11 +1280,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** brings the LUT to the staged look, like ispSync does for the profile; {@code now} false waits for the steps to stop */
     private void lutSync(boolean now) {
         handler.removeCallbacks(lutApplySoon);
-        if (lutTest != null) return;                             // the test owns the LUT until it ends, which syncs again
+        if (lutTest != null || chart != null) return;            // they own the LUT until they end, which syncs again
         LutLook want = Params.lut(edit, editCube), have = lutLive != null ? lutLive : LutLook.NONE;
         if (!lutForce && want.equals(have)) { lutUnseen = false; return; }
         if (!now) { handler.postDelayed(lutApplySoon, LUT_SETTLE_MS); return; }
-        if (lutRunning || ispRunning || probeCmd != null || lutTestBusy) { lutQueued = true; return; }   // the shell runs one command at a time
+        if (lutRunning || ispRunning || probeCmd != null || lutTestBusy || chartBusy) { lutQueued = true; return; }   // the shell runs one command at a time
         lutApply(want);
     }
 
@@ -1303,7 +1327,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutUnseen = "LUT NOTRIGGER".equals(line);
         if (page != null) render();
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
-        if (r != IspProfiles.R_OK) {
+        if (chartLeft.there && chart == null) {
+            lutLive = chartAnswered(chartLeft.answer(text)) ? lutRunningLook : lutBefore;
+        } else if (r != IspProfiles.R_OK) {
             lutLive = lutBefore;                                 // the picture did not take it: tried again at the next step
             if (lutRunningLook.neutral() && line != null && line.startsWith("LUT REFUSE")) lutLive = lutRunningLook;   // Reset on a body the mixer never touched: nothing to undo
             else if (!"LUT NOTRIGGER".equals(line)) {             // that one: live view not running, or a body that shows it after a power cycle
@@ -1312,6 +1338,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
         }
         if (lutQueued) { lutQueued = false; lutSync(true); }
+        if (ispQueued) { ispQueued = false; ispSync(true); }     // the profile waited for the shell
     }
 
     /**
@@ -1320,6 +1347,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void lutRestore() {
         handler.removeCallbacks(lutApplySoon); handler.removeCallbacks(lutPoll); lutQueued = false;
+        if (chartLeft.there) { chartRestore(); return; }
         if (lutTest != null) return;                             // the test's mix stays: a cold start may be its next step
         if (lutRunning) lutWait();
         lutRunning = false;
@@ -1493,6 +1521,226 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         render();
     }
 
+    // ------------------------------------------------------------ colour chart shots (developer menu): LutChart decides, this runs it
+    private File chartMarkFile() { return new File(lutDir(), LutChart.MARK); }
+
+    /** an opening: a run that never got to put the look back (a crash, the battery out) left its mark on the card */
+    private void findChartMark() {
+        String s = null;
+        handler.removeCallbacks(chartUndo);
+        try { s = readSmall(chartMarkFile()); } catch (Throwable t) {}
+        if (!LutChart.ours(s, ispModel)) return;
+        log(CardLog.CHART, "a test table may still be in the camera: putting the look back");
+        chartLeft.begin(); chartMsg = null;
+        lutLive = LutLook.NONE; lutForce = true;                 // whatever is in there, the stored look goes over it
+    }
+
+    private String flatParams() { try { return camera == null ? null : camera.getParameters().flatten(); } catch (Throwable t) { return null; } }
+
+    /** what stops the run before it starts, said on screen; false when nothing does */
+    private boolean chartRefused() {
+        if (chartLeft.there) { showToast(Lang.t("chart_restoring"), 0); chartLeft.tries = 0; lutForce = true; lutSync(true); return true; }   // the last run's table first
+        String why = camera == null || !previewOk ? "no live view" : cardRoot() == null ? "no memory card" : CardGuard.blocked() ? "this card takes no new files"
+                : Params.asksPictureProfileOff(cur) ? "a Picture Profile is on in the camera's menu" : null;
+        if (why != null) { showToast(LutChart.failed(why, 0), 0); return true; }
+        String old = null;
+        try { old = readSmall(new File(CardLog.reportDir(cardRoot()), LutChart.FILE)); } catch (Throwable t) {}
+        if (old != null && LutChart.format(old) > LutChart.FORMAT) { showToast(Lang.t("chart_newer", LutChart.FILE), 6000); return true; }   // left alone
+        String unfit = LutChart.unfit(flatParams());
+        if (unfit != null) { showToast(Lang.t("chart_unfit", unfit), 0); return true; }
+        return false;
+    }
+
+    private void startChart() { if (!running && lutTest == null && !chartRefused()) openPrompt(P_CHART, 0); }
+
+    private void runChart() {
+        if (chartRefused()) return;                              // the dial may have moved under the question
+        try {
+            File f = chartMarkFile();
+            f.getParentFile().mkdirs();
+            CardGuard.ensure(f);
+            FileOutputStream o = new FileOutputStream(f);
+            try { o.write(LutChart.mark(ispModel).getBytes("US-ASCII")); o.getFD().sync(); } finally { o.close(); }
+        } catch (Throwable t) { chartMarkFile().delete(); showToast(LutChart.failed(String.valueOf(t.getMessage()), 0), 0); return; }
+        chart = new LutChart(); chartLeft.begin(); running = true;
+        chartEdit = edit.clone(); chartCube = editCube; chartFlat = null;
+        LutChart.neutral(edit); editCube = null;
+        log(CardLog.CHART, "start  ·  " + IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' ') + "  ·  settle " + settleMs() + " ms");
+        applyPreview(); render();
+        if (!previewOk) chart.stop("the camera refused the settings: " + previewErr);
+        else try {
+            Map<String, String> wanted = Params.preview(edit), got = new java.util.HashMap<String, String>();
+            Camera.Parameters p = camera.getParameters();
+            for (String k : wanted.keySet()) got.put(k, p.get(k));
+            String bad = LutChart.notKept(wanted, got);
+            if (bad != null) chart.stop("the camera kept " + bad);
+        } catch (Throwable t) { chart.stop(String.valueOf(t)); }
+        ispSync(true);                                           // the picture profile out, now rather than in a moment
+        chartStep();
+    }
+
+    /** the run's next move: a helper command, the shutter after the settle delay, or the end */
+    private void chartStep() {
+        handler.removeCallbacks(chartNext);
+        if (chart == null) return;
+        if (chart.step == LutChart.END) { endChart(false); return; }
+        if (ispQueued && !ispRunning && !lutRunning && probeCmd == null) { ispQueued = false; ispSync(true); }
+        if (ispRunning || lutRunning || probeCmd != null) { handler.postDelayed(chartNext, 300); return; }   // one command at a time
+        if (ispFailed) { chart.stop("the picture profile did not go off"); endChart(false); return; }
+        showToast(chart.progress(), 0);
+        if (chart.step == LutChart.SHOOT) { handler.postDelayed(chartFire, settleMs()); return; }
+        if (chart.tries > 0) resumePreview();
+        File dir = lutDir(), log = new File(dir, "log");
+        String cmd = IspProfiles.command(getApplicationInfo().nativeLibraryDir + "/librlisp.so", chart.op(), dir.getPath());
+        try {
+            if (cmd == null) throw new IllegalStateException("command too long");
+            if (chart.arg() != null) cmd += " " + chart.arg();
+            if (!chartMarkFile().exists()) throw new IllegalStateException("the card lost " + LutChart.MARK);   // no table without the way back
+            writeBody(dir);
+            boolean clear = chart.step == LutChart.CLEAR;
+            File table = new File(dir, clear ? "lut.bin" : LutChart.TABLE_FILE);
+            CardGuard.ensure(table);
+            FileOutputStream o = new FileOutputStream(table);
+            try { o.write(clear ? LutLook.NONE.delta() : LutChart.table(chart.shot)); } finally { o.close(); }
+            log.delete();
+            NativeShell.exec(cmd);
+        } catch (Throwable t) { chart.stop(String.valueOf(t.getMessage())); endChart(false); return; }
+        chartBusy = true; chartPolls = 0; chartResends = 0; chartCmd = cmd;
+        handler.postDelayed(chartPoll, ISP_POLL_MS);
+    }
+
+    /** the helper's log: its answer, another look a little later, or the command again when the shell dropped it */
+    private void chartCheck() {
+        String text = null;
+        try { text = readSmall(new File(lutDir(), "log")); } catch (Throwable t) {}
+        ++chartPolls;
+        if (IspProfiles.resend(text, chartPolls, chartResends) && chart != null) {   // after a stop, never again
+            chartResends++; chartPolls = 0;
+            try { NativeShell.exec(chartCmd); } catch (Throwable t) {}
+            handler.postDelayed(chartPoll, ISP_POLL_MS); return;
+        }
+        if (IspProfiles.keepWaiting(text, chartPolls)) { handler.postDelayed(chartPoll, ISP_POLL_MS); return; }
+        chartBusy = false;
+        if (chart == null) { lutQueued = false; lutForce = true; lutSync(true); return; }   // stopped meanwhile: the way back was waiting for the shell
+        log(CardLog.CHART, (chart.step == LutChart.CLEAR ? "clear" : LutChart.SHOTS[chart.shot]) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
+        chart.answer(text);
+        if (chart.step == LutChart.END) endChart(false);
+        else handler.postDelayed(chartNext, chart.tries > 0 ? LutChart.RETRY_MS : 0);
+    }
+
+    private void chartShoot() {
+        if (chart == null || chart.step != LutChart.SHOOT) return;
+        chartFlat = flatParams();
+        String unfit = LutChart.unfit(chartFlat);                // the dial still turns while the keys are held off
+        if (unfit != null) { chart.stop(unfit); endChart(false); return; }
+        try { TransferMode.autoPowerOff(this, false); } catch (Throwable t) {}   // nobody presses a key for minutes
+        chartBefore = photos(new File(cardRoot(), "DCIM"));
+        try { shoot("chart " + (chart.shot + 1) + ", " + LutChart.SHOTS[chart.shot]); }
+        catch (Throwable t) { chart.stop("shutter: " + t.getMessage()); endChart(false); return; }
+        chartPhotoPolls = 0; chartPhotoLength = -1;
+        handler.postDelayed(chartPhoto, DevTools.SHUTTER_MS);
+    }
+
+    /** the photo the shutter took, once its file has stopped growing; then the next table */
+    private void chartFindPhoto() {
+        if (chart == null || chart.step != LutChart.SHOOT) return;
+        if (chartPhotoPolls == 0) cancelCapture();               // the shutter key's release
+        List<String> added = QrScan.added(chartBefore, photos(new File(cardRoot(), "DCIM")));
+        long length = 0;
+        for (String p : added) length += new File(p).length();
+        if ((length <= 0 || length != chartPhotoLength) && ++chartPhotoPolls < SCAN_POLLS) {
+            chartPhotoLength = length; handler.postDelayed(chartPhoto, SCAN_POLL_MS); return;
+        }
+        chart.photo(added, String.valueOf(cardRoot()));
+        writeChart();
+        if (chart.step == LutChart.END) { endChart(false); return; }
+        resumePreview();
+        handler.postDelayed(chartNext, LutChart.RETRY_MS);       // the camera rebuilds nothing right after a capture
+    }
+
+    /** CHART.TXT, after every photo: which file is which table's */
+    private boolean writeChart() {
+        try {
+            CardLog.replace(CardLog.reportDir(cardRoot()), LutChart.FILE,
+                    chart.manifest(CardLog.now(), versionName(), ispModel, ispFw, settleMs(), chartFlat));
+            return true;
+        } catch (Throwable t) { log(CardLog.FAIL, LutChart.FILE + ": " + t); chart.stop(LutChart.FILE + ": " + t.getMessage()); return false; }
+    }
+
+    /**
+     * The only way out of a run, however it ends: the staged look back, and the LUT brought to it over the test table.
+     * {@code leaving}: from onPause, whose lutRestore does the LUT and waits for it.
+     */
+    private void endChart(boolean leaving) {
+        LutChart c = chart;
+        boolean listed = c.shot == 0 || writeChart();
+        chart = null; running = false;
+        handler.removeCallbacks(chartNext); handler.removeCallbacks(chartFire); handler.removeCallbacks(chartPhoto);
+        cancelCapture(); resumePreview();
+        new File(lutDir(), LutChart.TABLE_FILE).delete();        // a load the shell gets to late finds nothing to load
+        log(CardLog.CHART, "ended  ·  " + c.shot + " photos" + (c.error == null ? "" : "  ·  " + c.error));
+        try { TransferMode.autoPowerOff(this, true); } catch (Throwable t) {}
+        System.arraycopy(chartEdit, 0, edit, 0, N); editCube = chartCube;
+        chartLeft.begin(); chartMsg = listed ? c.ending() : LutChart.failed(LutChart.FILE + " could not be written", c.shot);
+        lutLive = LutLook.NONE; lutForce = true;
+        applyPreview();
+        if (leaving) return;
+        showToast(Lang.t("chart_restoring"), 0);
+        lutSync(true);
+        render();
+    }
+
+    /** what an answer means for a leftover test table: gone (true), tried again in a moment, or said on screen that it stays */
+    private boolean chartAnswered(int answer) {
+        if (answer == LutChart.Leftover.GONE) {
+            if (!chartMarkFile().delete() && chartMarkFile().exists()) log(CardLog.FAIL, LutChart.MARK + " could not be deleted");
+            log(CardLog.CHART, "the look is back, no test table left");
+            showToast(chartMsg != null ? chartMsg : Lang.t("chart_restored"), chartMsg != null ? 0 : 6000);
+            chartMsg = null;
+            return true;
+        }
+        lutForce = true;                                         // the next change tries too, and so does the next opening
+        if (answer == LutChart.Leftover.AGAIN) handler.postDelayed(chartUndo, LutChart.RETRY_MS);
+        else showToast(Lang.t("chart_not_restored"), 0);
+        return false;
+    }
+
+    /** how long leaving the app waits for the look to be back over a test table: normally well under a second */
+    private static final int CHART_LEAVE_MS = 6000;
+
+    /** Leaving the app with a test table in the camera: the stored look over it, waited for here. Unconfirmed, the mark stays for the next opening */
+    private void chartRestore() {
+        handler.removeCallbacks(chartUndo); handler.removeCallbacks(chartPoll);
+        long until = SystemClock.uptimeMillis() + CHART_LEAVE_MS;
+        if (chartBusy || lutRunning) chartWait(null, until);     // the shell drops a command sent while another runs
+        chartBusy = false; lutRunning = false;
+        while (chartLeft.there && SystemClock.uptimeMillis() < until) {
+            lutApply(lutStored != null ? lutStored : LutLook.NONE);
+            handler.removeCallbacks(lutPoll);
+            if (!lutRunning) break;
+            String text = chartWait(lutCmd, until);
+            lutRunning = false;
+            log(CardLog.CHART, "on leaving: " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
+            if (chartLeft.answer(text) != LutChart.Leftover.GONE) { lutLive = LutLook.NONE; continue; }
+            if (!chartMarkFile().delete() && chartMarkFile().exists()) log(CardLog.FAIL, LutChart.MARK + " could not be deleted");
+        }
+        chartMsg = null;
+    }
+
+    /** the running helper's log once it has answered, or as it is at {@code until}; a command that never started ({@code cmd}, null: do not) is sent again each second */
+    private String chartWait(String cmd, long until) {
+        String text = null;
+        for (int i = 1; SystemClock.uptimeMillis() < until; i++) {
+            try { Thread.sleep(100); } catch (InterruptedException e) { break; }
+            try { text = readSmall(new File(lutDir(), "log")); } catch (Throwable t) {}
+            if (IspProfiles.resultLine(text) != null) break;
+            if (text != null || i % 10 != 0) continue;
+            if (cmd == null) break;                              // dropped by the shell, and not wanted any more
+            try { NativeShell.exec(cmd); } catch (Throwable t) {}
+        }
+        return text;
+    }
+
     /** the helper's body file in {@code dir}: which model and firmware this is, so it picks its row of bodies.h */
     private void writeBody(File dir) throws java.io.IOException {
         FileOutputStream o = new FileOutputStream(new File(dir, "body"));
@@ -1517,7 +1765,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private boolean startProbe() {
         File dir = probeDir();
-        if (dir == null || ispRunning) return false;             // the shell runs one command at a time
+        if (dir == null || ispRunning || chartBusy) return false;   // the shell runs one command at a time
         String cmd = IspProfiles.command(getApplicationInfo().nativeLibraryDir + "/librlisp.so", "probe", dir.getPath());
         if (cmd == null) return false;
         try {
@@ -1708,6 +1956,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** MENU during the run, or the camera going away under it */
     private void stopRun(boolean tell) {
         if (!running) return;
+        if (chart != null) { chart.stop("MENU"); endChart(!tell); return; }
         endRun(tell ? DevTools.stoppedMessage(runFrame, Recipes.ALL.length) : null);
     }
 
