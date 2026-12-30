@@ -14,6 +14,11 @@ final class LutGrade {
     static final int SHADOWS = 0, MIDTONES = 1, HIGHLIGHTS = 2, GLOBAL = 3;
     static final int BLENDING = RANGES * PER_RANGE, BALANCE = BLENDING + 1, COUNT = BALANCE + 1;
     static final int HUES = 360, BLENDING_DEFAULT = 50;
+    /**
+     * Where the shadows end and the highlights begin, as a share of white: between the table's levels (every quarter), since
+     * a border on a level is half in at any width and blending would change nothing there
+     */
+    static final double LOW = 0.375, HIGH = 0.625;
     /** what a full luminance is worth in Y, and a full saturation in Cb/Cr (an entry of the table can tint a grey by 23) */
     static final double LUM_REACH = 48, SAT_REACH = 20;
 
@@ -67,8 +72,8 @@ final class LutGrade {
 
     LutGrade(int[] grade) {
         double shift = 0.15 * grade[BALANCE] / 100;
-        width = 0.04 + 0.24 * (grade[BLENDING] / 100.0);
-        low = 0.25 - shift; high = 0.75 - shift;
+        width = 0.125 + 0.25 * (grade[BLENDING] / 100.0);   // from the border to the next level, up
+        low = LOW - shift; high = HIGH - shift;
         for (int r = 0; r < RANGES; r++) {
             double a = Math.toRadians(LutModel.hueAngle(grade[index(r, HUE)])), s = grade[index(r, SAT)] / 100.0 * SAT_REACH;
             lum[r] = grade[index(r, LUM)] / 100.0 * LUM_REACH;

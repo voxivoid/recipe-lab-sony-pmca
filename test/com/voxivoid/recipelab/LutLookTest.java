@@ -147,27 +147,41 @@ class LutLookTest {
     }
 
     @Test void eachRangeLiftsItsOwnLumas() {
-        assertArrayEquals(new int[] { 48, 24, 0, 0, 0 }, luma(graded(grade(LutGrade.SHADOWS, 0, 0, 100))));
-        assertArrayEquals(new int[] { 0, 24, 48, 24, 0 }, luma(graded(grade(LutGrade.MIDTONES, 0, 0, 100))));
-        assertArrayEquals(new int[] { 0, 0, 0, 24, 48 }, luma(graded(grade(LutGrade.HIGHLIGHTS, 0, 0, 100))));
+        assertArrayEquals(new int[] { 48, 41, 8, 0, 0 }, luma(graded(grade(LutGrade.SHADOWS, 0, 0, 100))));
+        assertArrayEquals(new int[] { 0, 8, 33, 8, 0 }, luma(graded(grade(LutGrade.MIDTONES, 0, 0, 100))));
+        assertArrayEquals(new int[] { 0, 0, 8, 41, 48 }, luma(graded(grade(LutGrade.HIGHLIGHTS, 0, 0, 100))));
         assertArrayEquals(new int[] { 48, 48, 48, 48, 48 }, luma(graded(grade(LutGrade.GLOBAL, 0, 0, 100))));
         assertArrayEquals(new int[] { -24, -24, -24, -24, -24 }, luma(graded(grade(LutGrade.GLOBAL, 0, 0, -50))));
         byte[] d = graded(grade(LutGrade.GLOBAL, 0, 0, 100));
         for (int n = 0; n < LutModel.PLANE; n++) { assertEquals(48, d[n]); assertEquals(0, d[CB + n]); assertEquals(0, d[CR + n]); }
     }
 
+    @Test void blendingCountsWithTheBalanceLeftAlone() {
+        for (int r = LutGrade.SHADOWS; r <= LutGrade.HIGHLIGHTS; r++) {
+            int[] g = grade(r, 0, 0, 100);
+            g[LutGrade.BLENDING] = 0;
+            int[] hard = luma(graded(g));
+            g[LutGrade.BLENDING] = LutGrade.BLENDING_DEFAULT;
+            int[] half = luma(graded(g));
+            g[LutGrade.BLENDING] = 100;
+            int[] soft = luma(graded(g));
+            assertFalse(java.util.Arrays.equals(hard, half), "range " + r);
+            assertFalse(java.util.Arrays.equals(half, soft), "range " + r);
+        }
+    }
+
     @Test void blendingWidensTheBordersAndBalanceMovesThem() {
         int[] g = grade(LutGrade.MIDTONES, 0, 0, 100);
         g[LutGrade.BLENDING] = 100;
-        assertArrayEquals(new int[] { 0, 24, 47, 24, 0 }, luma(graded(g)));
+        assertArrayEquals(new int[] { 0, 12, 23, 12, 0 }, luma(graded(g)));
         g = grade(LutGrade.HIGHLIGHTS, 0, 0, 100);
         g[LutGrade.BALANCE] = 100;                               // toward the highlights: they start lower
-        assertArrayEquals(new int[] { 0, 0, 4, 48, 48 }, luma(graded(g)));
+        assertArrayEquals(new int[] { 0, 0, 28, 48, 48 }, luma(graded(g)));
         g = grade(LutGrade.SHADOWS, 0, 0, 100);
         g[LutGrade.BALANCE] = -100;
-        assertArrayEquals(new int[] { 48, 48, 4, 0, 0 }, luma(graded(g)));
+        assertArrayEquals(new int[] { 48, 48, 28, 0, 0 }, luma(graded(g)));
         g[LutGrade.BLENDING] = 0;
-        assertArrayEquals(new int[] { 48, 48, 0, 0, 0 }, luma(graded(g)));
+        assertArrayEquals(new int[] { 48, 48, 31, 0, 0 }, luma(graded(g)));
     }
 
     /** how far a table moves the colour of a node: Y, Cb and Cr in the picture */
@@ -193,9 +207,9 @@ class LutLookTest {
         }
         d = graded(grade(LutGrade.GLOBAL, 240, 50, 0));          // blue at half: 10 at 350.8 degrees
         assertMoved(d, node(2, GREY, GREY), 0, 9.87, -1.60);
-        d = graded(grade(LutGrade.SHADOWS, 0, 100, 0));          // half of the shadows reach a quarter
-        assertMoved(d, node(1, GREY, GREY), 0, -2.77, 8.20);
-        assertMoved(d, node(2, GREY, GREY), 0, 0, 0);
+        d = graded(grade(LutGrade.SHADOWS, 0, 100, 0));          // 0.844 of the shadows reach a quarter, 0.156 half
+        assertMoved(d, node(1, GREY, GREY), 0, -4.68, 13.85);
+        assertMoved(d, node(2, GREY, GREY), 0, -1.00, 2.96);
     }
 
     @Test void theStrongestTintOfAGreyFitsInTheTable() {
@@ -247,7 +261,7 @@ class LutLookTest {
     @Test void theGradeWorksOnTheMixersColour() {
         int[] m = new int[LutMix.COUNT]; m[LutMix.BANDS * LutMix.PER_BAND] = 20;   // blacks +60: no longer deep shadow
         byte[] d = new LutLook(m, grade(LutGrade.SHADOWS, 0, 0, -100), null, 100).delta();
-        assertEquals(32, d[node(0, GREY, GREY)], "60, less 48 times the 0.59 of the shadows left at Y 60");
+        assertEquals(18, d[node(0, GREY, GREY)], "60, less 48 times the 0.88 of the shadows left at Y 60");
     }
 
     @Test void everyTableStaysInWhatTheCameraTakes() {
