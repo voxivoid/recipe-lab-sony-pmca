@@ -251,7 +251,7 @@ final class TextTr {
         { "lut_test_ask_back", "Mavi, baştaki haline döndü mü?" },
         { "lut_test_ask_profile", "Canlı önizleme az önce düşük kontrastlı, düz ve soluk bir hale geldi mi? Yanıtından sonra uygulama bir fotoğraf çeker." },
         { "lut_test_ask_profile_back", "Canlı önizleme baştaki gibi yeniden normal mi?" },
-        { "lut_test_photo", "Çekilen iki fotoğrafı da gönderin: karttaki son iki fotoğraf." },
+        { "lut_test_photo", "Çekilen fotoğrafları da gönderin: karttaki son %1$d fotoğraf." },
         { "lut_test_slept", "Kamera yalnızca uyku moduna geçti: pilin çıkarılması gerekiyor." },
         { "lut_test_again", "Kamera kendi renkleriyle açıldı: pil, kamera hâlâ kaydederken çıkarılmış olabilir. Lütfen bir kez daha deneyin." },
         { "lut_test_power", "Burada hiçbir tuşa basmayın. Şimdi soğuk başlatma. 1) Kamerayı kapatın, ekranın kararmasını, ardından 10 saniye daha bekleyin: kamera hâlâ kaydediyor. 2) Pili 10 saniye çıkarıp geri takın. 3) Kamerayı açın, Recipe Lab uygulamasını açın ve yeniden mavi nesneye doğrultun. Bu arada hiçbir ayarı değiştirmeyin." },

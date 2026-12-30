@@ -251,7 +251,7 @@ final class TextMs {
         { "lut_test_ask_back", "Adakah warna biru sudah kembali seperti pada mulanya?" },
         { "lut_test_ask_profile", "Adakah pratonton langsung baru sahaja menjadi rata dan pucat, dengan kontras lemah? Selepas jawapan anda, aplikasi mengambil satu foto." },
         { "lut_test_ask_profile_back", "Adakah pratonton langsung kembali normal, seperti pada mulanya?" },
-        { "lut_test_photo", "Hantar juga dua foto yang diambil: dua yang terakhir dalam kad." },
+        { "lut_test_photo", "Hantar juga foto yang diambil: %1$d yang terakhir dalam kad." },
         { "lut_test_slept", "Kamera hanya tidur: bateri mesti dikeluarkan." },
         { "lut_test_again", "Kamera kembali dengan warnanya sendiri: mungkin bateri dikeluarkan semasa kamera masih menyimpan. Sila buat sekali lagi." },
         { "lut_test_power", "Tiada apa-apa perlu ditekan di sini. Sekarang mula sejuk. 1) Matikan kamera, tunggu skrin gelap, kemudian 10 saat lagi: kamera masih menyimpan. 2) Keluarkan bateri selama 10 saat dan pasang semula. 3) Hidupkan, buka Recipe Lab dan halakan semula ke objek biru. Jangan tukar sebarang tetapan antaranya." },

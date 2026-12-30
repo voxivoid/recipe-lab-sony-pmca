@@ -251,7 +251,7 @@ final class TextVi {
         { "lut_test_ask_back", "Màu xanh đã trở lại như lúc đầu chưa?" },
         { "lut_test_ask_profile", "Live view vừa trở nên phẳng và nhạt màu, tương phản thấp không? Sau khi bạn trả lời, ứng dụng chụp một ảnh." },
         { "lut_test_ask_profile_back", "Live view đã bình thường lại như lúc đầu chưa?" },
-        { "lut_test_photo", "Vui lòng gửi cả hai ảnh đã chụp: hai ảnh cuối cùng trong thẻ." },
+        { "lut_test_photo", "Vui lòng gửi cả các ảnh đã chụp: %1$d ảnh cuối cùng trong thẻ." },
         { "lut_test_slept", "Máy chỉ vừa ngủ: cần tháo pin ra." },
         { "lut_test_again", "Máy đã trở lại màu gốc: có thể pin bị tháo ra khi máy vẫn đang lưu. Vui lòng làm lại một lần nữa." },
         { "lut_test_power", "Không cần bấm gì ở đây. Giờ là khởi động nguội. 1) Tắt máy, chờ màn hình tối rồi đợi thêm 10 giây: máy vẫn đang lưu. 2) Tháo pin ra 10 giây rồi lắp lại. 3) Bật máy, mở Recipe Lab và hướng lại vào vật màu xanh. Không đổi cài đặt nào ở giữa." },

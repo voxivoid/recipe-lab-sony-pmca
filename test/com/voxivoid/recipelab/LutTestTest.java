@@ -319,6 +319,46 @@ class LutTestTest {
         assertEquals(LutTest.DO_FINISH, left.todo());
     }
 
+    @Test void whereLiveViewHasNoLutThePhotoSettlesTheMixer() {
+        LutTest t = profileTest();
+        t.photoMixer = true;
+        t.result("OK"); t.answer(NO); t.shot(true); t.result("STATUS on");
+        assertFalse(t.offCard());
+        t.result("OFF");
+        assertEquals("lutmix", t.op()); assertNull(t.arg());
+        assertTrue(t.offCard()); assertFalse(t.onProfile());
+        assertTrue(t.resends() > IspProfiles.RESENDS);
+        assertArrayEquals(LutTest.blueMix(), t.mix());
+        t.result("LUT NOTRIGGER");
+        assertEquals(LutTest.DO_SHOOT, t.todo());
+        t.shot(true);
+        assertEquals(3, t.photos);
+        assertEquals("lutread", t.op());
+        assertArrayEquals(LutTest.blueMix(), t.mix(), "lutread compares with it");
+        t.result("LUT READ mix");
+        assertEquals("lutmix", t.op()); assertArrayEquals(new int[LutMix.COUNT], t.mix(), "the camera's own table goes back");
+        t.result("LUT NOTRIGGER");
+        assertEquals("ping", t.op()); assertFalse(t.offCard(), "in the card's folder");
+        assertEquals(IspProfiles.RESENDS, t.resends());
+        t.result(null);
+        assertEquals(LutTest.DONE, t.step);
+        assertEquals("", t.error, "a silent card is a finding, not a failed test");
+        assertTrue(t.summary().endsWith("mixer LUT NOTRIGGER  ·  mixer photo taken  ·  after it LUT READ mix  ·  undone LUT NOTRIGGER  ·  helper on the card no answer"), t.summary());
+    }
+
+    @Test void aMixThatDidNotGoInIsStillUndone() {
+        for (String r : new String[] { null, "ERR REF0 readback", "LUT REFUSE base" }) {
+            LutTest t = new LutTest();
+            t.photoMixer = true;
+            t.answer(YES);
+            t.result(r);
+            assertEquals("lutmix", t.op()); assertArrayEquals(new int[LutMix.COUNT], t.mix());
+            t.result("LUT NOTRIGGER"); t.result("PONG uid=0");
+            assertEquals(LutTest.DONE, t.step);
+            assertTrue(t.summary().endsWith("ended: " + (r == null ? "no answer" : r)), t.summary());
+        }
+    }
+
     @Test void withoutAProfileRowTheTestStartsWithTheMixer() {
         LutTest t = new LutTest();
         t.answer(YES);
@@ -339,9 +379,9 @@ class LutTestTest {
     @Test void theOwnerIsAskedForThePhotoOnlyWhenOneWasTaken() {
         LutTest t = new LutTest();
         t.step = LutTest.DONE;
-        assertFalse(t.body("R").contains(Lang.t("lut_test_photo")));
-        t.photo = true;
-        assertTrue(t.body("R").contains(Lang.t("lut_test_photo")));
+        assertFalse(t.body("R").contains("photos"));
+        t.photos = 3;
+        assertTrue(t.body("R").contains(Lang.t("lut_test_photo", 3)));
     }
 
     @Test void everyQuestionHasTextAndOptions() {

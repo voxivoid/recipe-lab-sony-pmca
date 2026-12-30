@@ -252,7 +252,7 @@ final class TextPtPt {
         { "lut_test_ask_back", "O azul voltou a estar como no início?" },
         { "lut_test_ask_profile", "A visualização em direto acabou de ficar plana e pálida, com pouco contraste? Depois da tua resposta, a app tira uma foto." },
         { "lut_test_ask_profile_back", "A visualização em direto voltou ao normal, como no início?" },
-        { "lut_test_photo", "Envia também as duas fotos tiradas: as duas últimas do cartão." },
+        { "lut_test_photo", "Envia também as fotos tiradas: as últimas %1$d do cartão." },
         { "lut_test_slept", "A câmara só entrou em suspensão: é preciso tirar a bateria." },
         { "lut_test_again", "A câmara voltou com as suas próprias cores: a bateria pode ter sido tirada enquanto ainda guardava. Mais uma vez, por favor." },
         { "lut_test_power", "Não é preciso carregar em nada aqui. Agora, um arranque a frio. 1) Desliga a câmara, espera que o ecrã fique escuro e depois mais 10 segundos: a câmara ainda está a guardar. 2) Tira a bateria durante 10 segundos e volta a colocá-la. 3) Liga-a, abre o Recipe Lab e aponta outra vez para o objeto azul. Não mudes definições entretanto." },

@@ -251,7 +251,7 @@ final class TextFr {
         { "lut_test_ask_back", "Le bleu est-il redevenu comme au début ?" },
         { "lut_test_ask_profile", "L'aperçu en direct vient-il de devenir plat et pâle, avec peu de contraste ? Après votre réponse, l'app prend une photo." },
         { "lut_test_ask_profile_back", "L'aperçu en direct est-il redevenu normal, comme au début ?" },
-        { "lut_test_photo", "Envoyez aussi les deux photos prises : les deux dernières de la carte." },
+        { "lut_test_photo", "Envoyez aussi les photos prises : les %1$d dernières de la carte." },
         { "lut_test_slept", "L'appareil s'est seulement mis en veille : il faut retirer la batterie." },
         { "lut_test_again", "L'appareil est revenu avec ses propres couleurs : la batterie a peut-être été retirée pendant l'enregistrement. Encore une fois, s'il vous plaît." },
         { "lut_test_power", "Aucune touche à presser ici. Place à un démarrage à froid. 1) Éteignez l'appareil, attendez que l'écran soit noir, puis encore 10 secondes : l'appareil enregistre encore. 2) Retirez la batterie 10 secondes et remettez-la. 3) Rallumez-le, ouvrez Recipe Lab et visez de nouveau l'objet bleu. Ne changez aucun réglage entre-temps." },

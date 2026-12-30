@@ -427,8 +427,11 @@ final class IspProfiles {
      * Whether to send the helper's command again: the helper writes its log first thing, so none after
      * {@link #RESEND_POLLS} polls means the shell was busy (it runs one command at a time) and dropped it.
      */
-    static boolean resend(String log, int polls, int resends) {
-        return log == null && polls >= RESEND_POLLS && resends < RESENDS;
+    static boolean resend(String log, int polls, int resends) { return resend(log, polls, resends, RESENDS); }
+
+    /** the same, sent again up to {@code most} times */
+    static boolean resend(String log, int polls, int resends, int most) {
+        return log == null && polls >= RESEND_POLLS && resends < most;
     }
 
     /**

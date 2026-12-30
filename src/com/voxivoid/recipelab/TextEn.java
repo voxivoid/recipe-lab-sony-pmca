@@ -278,7 +278,7 @@ final class TextEn {
         { "lut_test_ask_back", "Is the blue back to how it was at the start?" },
         { "lut_test_ask_profile", "Did live view just turn flat and pale, with weak contrast? The app takes one photo after your answer." },
         { "lut_test_ask_profile_back", "Does live view look normal again, like at the start?" },
-        { "lut_test_photo", "Send the two photos it took too: the last two on the card." },
+        { "lut_test_photo", "Send the photos it took too: the last %1$d on the card." },
         { "lut_test_slept", "The camera only went to sleep: the battery has to come out." },
         { "lut_test_again", "The camera came back with its own colours: the battery may have come out while it was still saving. Once more, please." },
         { "lut_test_power", "Nothing to press here. Now a cold start. 1) Turn the camera off and wait for the screen to go dark, then 10 seconds more: the camera is still saving. 2) Take the battery out for 10 seconds and put it back. 3) Turn it on, open Recipe Lab and point at the blue object again. Change no settings in between." },

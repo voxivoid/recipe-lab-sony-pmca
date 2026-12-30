@@ -649,7 +649,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             lutStored = l != null ? l : LutLook.NONE;
             if (lutLive == null && l != null) lutLive = l;
             if (lutFileNewer) { log(CardLog.FAIL, LutLook.FILE + ": from a newer app, left alone"); showToast(Lang.t("lut_look_newer"), 6000); }
-            else if (l == null && (s != null || oldMixFile().exists())) lutForce = true;   // damaged, or a test build's: what the LUT holds is not known
+            else if ((l == null && (s != null || oldMixFile().exists())) || lutTestMark().exists()) lutForce = true;   // damaged, or a test build's: what the LUT holds is not known
         }
         curCube = Params.putLut(lutStored, cur); editCube = Params.putLut(lutStored, edit);
     }
@@ -1298,6 +1298,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutRunning = false;
         String line = IspProfiles.resultLine(text);
         lutUnseen = "LUT NOTRIGGER".equals(line);
+        if (r == IspProfiles.R_OK || lutUnseen) lutTestMark().delete();   // both: the table is written
         if (onPage()) render();
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (chartLeft.there && chart == null) {
@@ -1354,6 +1355,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** the camera's own two tables, kept by the helper's pptry until its ppback answers */
     private File ppOriginal() { return new File(ispDir(), "pporig.bin"); }
 
+    /** on the card while the mixer test's photo mix may be in the camera: the LUT outlives the app and a power-off */
+    private File lutTestMark() { return new File(lutDir(), "testmix"); }
+
     private File lutTestFile() { return new File(lutDir(), LutTest.FILE); }
 
     private void startLutTest() {
@@ -1361,6 +1365,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (!previewOk) { showToast(Lang.t("lut_test_no_preview"), 5000); return; }
         lutTest = new LutTest(); lutTestReported = false;
         lutTest.profile = IspBodies.testsProfile(ispModel, ispFw);   // one sitting, one report for both
+        lutTest.photoMixer = IspBodies.liveViewApart(ispModel, ispFw);
         new File(lutDir(), "trigger").delete();                 // found again: an old answer must not decide this one
         log(CardLog.LUTTEST, "start  ·  " + IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' '));
         lutTestStep();
@@ -1455,8 +1460,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void lutTestShoot() {
         lutTestBusy = true;
         showToast(Lang.t("lut_test_working"), 0);
+        if (lutTest.step == LutTest.MIX_SHOOT)                   // live view gets a few frames with the new table first
+            handler.postDelayed(new Runnable() { @Override public void run() { lutTestShot(); } }, MIX_SETTLE_MS);
+        else lutTestShot();
+    }
+
+    private static final int MIX_SETTLE_MS = 3000;
+
+    private void lutTestShot() {
+        if (lutTest == null || lutTest.todo() != LutTest.DO_SHOOT) { lutTestBusy = false; return; }
         boolean ok = true;
-        try { shoot(lutTest.step == LutTest.PP_PLAIN ? "plain, before the picture profile test" : "picture profile test"); } catch (Throwable x) { ok = false; }
+        try {
+            shoot(lutTest.step == LutTest.PP_PLAIN ? "plain, before the picture profile test"
+                    : lutTest.step == LutTest.MIX_SHOOT ? "colour mixer test" : "picture profile test");
+        } catch (Throwable x) { ok = false; }
         final boolean taken = ok;
         handler.postDelayed(new Runnable() { @Override public void run() {
             cancelCapture(); resumePreview();
@@ -1482,6 +1499,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (t.onProfile()) markLiveView(dir);
             FileOutputStream o = new FileOutputStream(new File(dir, t.onProfile() ? "profile.bin" : "lut.bin"));
             try { o.write(t.onProfile() ? IspProfiles.encode(LutTest.look()) : LutMix.delta(t.mix())); } finally { o.close(); }
+            if (t.step == LutTest.MIX_ON) {
+                FileOutputStream m = new FileOutputStream(lutTestMark());
+                try { m.write("format: 1\n".getBytes("US-ASCII")); } finally { m.close(); }
+            }
             log.delete();
             NativeShell.exec(cmd);
         } catch (Throwable x) {
@@ -1493,14 +1514,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.postDelayed(lutTestPoll, ISP_POLL_MS);
     }
 
-    /** where the running step's helper reads and writes: the profile's folder or the mixer's */
-    private File lutTestDir(LutTest t) { return t.onProfile() ? ispDir() : lutDir(); }
+    /** where the running step's helper reads and writes: the profile's folder, the mixer's, or one in the app's storage */
+    private File lutTestDir(LutTest t) { return t.onProfile() ? ispDir() : t.offCard() ? new File(getFilesDir(), "luttest") : lutDir(); }
 
     private void lutTestCheck() {
         String text = null;
         try { text = readSmall(new File(lutTest == null ? lutDir() : lutTestDir(lutTest), "log")); } catch (Throwable x) {}
         ++lutTestPolls;
-        if (IspProfiles.resend(text, lutTestPolls, lutTestResends)) {
+        if (IspProfiles.resend(text, lutTestPolls, lutTestResends, lutTest == null ? IspProfiles.RESENDS : lutTest.resends())) {
             lutTestResends++; lutTestPolls = 0;
             try { NativeShell.exec(lutTestCmd); } catch (Throwable x) {}
             handler.postDelayed(lutTestPoll, ISP_POLL_MS); return;

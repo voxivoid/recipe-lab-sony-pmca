@@ -251,7 +251,7 @@ final class TextNl {
         { "lut_test_ask_back", "Is het blauw weer zoals aan het begin?" },
         { "lut_test_ask_profile", "Werd het live voorbeeld net vlak en bleek, met weinig contrast? Na je antwoord maakt de app één foto." },
         { "lut_test_ask_profile_back", "Ziet het live voorbeeld er weer normaal uit, zoals aan het begin?" },
-        { "lut_test_photo", "Stuur ook de twee gemaakte foto's: de laatste twee op de kaart." },
+        { "lut_test_photo", "Stuur ook de gemaakte foto's: de laatste %1$d op de kaart." },
         { "lut_test_slept", "De camera ging alleen in slaapstand: de accu moet eruit." },
         { "lut_test_again", "De camera kwam terug met zijn eigen kleuren: misschien ging de accu eruit terwijl hij nog aan het opslaan was. Nog een keer, graag." },
         { "lut_test_power", "Je hoeft hier niets in te drukken. Nu een koude start. 1) Zet de camera uit, wacht tot het scherm donker is en dan nog 10 seconden: de camera is nog aan het opslaan. 2) Haal de accu er 10 seconden uit en plaats hem terug. 3) Zet de camera aan, open Recipe Lab en richt weer op het blauwe voorwerp. Verander ondertussen geen instellingen." },

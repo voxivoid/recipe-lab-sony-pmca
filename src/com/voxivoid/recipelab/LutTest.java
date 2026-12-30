@@ -12,6 +12,12 @@ package com.voxivoid.recipelab;
  * another route than live view), {@code rlisp status} says whether the registers still hold it, and {@code rlisp ppback}
  * puts the camera's own picture back. Whatever comes of it, the mixer's part follows.
  *
+ * <p>Where live view has no 3D LUT ({@link #photoMixer}: the NEX-5R, 5T and 6) no question can settle the mixer, so its
+ * part is a third photo: the test mix goes in ({@code rlisp lutmix}), the app takes a photo, {@code rlisp lutread} says
+ * whether the mix is still there, and the camera's own table goes back. These steps work in the app's own storage: a
+ * NEX-5R owner's helper left no log on the card for some time after a photo (2026-12-30). The last step asks the helper
+ * for a sign of life there ({@code rlisp ping} in the card's folder), so the report says whether the card was the reason.
+ *
  * <ol>
  * <li>Each rebuild candidate the helper knows for the body ({@code rlisp luttry <n>}: a cached copy flipped, or the LUT
  *     state set) is tried with a strong blue mix. One the camera never took (the helper's {@code LUT NOTRIGGER}: the copy
@@ -50,11 +56,13 @@ final class LutTest {
     static final int ASK_START = 0, TRYING = 1, ASK_CHANGED = 2, RESETTING = 3, ASK_BACK = 4, ARMING = 5, POWER = 6,
             READING = 7, ASK_POWER = 8, RESTORING = 9, POWER_RESTORE = 10, DONE = 11, STOPPING = 12, ENDED = 13,
             PP_TRY = 14, ASK_PP = 15, PP_SHOOT = 16, PP_CHECK = 17, PP_BACK = 18, ASK_PP_BACK = 19,
-            PP_OFF = 20, PP_PLAIN = 21, PP_PLAIN_CHECK = 22;
+            PP_OFF = 20, PP_PLAIN = 21, PP_PLAIN_CHECK = 22,
+            MIX_ON = 23, MIX_SHOOT = 24, MIX_CHECK = 25, MIX_BACK = 26, CARD_CHECK = 27;
     private static final String[] NAMES = { "ask-start", "trying", "ask-changed", "resetting", "ask-back", "arming", "power",
             "reading", "ask-power", "restoring", "power-restore", "done", "stopping", "ended",
             "profile-try", "ask-profile", "profile-photo", "profile-check", "profile-back", "ask-profile-back",
-            "profile-off", "plain-photo", "plain-check" };
+            "profile-off", "plain-photo", "plain-check",
+            "mixer-on", "mixer-photo", "mixer-check", "mixer-back", "card-check" };
 
     /** what the app does at a step */
     static final int DO_ASK = 0, DO_RUN = 1, DO_WAIT_POWER = 2, DO_FINISH = 3, DO_SHOOT = 4;
@@ -79,6 +87,12 @@ final class LutTest {
     String pp = "";
     /** whether the photo was taken with the profile on; whether the owner saw the picture come back */
     boolean photo, ppBack;
+    /** whether only a photo can show the mixer (live view has no 3D LUT); the helper's answers of that part, "" before */
+    boolean photoMixer;
+    String mixOn = "", mixKept = "", mixBack = "", card = "";
+    boolean mixPhoto;
+    /** the photos the test took, all to be sent */
+    int photos;
     /** the test was stopped with the profile on: nothing comes after putting the picture back */
     private boolean stopping;
     /** why the test ended early: the helper's answer, or "" */
@@ -95,7 +109,16 @@ final class LutTest {
     static IspProfiles.Look look() { return new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3_CINE); }
 
     /** whether the running step is the profile's: its files are in the profile's folder, not the mixer's */
-    boolean onProfile() { return step >= PP_TRY; }
+    boolean onProfile() { return step >= PP_TRY && step <= PP_PLAIN_CHECK; }
+
+    /** whether the running step works in the app's own storage instead of the mixer's folder on the card */
+    boolean offCard() { return step >= MIX_ON && step <= MIX_BACK; }
+
+    /** how often the running step's command is sent again while there is no log: the mixer's photo steps wait about 90 s */
+    int resends() { return offCard() ? 72 : IspProfiles.RESENDS; }
+
+    /** the mixer's part starts */
+    private int mixer() { return photoMixer ? MIX_ON : TRYING; }
 
     static String name(int step) { return step >= 0 && step < NAMES.length ? NAMES[step] : "?"; }
 
@@ -103,8 +126,9 @@ final class LutTest {
     int todo() {
         switch (step) {
             case TRYING: case RESETTING: case ARMING: case READING: case RESTORING: case STOPPING:
-            case PP_TRY: case PP_CHECK: case PP_BACK: case PP_OFF: case PP_PLAIN_CHECK: return DO_RUN;
-            case PP_SHOOT: case PP_PLAIN: return DO_SHOOT;
+            case PP_TRY: case PP_CHECK: case PP_BACK: case PP_OFF: case PP_PLAIN_CHECK:
+            case MIX_ON: case MIX_CHECK: case MIX_BACK: case CARD_CHECK: return DO_RUN;
+            case PP_SHOOT: case PP_PLAIN: case MIX_SHOOT: return DO_SHOOT;
             case POWER: case POWER_RESTORE: return DO_WAIT_POWER;
             case ENDED: return DO_FINISH;
             default: return DO_ASK;
@@ -116,13 +140,14 @@ final class LutTest {
         switch (step) {
             case TRYING: return "luttry";
             case RESETTING: return "luttry";
-            case READING: return "lutread";
+            case READING: case MIX_CHECK: return "lutread";
+            case CARD_CHECK: return "ping";
             case PP_TRY: return "pptry";
             case PP_OFF: return "off";
             case PP_CHECK: case PP_PLAIN_CHECK: return "status";
             case PP_BACK: return "ppback";
             case STOPPING: return undo >= 0 ? "luttry" : "lutmix";
-            default: return "lutmix";                            // ARMING, RESTORING
+            default: return "lutmix";                            // ARMING, RESTORING, MIX_ON, MIX_BACK
         }
     }
     String arg() {
@@ -132,7 +157,7 @@ final class LutTest {
 
     /** the mix a DO_RUN step writes (lut.bin): the test mix, or the camera's own table */
     int[] mix() {
-        boolean blue = step == TRYING || step == ARMING || step == READING;
+        boolean blue = step == TRYING || step == ARMING || step == READING || step == MIX_ON || step == MIX_CHECK;
         return blue ? blueMix() : new int[LutMix.COUNT];
     }
 
@@ -173,16 +198,26 @@ final class LutTest {
             case PP_OFF: step = PP_PLAIN; break;
             case PP_PLAIN_CHECK: step = PP_TRY; break;
             case PP_CHECK: step = PP_BACK; break;
-            case PP_BACK: step = stopping ? ENDED : pp.equals("shown") ? ASK_PP_BACK : TRYING; break;
+            case PP_BACK: step = stopping ? ENDED : pp.equals("shown") ? ASK_PP_BACK : mixer(); break;
+            case MIX_ON:
+                mixOn = l;
+                if (refused) { error = l; step = MIX_BACK; }     // maybe written halfway: the camera's own table goes back
+                else step = MIX_SHOOT;                           // LUT NOTRIGGER is the usual answer: stored, live view can't show it
+                break;
+            case MIX_CHECK: mixKept = l; step = MIX_BACK; break;
+            case MIX_BACK: mixBack = l; step = CARD_CHECK; break;
+            case CARD_CHECK: card = l; step = DONE; break;
             default: break;
         }
         return log;
     }
 
-    /** a photo of the profile's part (the plain one, then the one with it on) was taken, or the camera refused it; returns a line for the log */
+    /** a photo (the plain one, the one with the profile on, the one with the mix) was taken, or the camera refused it; returns a line for the log */
     String shot(boolean taken) {
         String log = name(step) + ": " + (taken ? "taken" : "refused");
+        if (taken) photos++;
         if (step == PP_PLAIN) { step = PP_PLAIN_CHECK; return log; }
+        if (step == MIX_SHOOT) { mixPhoto = taken; step = MIX_CHECK; return log; }
         photo = taken;
         step = PP_CHECK;
         return log;
@@ -192,7 +227,7 @@ final class LutTest {
     String answer(int opt) {
         String log = name(step) + ": " + (opt == 0 ? "yes" : "no");
         switch (step) {
-            case ASK_START: if (opt == 0) step = profile ? PP_OFF : TRYING; else { step = ENDED; log = "not started"; } break;
+            case ASK_START: if (opt == 0) step = profile ? PP_OFF : mixer(); else { step = ENDED; log = "not started"; } break;
             case ASK_CHANGED: if (opt == 0) { found = cand; step = RESETTING; } else { cand++; step = TRYING; } break;
             case ASK_BACK:
                 if (opt == 0) step = ARMING;
@@ -200,7 +235,7 @@ final class LutTest {
                 break;
             case ASK_POWER: shown = opt == 0; step = RESTORING; break;
             case ASK_PP: pp = opt == 0 ? "shown" : "unseen"; step = PP_SHOOT; break;
-            case ASK_PP_BACK: ppBack = opt == 0; step = TRYING; break;
+            case ASK_PP_BACK: ppBack = opt == 0; step = mixer(); break;
             case DONE: step = ENDED; log = null; break;
             default: break;
         }
@@ -229,7 +264,14 @@ final class LutTest {
     /** the summary the log ends with */
     String summary() {
         return (pp.length() > 0 ? "profile " + pp + (photo ? "  ·  photo taken" : "") + (pp.equals("shown") ? "  ·  picture back " + (ppBack ? "yes" : "no") : "") + "  ·  " : "")
-                + "trigger " + (found >= 0 ? String.valueOf(found) : "none") + "  ·  cold start REF0 " + (kept.length() > 0 ? kept : "untested")
+                + (photoMixer ? "mixer " + orNone(mixOn) + "  ·  mixer photo " + (mixPhoto ? "taken" : "none") + "  ·  after it " + orNone(mixKept)
+                        + "  ·  undone " + orNone(mixBack) + "  ·  helper on the card " + orNone(card) + (error.length() > 0 ? "  ·  ended: " + error : "") : mixerSummary());
+    }
+
+    private static String orNone(String s) { return s.length() > 0 ? s : "not run"; }
+
+    private String mixerSummary() {
+        return "trigger " + (found >= 0 ? String.valueOf(found) : "none") + "  ·  cold start REF0 " + (kept.length() > 0 ? kept : "untested")
                 + "  ·  picture after cold start " + (kept.length() > 0 ? (shown ? "pale" : "unchanged") : "untested")
                 + (retried ? "  ·  first cold start REF0 stock, asked again" : "")
                 + (error.length() > 0 ? "  ·  ended: " + error : "");
@@ -249,7 +291,7 @@ final class LutTest {
             case ASK_POWER: return Lang.t("lut_test_ask_power");
             case POWER_RESTORE: return (slept ? Lang.t("lut_test_slept") + " " : "") + Lang.t("lut_test_power_restore");
             case DONE: return (error.length() > 0 ? Lang.t("lut_test_failed", error) + " " : "") + Lang.t("lut_test_done", reportPath)
-                    + (photo ? " " + Lang.t("lut_test_photo") : "");
+                    + (photos > 0 ? " " + Lang.t("lut_test_photo", photos) : "");
             default: return Lang.t("lut_test_working");
         }
     }

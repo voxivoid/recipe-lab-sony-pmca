@@ -251,7 +251,7 @@ final class TextPl {
         { "lut_test_ask_back", "Czy niebieski jest znowu taki jak na początku?" },
         { "lut_test_ask_profile", "Czy podgląd na żywo właśnie stał się płaski i blady, z małym kontrastem? Po odpowiedzi aplikacja zrobi jedno zdjęcie." },
         { "lut_test_ask_profile_back", "Czy podgląd na żywo znowu wygląda normalnie, jak na początku?" },
-        { "lut_test_photo", "Prześlij też dwa zrobione zdjęcia: ostatnie dwa na karcie." },
+        { "lut_test_photo", "Prześlij też zrobione zdjęcia: ostatnie %1$d na karcie." },
         { "lut_test_slept", "Aparat tylko przeszedł w uśpienie: trzeba wyjąć akumulator." },
         { "lut_test_again", "Aparat wrócił do własnych kolorów: być może akumulator wyjęto, gdy aparat jeszcze zapisywał. Prosimy jeszcze raz." },
         { "lut_test_power", "Tu nic nie naciskaj. Teraz zimny start. 1) Wyłącz aparat, poczekaj, aż ekran zgaśnie, i jeszcze 10 sekund: aparat nadal zapisuje. 2) Wyjmij akumulator na 10 sekund i włóż go z powrotem. 3) Włącz aparat, otwórz Recipe Lab i znów skieruj go na niebieski przedmiot. W międzyczasie nie zmieniaj żadnych ustawień." },
