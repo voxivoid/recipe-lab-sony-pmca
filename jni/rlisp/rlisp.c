@@ -709,9 +709,23 @@ static int scan_words(const ul *want, int n, ul *hit, int max, ul base)
 #define NEX_VA 0xc34b1000UL
 static const u8 NEX_HDR[16] = { 0x28, 0xf0, 0x8f, 0xe2, 0x4f, 0x52, 0x49, 0x4c, 0x04, 0x00, 0x00, 0x00, 0x50, 0x10, 0x4b, 0xc3 };
 static const u8 NEX_CHK[16] = { 0xf0, 0xb5, 0x87, 0xb0, 0x04, 0x46, 0x01, 0x68, 0x00, 0x26, 0x07, 0x22, 0x06, 0x91, 0x05, 0x91 };
-static const struct { const char *model, *fw; ul chk; } NEX_BUILD[] = {
-    { "NEX-6", "1.03", 0x3625f8 }, { "NEX-5R", "1.03", 0x366120 }, { "NEX-5T", "1.01", 0x3675b8 },
+/*
+ * No ctx to find by scan here: the NEX builds it on the stack for every frame, from templates in the image. The boot one
+ * (tmpl) names the first live view owner at +8 and the work area at +12; the second owner is NEX_OWNER2 further on, the
+ * camera swapping the two each frame (NEX-5R 1.03: file 0x33850 and 0x338a6; the owner report that showed it: 2026-12-30).
+ */
+#define NEX_OWNER2 0xeacUL
+static const struct nex_build { const char *model, *fw; ul chk, tmpl, owner, work; } NEX_BUILD[] = {
+    { "NEX-6", "1.03", 0x3625f8, 0xc3972828, 0xc3aab0a4, 0xc3aacc4c },
+    { "NEX-5R", "1.03", 0x366120, 0xc397640c, 0xc3aaef2c, 0xc3ab0ad4 },
+    { "NEX-5T", "1.01", 0x3675b8, 0xc3977b64, 0xc3ab08fc, 0xc3ab24a4 },
 };
+static const struct nex_build *nex_build(void)
+{
+    for (ul i = 0; i < sizeof NEX_BUILD / sizeof NEX_BUILD[0]; i++)
+        if (streq(NEX_BUILD[i].model, g_model) && streq(NEX_BUILD[i].fw, g_fw)) return &NEX_BUILD[i];
+    return 0;
+}
 static int is_nex(void) { return g_model[0] == 'N' && g_model[1] == 'E' && g_model[2] == 'X' && g_model[3] == '-'; }
 static int nex_fits(ul base, ul chk)
 {
@@ -720,10 +734,10 @@ static int nex_fits(ul base, ul chk)
 }
 static ul nex_base(void)
 {
-    ul chk = 0, cached = 0, found = 0; int n = 0;
-    for (ul i = 0; i < sizeof NEX_BUILD / sizeof NEX_BUILD[0]; i++)
-        if (streq(NEX_BUILD[i].model, g_model) && streq(NEX_BUILD[i].fw, g_fw)) chk = NEX_BUILD[i].chk;
-    if (!chk) return 0;
+    const struct nex_build *nb = nex_build();
+    ul cached = 0, found = 0; int n = 0;
+    if (!nb) return 0;
+    ul chk = nb->chk;
     if (read_file(path(g_dir, "nexbase"), &cached, sizeof cached) == (long)sizeof cached && cached && nex_fits(cached, chk))
         return cached;
     for (int k = 0; k < g_nram && n < 2; k++)
@@ -979,6 +993,27 @@ static int lut_owner_ok(ul owner, ul k, ul ref0)
     return le32(o + k) == ref0 && o[k + 4] == 1 && o[k - 0x56] == 0;
 }
 /*
+ * The NEX's owner and work area: the build's own, once the template in RAM names the same two. Which table the owner
+ * holds right now (RefAdr, kind, LutMode) is printed for the report and never a reason to refuse: REF0's address comes
+ * from the Backup unit table, and the LUT test asks whether the picture is built from it.
+ */
+static ul nex_owner(ul ref0, ul *kk, ul *wk)
+{
+    const struct nex_build *nb = nex_build();
+    if (!nb || rd32(nb->tmpl + 8) != nb->owner || rd32(nb->tmpl + 12) != nb->work) return 0;
+    ul found = nb->owner;
+    for (int i = 1; i >= 0; i--) {
+        ul ow = nb->owner + (ul)i * NEX_OWNER2; u8 o[0xa8];
+        out("NEX owner "); outx(ow, 8);
+        if (!mem_try(va2pa(ow), o, sizeof o)) { out(" unreadable\n"); continue; }
+        out(" ref "); outx(le32(o + 0xa0), 8); out(" kind "); outd(o[0xa4]); out(" mode "); outx(o[0x4a], 2);
+        out(" type "); outd(o[2]); out(" pub "); outx(le32(o + 0x58), 8); out("\n");
+        if (lut_owner_ok(ow, 0xa0, ref0)) found = ow;
+    }
+    *kk = 0xa0; *wk = nb->work;
+    return found;
+}
+/*
  * the owner of REF0 at va ref0, or 0; *kk its RefAdr offset, *wk the work area of the ctx that points at it (the word
  * after the owner in the ctx: ctx+8 owner, ctx+12 work). keep: read and write <dir>/owner (needs g_off); a file of
  * another size (an older helper's, without the work area) is scanned again.
@@ -986,6 +1021,7 @@ static int lut_owner_ok(ul owner, ul k, ul ref0)
 static ul lut_find_owner(ul ref0, ul base, ul *kk, ul *wk, int keep)
 {
     ul c2[3];
+    if (is_nex()) return nex_owner(ref0, kk, wk);
     if (keep && read_file(path(g_dir, "owner"), c2, sizeof c2) == sizeof c2 && lut_owner_ok(c2[0], c2[1], ref0)
         && rd32(c2[2]) != 0xffffffffUL) {
         *kk = c2[1]; *wk = c2[2]; return c2[0];
@@ -1237,6 +1273,7 @@ static void lut_check(void)
     if (!base) base = g_row ? g_row->base : LUT_BASE_GUESS;   /* the owner pointing at REF0 decides below */
     if (is_nex() && !(base = nex_base())) finish("LUT REFUSE base", 2);
     g_off = base - lut_link();
+    if (is_nex()) { out("NEX base "); outx(base, 8); out("\n"); }
     if (!a6000 && !ref0 && (is_nex() || !(ref0 = lut_find_ref0(base)))) finish("LUT REFUSE ref0", 2);
     if (!a6000) {                                      /* the owner and work found at run time; the trigger is luttry's question */
         ul k = 0, w = 0;
