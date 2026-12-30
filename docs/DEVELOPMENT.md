@@ -65,6 +65,8 @@ src/com/voxivoid/recipelab/
                                table the root helper adds; its lines in a recipe file and in LUT/look.txt — no Android,
                                covered by test/. LutMix.java the mixer and tone step, LutGrade.java the grading step,
                                LutModel.java what the LUT's grid stands for in colour (docs/A6000_3D_LUT.md)
+  LutChart.java                the colour chart shots (developer menu): the nine test tables, what the helper's answers
+                               mean, the way back, RECIPLAB/CHART.TXT for tools/lut-chart.py — no Android, covered by test/
   LutPage.java                 the mixer and grading pages: which row the highlight is on, what each key does, the colours
                                they show — no Android, covered by test/. LutPageView.java draws them over live view
   Library.java                 one index over the table's recipes and the custom ones after it: the wheel, the panel's
@@ -166,6 +168,8 @@ The **developer menu** holds the tools that are not part of using the app:
 | **Shoot samples — 89 recipes** | the sample run below |
 | **Settle delay** | a value — the delay the sample run waits after applying a recipe; left / right step through 0.8 / 1.2 / 2.0 / 3.0 / 5.0 s in place (centre steps forward), kept in the app's preferences |
 | **Key logger** | every key event on screen, newest first, and appended to `RECIPLAB/LOGS/KEYS.TXT` on the card (`keys.txt` in `getFilesDir()` without one): scan code, down / up, repeat count, Sony's logic code; the header is the model, the platform and what the probe found. Nothing else happens while it runs; **hold MENU** leaves |
+| **Colour mixer test** | finds the 3D LUT's trigger on an unproven body by asking what live view did ([A6000_3D_LUT.md](A6000_3D_LUT.md)) |
+| **Colour chart shots** | nine photos of `tools/lut-chart.py`'s chart, each under its own test table, and `RECIPLAB/CHART.TXT` for the script ([the colour model](A6000_3D_LUT.md#the-colour-model-to-be-measured)). MENU stops. However it ends, the camera's colours go back |
 
 New functions go in as app menu rows, not on new keys — see [Keys on every body](#keys-on-every-body).
 
@@ -1009,6 +1013,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `RecipeFormatsTest` | the file's versions: numbered 1, 2, 3 … with the newest written, every writer read back by its own reader, each file read by the version it names (a stand-in version 3 beside formats 1 and 2), format 2's family line (missing, another family, exact spelling), unknown versions skipped whole, the shared envelope |
 | `LutPageTest` | the mixer and grading pages: every row reached once, every key, steps, limits and the hue's wrap, defaults, marks, tracks and swatches |
 | `LutMixTest`, `LutLookTest` | the 3D LUT look: the mixer's table as it was before cube and grade joined it, each grading range, blending, balance and tint, the order of the steps, the lines (every bad value by its key), `look.txt` and its versions |
+| `LutChartTest` | the colour chart shots: every table byte for byte `tools/lut-chart.py`'s and in its order (`test/fixtures/lut-chart-tables.txt`; the script itself too where there is a `python3`), no photo without its confirmed table, no ending without a confirmed way back, the wiring of that in `MainActivity`'s source, `CHART.TXT` |
 | `LutLookGoldenTest` | `test/fixtures/lutlook-golden.txt`: composed tables Recipe Lab Studio checks itself against (`RECIPELAB_WRITE_GOLDEN=1` writes it; copy it to Studio) |
 | `LutRecipeTest` | the look in a recipe file (`recipe-lut-mixed.yml` and `recipe-lut-largest.yml`, shared with Studio the same way), and staged: the rows and the cube beside them |
 | `CardLogTest` | the log's 8.3 names and folder, appending and creating the folders, the roll-over (one old file, never the diff), the line format, the refused-write, written-slots and dropped-preview lines |
