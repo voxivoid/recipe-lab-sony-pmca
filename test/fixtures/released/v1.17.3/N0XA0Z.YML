@@ -1,0 +1,18 @@
+# Recipe Lab custom recipe. Keep it in the RECIPES folder of a memory card, under a name of
+# up to eight letters or digits and .YML: the camera reads no longer file names. Its own name is below.
+# Edit with care: a value outside the range beside it makes the app skip this file.
+format: 2
+family: sony-creative-style  # the cameras it is for
+name: "N0&XA )0z)"
+made-on: "ILCE-6000"         # the camera it was saved on
+style: sepia                 # standard vivid neutral portrait landscape mono clear deep light sunset night red-leaves sepia
+saturation: +2               # -3 .. +3
+contrast: +1                 # -3 .. +3
+sharpness: -2                # -3 .. +3
+effect: soft-high-key        # off toy-camera pop-color posterization retro-photo soft-high-key part-color rough-mono soft-focus hdr-art richtone-mono miniature illust watercolor
+effect-option: green         # blue pink green
+white-balance: keep          # auto, keep, or 2500K .. 9900K in 100K steps
+amber-blue: +1               # -7 (blue) .. +7 (amber)
+green-magenta: -3            # -7 (magenta) .. +7 (green)
+exposure: -4.0               # -5.0 .. +5.0 in thirds: .0 .3 .7
+dro: 3                       # off, auto, 1 .. 5

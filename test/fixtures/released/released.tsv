@@ -1,0 +1,15 @@
+# What released versions of this app keep, made by running their own code (git archive <tag>), never edited by hand:
+# the app has to read all of it forever. Read by ReleasedFilesTest, with the recipe files in the folders beside it.
+# rows|version|recipe|the preference appliedRows after contrast was set one lower and applied
+# isplook|version|recipe|the preference ispLook
+# favourites|version|the preference favourites (two of the recipe files' names, three built-in ones, one whose card is out)
+# sha256-files, sha256-links|version|of every built-in recipe's file, and link, one after the other
+# table|version|the built-in recipes in order: the preference recipe is an index into them
+rows	v1.13.1	N8&BC&9	0,7,-3,0,-2,0,5,1,14,41,6,-3,14,3,0
+rows	v1.17.3	N8&BC&9	0,7,-3,0,-2,0,5,1,14,41,6,-3,14,3,0,0,0,0,0,1,74,0,0,0,0,0
+rows	v1.17.3	N15B'&	0,5,3,1,-1,0,0,0,4,55,-4,1,15,1,0,7,1,-4,2,0,84,-4,-23,-6,6,0
+isplook	v1.17.3	N15B'&	8,1,-4,2,0,84,-4,-23,-6,6
+favourites	v1.17.3	custom:N13'&c&bA(9(c+9bxcc|Sony VV (vivid)|FACTORY (ST)|ITU709(800%)|custom:N20()x')B|custom:Card Out
+sha256-files	v1.17.3	dfc01cfaddd588f644b5a99735e54209ba8414ee1d1f2e3775aab3741471afdb
+sha256-links	v1.17.3	3a03d67c13718364379fd452a0c91a3f8e03a04cb58da56fc353a0757498ccf0
+table	v1.17.3	FACTORY (ST)|Sony PT (portrait)|Sony NT (neutral)|Sony VV (vivid)|Sony VV2|Sony FL (film-like)|Sony IN (instant)|Sony SH (soft high-key)|Provia|Velvia|Astia|Classic Chrome|Classic Negative|Nostalgic Neg|Reala Ace|Pro Neg Std|Pro Neg Hi|Eterna|Eterna Bleach Bypass|Acros|Acros +Ye (yellow filter)|Acros +R (red filter)|Acros +G (green filter)|Sepia|Fuji Pro 400H|Fuji Fortia 50|Fuji Superia 400|Fuji C200|Fuji Natura 1600|Kodak Portra 160|Kodak Portra 400|Kodak Portra 800|Kodak Gold 200|Kodak Ultra Max 400|Kodak Color Plus 200|Kodak Ektar 100|Kodak Ektachrome E100|Kodachrome 64|Kodak Vision3 500T (daylight)|Kodak Vision 200T (Asteroid City)|Kodak Tri-X 400|Kodak T-Max|Kodak Tri-X 1600 (pushed)|Cinestill 50D (Blue Velvet)|Cinestill 800T|Classic Cinema|Rec709 Video (flat-ish)|GR Positive Film|GR Negative Film|GR Bleach Bypass|GR Retro|GR Cross Process|GR Hi-Contrast B&W|GR Hard Monotone|GR Soft Monotone|Leica Contemporary|Leica Classic|Leica Eternal|Leica Monochrom|Hasselblad HNCS Natural|Canon Standard|Canon Portrait|Canon Faithful|Nikon Flat|Nikon Vivid|Pana L.Monochrome D|Pana L.ClassicNeo|Olympus Pop Art|Olympus Pale & Light|Agfa Vista 200|Agfa Ultra 100|Polaroid / Instax|Ilford HP5|Ilford FP4|Ilford Delta 100|Ilford Delta 3200|Ilford Pan F 50|S-Log2|S-Log3 Cine|S-Log3|ITU709|HLG|Movie|Still|Cine1|Cine2|Cine3|Cine4|ITU709(800%)

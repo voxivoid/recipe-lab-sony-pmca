@@ -610,13 +610,18 @@ final class Params {
         return s.toString();
     }
 
-    /** the rows {@link #rowsText} wrote; null for anything else — a stored string from a build with other rows is no look */
+    /**
+     * The rows {@link #rowsText} wrote, by this build or a released one: rows were only ever added at the end, 15 up to
+     * v1.13 and 26 (the picture profile's) up to v1.18, so an older string is the first rows and the ones after it are at
+     * their default. Null for anything else.
+     */
     static int[] rowsFrom(String s) {
         if (s == null) return null;
         String[] parts = s.split(",");
-        if (parts.length != N) return null;
+        if (parts.length != N && parts.length != R_LOOK + 1 && parts.length != R_QUAL + 1) return null;
         int[] rows = new int[N];
-        try { for (int i = 0; i < N; i++) rows[i] = Integer.parseInt(parts[i].trim()); }
+        putLook(null, rows); putLut(null, rows);
+        try { for (int i = 0; i < parts.length; i++) rows[i] = Integer.parseInt(parts[i].trim()); }
         catch (NumberFormatException e) { return null; }
         return rows;
     }

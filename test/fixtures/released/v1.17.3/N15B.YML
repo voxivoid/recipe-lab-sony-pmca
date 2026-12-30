@@ -1,0 +1,27 @@
+# Recipe Lab custom recipe. Keep it in the RECIPES folder of a memory card, under a name of
+# up to eight letters or digits and .YML: the camera reads no longer file names. Its own name is below.
+# Edit with care: a value outside the range beside it makes the app skip this file.
+format: 3
+family: sony-creative-style  # the cameras it is for
+name: "N15B'&"
+made-on: "ILCE-6000"         # the camera it was saved on
+style: landscape             # standard vivid neutral portrait landscape mono clear deep light sunset night red-leaves sepia
+saturation: +3               # -3 .. +3
+contrast: +2                 # -3 .. +3
+sharpness: -1                # -3 .. +3
+effect: off                  # off toy-camera pop-color posterization retro-photo soft-high-key part-color rough-mono soft-focus hdr-art richtone-mono miniature illust watercolor
+white-balance: keep          # auto, keep, or 2500K .. 9900K in 100K steps
+amber-blue: -4               # -7 (blue) .. +7 (amber)
+green-magenta: +1            # -7 (magenta) .. +7 (green)
+exposure: +5.0               # -5.0 .. +5.0 in thirds: .0 .3 .7
+dro: 1                       # off, auto, 1 .. 5
+gamma: cine1                 # off s-log2 s-log3 itu709 hlg movie still cine1 cine2 cine3 cine4 itu709-800
+color-mode: s-gamut3         # camera s-gamut3 s-gamut3-cine bt2020
+black-level: -4              # -15 .. +15
+black-gamma: +2              # -7 .. +7
+black-gamma-range: narrow    # narrow middle wide
+knee: 84                     # off, or the point in percent: 75 .. 105
+knee-slope: -4               # -5 .. +5
+color-saturation: -23        # -32 .. +32
+color-phase: -6              # -7 .. +7
+s-curve: +6                  # -7 .. +7

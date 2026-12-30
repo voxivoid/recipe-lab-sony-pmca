@@ -1,0 +1,16 @@
+# Recipe Lab custom recipe. Keep it in the RECIPES folder of a memory card, under a name of
+# up to eight letters or digits and .YML: the camera reads no longer file names. Its own name is below.
+# Edit with care: a value outside the range beside it makes the app skip this file.
+format: 1
+name: "N20()x')B"
+style: landscape             # standard vivid neutral portrait landscape mono clear deep light sunset night red-leaves sepia
+saturation: +3               # -3 .. +3
+contrast: +2                 # -3 .. +3
+sharpness: +3                # -3 .. +3
+effect: toy-camera           # off toy-camera pop-color posterization retro-photo soft-high-key part-color rough-mono soft-focus hdr-art richtone-mono miniature illust watercolor
+effect-option: magenta       # normal cool warm green magenta
+white-balance: 6400K         # auto, keep, or 2500K .. 9900K in 100K steps
+amber-blue: +5               # -7 (blue) .. +7 (amber)
+green-magenta: -2            # -7 (magenta) .. +7 (green)
+exposure: -3.3               # -5.0 .. +5.0 in thirds: .0 .3 .7
+dro: auto                    # off, auto, 1 .. 5

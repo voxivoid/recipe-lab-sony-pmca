@@ -22,6 +22,8 @@ class ParamsLookTest {
         assertNull(rowsFrom(null));
         assertNull(rowsFrom(""));
         assertNull(rowsFrom("1,2,3"), "a build with other rows");
+        assertNull(rowsFrom(rowsText(new int[16])));
+        assertNull(rowsFrom(rowsText(new int[N + 1])), "a newer build's");
         StringBuilder bad = new StringBuilder("x");
         for (int i = 1; i < N; i++) bad.append(",0");
         assertNull(rowsFrom(bad.toString()));
