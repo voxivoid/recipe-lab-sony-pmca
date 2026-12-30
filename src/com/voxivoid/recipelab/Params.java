@@ -737,13 +737,15 @@ final class Params {
     }
     private static int qualityFor(int[] edit, int recipeQuality) { return edit[R_PE] != 0 && recipeQuality <= Q_RAWJPG ? Q_FINE : recipeQuality; }
 
-    /** the panel's lines, top to bottom: the recipe name, the tabs ({@link EditPage}), and the edit buttons while the recipe is edited */
-    static final int LINE_RECIPE = 0, LINE_TABS = 1, LINE_ACTIONS = 2;
+    /** the panel's lines, top to bottom: the recipe name, the edit buttons while the recipe is edited, and the tabs ({@link EditPage}) */
+    static final int LINE_RECIPE = 0, LINE_ACTIONS = 1, LINE_TABS = 2;
 
-    /** UP / DOWN between the lines, wrapping: down goes recipe → tabs → buttons → recipe; without buttons, recipe ↔ tabs */
+    /** UP / DOWN between the lines, wrapping: down goes recipe → buttons → tabs → recipe; without buttons, recipe ↔ tabs */
     static int nextLine(int line, int dir, boolean actions) {
-        int n = actions ? 3 : 2, at = Math.min(line, n - 1);
-        return (at + n + (dir > 0 ? 1 : -1)) % n;
+        int[] lines = actions ? new int[] { LINE_RECIPE, LINE_ACTIONS, LINE_TABS } : new int[] { LINE_RECIPE, LINE_TABS };
+        int at = 0, n = lines.length;                            // buttons that just went away count as the recipe
+        for (int i = 0; i < n; i++) if (lines[i] == line) at = i;
+        return lines[(at + n + (dir > 0 ? 1 : -1)) % n];
     }
 
     // ------------------------------------------------------------ the centre button

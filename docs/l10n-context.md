@@ -185,10 +185,10 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `custom_options_body` | Custom recipe, on the memory card as %1$s | Prompt body after holding MENU on a custom recipe (options Rename/Share/Delete/Cancel) | prompt body | %1$s = file path on the card (RECIPES/NAME.YML). |
 | `custom_delete_title` | Delete %1$s? | Prompt title before deleting a custom recipe | prompt title | %1$s = recipe name (up to 24 chars). |
 | `custom_delete_body` | Removes %1$s from the camera and the memory card. This cannot be undone. | Prompt body under it | prompt body | %1$s = file path. |
-| `button_save` | Save | Edit button under the tabs (12 sp bold, in a row of up to 4: Save / Apply / Save as new / Discard) | edit button; ≤ ~10 chars (vi: «Lưu») | Verb: save changes into this custom recipe. |
-| `button_apply` | Apply | Edit button under the tabs | edit button; ≤ ~10 chars (vi: «Áp dụng») | Verb: write the edited values to the camera without saving them to the recipe. |
-| `button_save_new` | Save as new | Edit button under the tabs | edit button; ≤ ~14 chars (vi: «Lưu thành mới») | Save the edits as a new custom recipe (≈ 'Save as copy'). Referenced by custom_empty_hint and the website — keep wording in sync. |
-| `button_discard` | Discard | Edit button under the tabs; prompt pill (discard question) | edit button / pill; ≤ ~10 chars (vi: «Bỏ») | Verb: throw away the edits. |
+| `button_save` | Save | Edit button under the recipe's name (12 sp bold, in a row of up to 4: Save / Apply / Save as new / Discard) | edit button; ≤ ~10 chars (vi: «Lưu») | Verb: save changes into this custom recipe. |
+| `button_apply` | Apply | Edit button under the recipe's name | edit button; ≤ ~10 chars (vi: «Áp dụng») | Verb: write the edited values to the camera without saving them to the recipe. |
+| `button_save_new` | Save as new | Edit button under the recipe's name | edit button; ≤ ~14 chars (vi: «Lưu thành mới») | Save the edits as a new custom recipe (≈ 'Save as copy'). Referenced by custom_empty_hint and the website — keep wording in sync. |
+| `button_discard` | Discard | Edit button under the recipe's name; prompt pill (discard question) | edit button / pill; ≤ ~10 chars (vi: «Bỏ») | Verb: throw away the edits. |
 | `custom_discard_title` | Discard edits to %1$s? | Prompt title when leaving an edited recipe | prompt title | %1$s = recipe name. |
 | `custom_discard_body` | Your changes are not saved anywhere. Discarding brings back the recipe's own values. | Prompt body | prompt body |  |
 | `button_rename` | Rename | Prompt pill (custom recipe options; 4 pills share one row) | pill; ≤ ~8 chars (vi: «Đổi tên») | Verb. |

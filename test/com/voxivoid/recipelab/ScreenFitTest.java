@@ -274,7 +274,7 @@ class ScreenFitTest {
     // ------------------------------------------------------------ the legend, on every screen that has one
     @Test void everyLegendFitsItsLines() {
         final int[][] modes = {   // mode, the legend's width (the view's width less its padding)
-            { Keys.H_RECIPE, (int) PANEL_WIDTH }, { Keys.H_TABS, (int) PANEL_WIDTH }, { Keys.H_TABS_EDITED, (int) PANEL_WIDTH }, { Keys.H_VALUE, (int) PANEL_WIDTH }, { Keys.H_ACTIONS, (int) PANEL_WIDTH },
+            { Keys.H_RECIPE, (int) PANEL_WIDTH }, { Keys.H_TABS, (int) PANEL_WIDTH }, { Keys.H_VALUE, (int) PANEL_WIDTH }, { Keys.H_ACTIONS, (int) PANEL_WIDTH },
             { Keys.H_BRANDS, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES, (int) (W - 2 * PICK_PAD) }, { Keys.H_RECIPES_CUSTOM, (int) (W - 2 * PICK_PAD) },
             { Keys.H_MENU_TOP, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_SUB, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_TOP_VALUE, (int) (W - 2 * MENU_PAD) },
             { Keys.H_MENU_SUB_VALUE, (int) (W - 2 * MENU_PAD) }, { Keys.H_PAGE, (int) (W - 2 * MENU_PAD) }, { Keys.H_LOGGER, (int) (W - 2 * MENU_PAD) },
@@ -384,10 +384,10 @@ class ScreenFitTest {
                     e[Params.R_PE] = 0;
                     for (int on = 0; on < 3; on++) {              // on the tab, a group, a value
                         for (boolean edited : new boolean[] { false, true }) for (Keys.Caps caps : new Keys.Caps[] { Keys.Caps.UNKNOWN, new Keys.Caps(true) }) {
-                            int n = legendLines(lang, Keys.hints(p.legend(edited), caps), PANEL_WIDTH);
+                            int n = legendLines(lang, Keys.hints(p.legend(), caps), PANEL_WIDTH);
                             if (p.groups() > 0) assertTrue(PAGE_GROUPS + PAGE_GAP + p.rows(e).length * PAGE_ROW <= EditPage.SHOWN * PAGE_ROW, "the groups and their values keep to the room under the tabs");
-                            float h = pageHeight(n);
-                            fit("page height", tab + ", cursor " + p.on() + (edited ? ", edited" : ""), n + " legend lines", h, PAGE_MAX);
+                            float h = pageHeight(edited, n);
+                            fit("page height", tab + ", cursor " + p.on() + (edited ? ", edited" : ""), n + " legend lines", h, edited ? PAGE_MAX_EDITED : PAGE_MAX);
                         }
                         p.key(Keys.K_ENTER, e, cube, Params.Q_FINE);
                     }

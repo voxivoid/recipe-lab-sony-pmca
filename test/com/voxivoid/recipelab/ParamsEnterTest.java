@@ -71,18 +71,18 @@ class ParamsEnterTest {
     }
 
     @Test void downWalksRecipeChipsButtonsAndWraps() {
-        assertEquals(LINE_TABS, nextLine(LINE_RECIPE, +1, true));
-        assertEquals(LINE_ACTIONS, nextLine(LINE_TABS, +1, true));
-        assertEquals(LINE_RECIPE, nextLine(LINE_ACTIONS, +1, true));
-        assertEquals(LINE_ACTIONS, nextLine(LINE_RECIPE, -1, true), "up from the recipe name wraps to the buttons");
-        assertEquals(LINE_TABS, nextLine(LINE_ACTIONS, -1, true));
-    }
-
-    @Test void withoutEditsThereAreNoButtonsToLandOn() {
+        assertEquals(LINE_ACTIONS, nextLine(LINE_RECIPE, +1, true), "the buttons are under the name");
+        assertEquals(LINE_TABS, nextLine(LINE_ACTIONS, +1, true));
+        assertEquals(LINE_RECIPE, nextLine(LINE_TABS, +1, true));
+        assertEquals(LINE_TABS, nextLine(LINE_RECIPE, -1, true), "up from the recipe name wraps to the tabs");
+        assertEquals(LINE_ACTIONS, nextLine(LINE_TABS, -1, true));
+        assertEquals(LINE_RECIPE, nextLine(LINE_ACTIONS, -1, true));
+        // without buttons
         assertEquals(LINE_TABS, nextLine(LINE_RECIPE, +1, false));
         assertEquals(LINE_RECIPE, nextLine(LINE_TABS, +1, false), "as before the buttons: recipe and tabs toggle");
         assertEquals(LINE_TABS, nextLine(LINE_RECIPE, -1, false));
-        assertEquals(LINE_RECIPE, nextLine(LINE_ACTIONS, +1, false), "buttons that just went away count as the tabs");
+        assertEquals(LINE_RECIPE, nextLine(LINE_TABS, -1, false));
+        assertEquals(LINE_TABS, nextLine(LINE_ACTIONS, +1, false), "buttons that just went away count as the recipe");
     }
 
     @Test void aMenuHoldOpensTheAppMenuFromTheLiveScreen() {

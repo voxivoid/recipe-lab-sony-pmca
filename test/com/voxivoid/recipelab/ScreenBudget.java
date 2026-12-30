@@ -93,7 +93,7 @@ final class ScreenBudget {
 
     // ------------------------------------------------------------ the tabs of a recipe's settings (EditPageView)
     /** its constants of the same names; badges and group names 9 px, tabs and the recipe's name 10, a value's name and number 11 */
-    static final float PAGE_PAD = 12, PAGE_TOP = 6, PAGE_HEAD = 14, PAGE_ROW = 16, PAGE_GROUPS = 27, PAGE_TABS = 18, PAGE_GAP = 5, PAGE_BOTTOM = 6, PAGE_NAME = 150, PAGE_VALUE = 52;
+    static final float PAGE_PAD = 12, PAGE_TOP = 6, PAGE_HEAD = 14, PAGE_ROW = 16, PAGE_GROUPS = 27, PAGE_TABS = 18, PAGE_BUTTONS = 18, PAGE_GAP = 5, PAGE_BOTTOM = 6, PAGE_NAME = 150, PAGE_VALUE = 52;
     static final float PAGE_SMALL = 9, PAGE_TAB = 10, PAGE_LABEL = 11;
     /** the track starts at PAGE_NAME, its mark 3 px before it; the number ends at the right edge, the mark 3 px into its room */
     static final float PAGE_NAME_ROOM = PAGE_NAME - 6, PAGE_VALUE_ROOM = PAGE_VALUE - 6;
@@ -103,11 +103,13 @@ final class ScreenBudget {
     static float pageTabRoom(int tabs) { return PANEL_WIDTH / tabs - 2 - 2 * 7; }
     /** a colour or range, less the gap and 1 px of air on each side; its mark is by the swatch */
     static float pageGroupRoom(int groups) { return PANEL_WIDTH / groups - 4; }
-    static float pageHeight(int legendLines) {                  // under the tabs, the same room whatever the tab holds
-        return PAGE_TOP + PAGE_HEAD + 2 + PAGE_TABS + PAGE_GAP + EditPage.SHOWN * PAGE_ROW + PAGE_GAP + legendHeight(legendLines) + PAGE_BOTTOM;
+    static float pageHeight(boolean edited, int legendLines) {                  // under the tabs, the same room whatever the tab holds
+        return PAGE_TOP + PAGE_HEAD + 2 + (edited ? PAGE_BUTTONS + PAGE_GAP : 0) + PAGE_TABS + PAGE_GAP + EditPage.SHOWN * PAGE_ROW + PAGE_GAP + legendHeight(legendLines) + PAGE_BOTTOM;
     }
     /** POLICY: the picture is what the page is about, so it takes at most a third of the screen, legend included */
     static final float PAGE_MAX = H / 3;
+    /** POLICY: with the edit buttons on it, one row more */
+    static final float PAGE_MAX_EDITED = PAGE_MAX + PAGE_BUTTONS;
 
     // ------------------------------------------------------------ the app and developer menus, the About page (MenuView)
     static final float MENU_PAD = 16, MENU_ROW = 38, MENU_TOP = MENU_PAD + 14 + 8, MENU_HEAD = 9, MENU_TITLE = 13, MENU_DETAIL = 10, MENU_VALUE = 13;

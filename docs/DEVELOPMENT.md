@@ -547,7 +547,7 @@ leaves the old file or the new one.
 
 | | |
 |---|---|
-| a recipe — any recipe — has edits (`Params.differsFromRecipe`) | they stay a preview, saved nowhere: the **EDITED** badge shows, and with the full panel up a row of buttons shows under the tabs, `CustomRecipes.editActions(custom, applied)`, in this order: **Save** (custom only: its file rewritten, then written to the camera unless it has the values already — a built-in recipe never changes), **Apply** (the write; left out once the store has the values), **Save as new** (name editor on `copyName` — *Velvia 2*, *Golden Hour 2*, the name cleaned of what a name may not hold — then the new recipe is written to the camera too), **Discard** (asks *Discard edits?* first, then `stageRecipe`, and the write too when the edits had been applied). Down from the chips reaches the row (`Params.nextLine`: recipe → chips → buttons → recipe), left / right / the dial choose, centre presses; the legend is `H_ACTIONS` |
+| a recipe — any recipe — has edits (`Params.differsFromRecipe`) | they stay a preview, saved nowhere: the **EDITED** badge shows, and with the full panel up a row of buttons shows under the recipe's name, `CustomRecipes.editActions(custom, applied)`, in this order: **Save** (custom only: its file rewritten, then written to the camera unless it has the values already — a built-in recipe never changes), **Apply** (the write; left out once the store has the values), **Save as new** (name editor on `copyName` — *Velvia 2*, *Golden Hour 2*, the name cleaned of what a name may not hold — then the new recipe is written to the camera too), **Discard** (asks *Discard edits?* first, then `stageRecipe`, and the write too when the edits had been applied). Down from the name reaches the row (`Params.nextLine`: recipe → buttons → tabs → recipe), left / right / the dial choose, centre presses; the legend is `H_ACTIONS` |
 | the badges | two, answering two questions: ACTIVE / PREVIEW — does the store have what the tabs show (`dirty()`); and beside it **EDITED** (`badge_edited`) — are they not the recipe's own (`edited()`). ACTIVE EDITED is an applied edit, PREVIEW EDITED one not stored yet |
 | a write succeeded after edits (**Apply**; badges **ACTIVE** **EDITED**) | the tabs keep what was written (`load()` only) instead of re-staging the recipe; a refused write re-stages the recipe |
 | reopening the app after an applied edit | `rememberAppliedEdit` keeps, after each successful write, which recipe (`Favorites.key`) and which rows (`Params.rowsText`) were written when they are not the recipe's own (prefs `appliedRecipe` / `appliedRows`). Whenever that recipe is shown again — on `onResume`, or coming back to it with the wheel or the brand list (`showRecipe`) — and the camera still holds the same look (`Params.showsAppliedEdit`), the stored rows replace the staged recipe: **ACTIVE** **EDITED** again. Selecting another recipe in the brand list, or any write that is not an edit, lets go of it; Discard and Reset stage the recipe's own values. A camera changed since — its own menus, another recipe — shows the recipe as before |
@@ -815,16 +815,16 @@ with a cube. *Mixer* and *Grading* hold the same few values for each colour or r
 
 `MainActivity.line` says which line of the panel the cursor is on: the recipe's name, the tabs or the edit buttons. On the
 tabs the page takes the panel's place at the bottom, at most a third of the screen, legend included
-(`ScreenBudget.PAGE_MAX`), which leaves no room for the buttons: they are back with the cursor on them or on the name, and
-the legend points down at them. From the top: the recipe's name, the tabs, the groups, the values, the legend. Five values show at once (`EditPage.SHOWN`),
+(`ScreenBudget.PAGE_MAX`), with the panel's edit buttons under the name while there are edits (one row more, `PAGE_MAX_EDITED`); they take the cursor with UP
+from the tabs, back on the panel. From the top: the recipe's name, the edit buttons, the tabs, the groups, the values, the legend. Five values show at once (`EditPage.SHOWN`),
 a longer tab scrolls; the room under the tabs is the same on every tab, so the tabs do not move.
 
 | key | on a tab | on a group (Mixer, Grading) | on a value |
 |---|---|---|---|
 | left / right | the next tab, wrapping | the next group, wrapping | changes it |
 | wheel, any dial | the next tab | changes the value picked last, and takes the cursor to it | changes it |
-| up | the recipe's name | nothing | the one above, wrapping |
-| down | the edit buttons, else the recipe's name | nothing | the one below, wrapping |
+| up | the recipe's name | the tab | the one above; from the first, the group or the tab |
+| down | in, as centre | the value picked last | the one below; from the last, nothing |
 | centre | in: the group, else the value picked last | the value picked last | back to the group, else the tab |
 | trash | the panel's: hide, hold to reset | nothing | its default (`Params.reset`), on the press |
 | MENU | the panel's: leave, hold for the app menu | the tab | the group or the tab |

@@ -259,7 +259,7 @@ Open **Recipe Lab** from the Application List. The live view shows the look. The
 | key | does |
 |---|---|
 | **wheel**, **left / right**, **top dial** | next recipe on the name line · next tab on the tabs |
-| **up / down** | move between name, tabs and edit buttons · in a tab, between its settings |
+| **up / down** | move between name, edit buttons and tabs · into a tab, through its settings and back out |
 | **centre** | pick the recipe · go into a tab and back out · press a button |
 | **hold centre** | favorite on / off |
 | **TRASH** | panel: full → no keys → label → hidden, kept for the next time you open the app |
@@ -302,7 +302,7 @@ Go **down** from the recipe's name to the tabs. They have the names and the orde
 | **shutter** | take a photo | take a photo |
 
 - It is only a preview until you choose.
-- With changes made, buttons are under the tabs — go **down** to them: **Apply**, **Save as new**, **Discard** — and **Save** on your own recipes.
+- With changes made, buttons appear under the recipe's name, over the tabs — go to them with **down** from the name: **Apply**, **Save as new**, **Discard** — and **Save** on your own recipes.
 - See [Custom recipes](#custom-recipes).
 
 **Brand list** — **Fn**, or **hold MENU → Browse recipes**
@@ -345,7 +345,7 @@ tabs and the values:
 |---|---|
 | **centre** | from the tab to its colours, from a colour to its values, and back to the colours |
 | **left / right** | on a colour: the next one. On a value: change it |
-| **up / down** | on a value: the one above or below |
+| **down / up** | into the tab, through it, and back out |
 | **wheel**, **top dial** | on a colour or a value: change the value |
 | **TRASH** | on a value: back to its default |
 | **MENU** | back one step |
@@ -393,13 +393,13 @@ Keep your own looks next to the built-in ones. They live on the **memory card**,
 
 ### Making one
 
-- **From a recipe:** change its settings, then press **Save as new** in the buttons under the tabs.
+- **From a recipe:** change its settings, then press **Save as new** in the buttons under the recipe's name.
 - **From the camera:** **hold MENU → New recipe** saves the camera's current settings.
 - A keyboard opens to name it. Just type — it replaces *Untitled*. **OK** saves.
 
 ### The edit buttons
 
-Change any setting and buttons appear under the tabs. Press **down** from the tabs to reach them.
+Change any setting and buttons appear under the recipe's name, over the tabs. Press **up** from the tabs to reach them.
 
 | button | does |
 |---|---|

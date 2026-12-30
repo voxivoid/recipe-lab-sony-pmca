@@ -18,7 +18,7 @@ class KeysTest {
     private static final Keys.Caps NONE = new Keys.Caps(false), FN = new Keys.Caps(true);
     private static final int[] EVERY_MODE = { Keys.H_RECIPE, Keys.H_TABS, Keys.H_VALUE, Keys.H_BRANDS, Keys.H_RECIPES,
             Keys.H_MENU_TOP, Keys.H_MENU_SUB, Keys.H_PAGE, Keys.H_LOGGER, Keys.H_MENU_TOP_VALUE, Keys.H_MENU_SUB_VALUE,
-            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING, Keys.H_MIXER_VALUE, Keys.H_GRADING_VALUE, Keys.H_TABS_EDITED };
+            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING, Keys.H_MIXER_VALUE, Keys.H_GRADING_VALUE };
 
     // ---- wheel backlog
     @Test void aFreshTurnIsTaken() {
@@ -152,10 +152,10 @@ class KeysTest {
         assertEquals(Arrays.asList("edit", "browse", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_TABS, FN).labels));
     }
 
-    @Test void theTabsLegendPointsAtTheEditButtonsWhileThereAreAny() {
-        assertEquals(Arrays.asList("edit", "Apply / Save", "browse", "menu (hold)", "hide", "exit"), Arrays.asList(Keys.hints(Keys.H_TABS_EDITED, FN).labels));
-        assertEquals(Keys.I_DOWN, Keys.hints(Keys.H_TABS_EDITED, FN).icons[1]);
-        Keys.Hints h = Keys.hints(Keys.H_VALUE, FN);
+    @Test void theTabsAndValuesLegends() {
+        Keys.Hints h = Keys.hints(Keys.H_TABS, FN);
+        assertEquals(Keys.I_DOWN, h.icons[0]); assertEquals(Keys.I_ENTER, h.alts[0], "both go into the tab");
+        h = Keys.hints(Keys.H_VALUE, FN);
         assertEquals(Arrays.asList("setting", "change", "default", "back"), Arrays.asList(h.labels));
         assertEquals(Keys.I_MENU, h.icons[3]); assertEquals(Keys.I_ENTER, h.alts[3], "centre goes back too");
     }

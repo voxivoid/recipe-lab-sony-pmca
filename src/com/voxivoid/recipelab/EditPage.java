@@ -8,19 +8,18 @@ import java.util.Arrays;
  * rows of {@link Params}: the ones that do something for the look staged ({@link Params#rowVisible}). Mixer and Grading hold
  * the same few for each of their colours or ranges, so they have a second line, the groups, between the tab and its values.
  *
- * The cursor is on one thing: the tab, a group, or a value. Centre goes in and MENU goes back a step; UP / DOWN never do
- * either: they walk the values, round and round, and on the tab go to the panel's other lines. Centre on a value goes back
- * too: to the tab, or to the groups, for the next one. LEFT / RIGHT pick a tab or a group, or change a value; any wheel or dial
- * does too, except that on a group it changes the picked value and takes the cursor there. Trash puts a value at its default;
- * on the tab it and MENU are the panel's own.
+ * The cursor is on one thing: the tab, a group, or a value, and the screen has them in that order from the top. DOWN and UP go
+ * that way: in from the tab, down the values to the last, and back out above the first. Centre goes in too, and from a value back out, as MENU does (on a group, to the tab). LEFT / RIGHT pick
+ * a tab or a group, or change a value; any wheel or dial does too, except that on a group it changes the picked value and
+ * takes the cursor there. Trash puts a value at its default; on the tab it, UP and MENU are the panel's own.
  *
  * What a key does and what the page shows is decided here; {@link EditPageView} draws it and MainActivity runs it.
  * Camera-free (tools/test.sh): no android.* import may appear here.
  */
 final class EditPage {
     static final int STYLE = 0, LIGHT = 1, COLOR = 2, GRADING = 3, MIXER = 4, LUT = 5, PROFILE = 6, QUALITY = 7, TABS = 8;
-    /** what a key did: not the page's (the shutter; on a tab, whatever works on the panel) · nothing · the cursor moved · a value changed · the user picked the quality · down, out of the page */
-    static final int PASS = 0, NOTHING = 1, MOVED = 2, CHANGED = 3, QUALITY_PICKED = 4, BELOW = 5;
+    /** what a key did: not the page's (the shutter; on a tab, whatever works on the panel) · nothing · the cursor moved · a value changed · the user picked the quality */
+    static final int PASS = 0, NOTHING = 1, MOVED = 2, CHANGED = 3, QUALITY_PICKED = 4;
     /** what the cursor is on */
     static final int ON_TAB = 0, ON_GROUP = 1, ON_VALUE = 2;
     /** the last group of Grading: how the three ranges meet */
@@ -121,18 +120,17 @@ final class EditPage {
                 return MOVED;
             }
             switch (sc) {
-                case Keys.K_ENTER: on = inner(); return MOVED;
-                case Keys.K_DOWN: return BELOW;
+                case Keys.K_DOWN: case Keys.K_ENTER: on = inner(); return MOVED;
                 default: return PASS;
             }
         }
         if (on == ON_GROUP && turn == 0) {
             if (side != 0) { group[tab] = wrap(group(), side, groups()); return MOVED; }
             switch (sc) {
-                case Keys.K_MENU: case Keys.K_SK1: on = ON_TAB; return MOVED;
-                case Keys.K_ENTER: on = ON_VALUE; return MOVED;
+                case Keys.K_UP: case Keys.K_MENU: case Keys.K_SK1: on = ON_TAB; return MOVED;
+                case Keys.K_DOWN: case Keys.K_ENTER: on = ON_VALUE; return MOVED;
             }
-            return own(sc) || sc == Keys.K_UP || sc == Keys.K_DOWN || Keys.isTrash(sc) ? NOTHING : PASS;
+            return own(sc) || Keys.isTrash(sc) ? NOTHING : PASS;
         }
         int item = item(edit), row = rows(edit)[item];
         pick(item, edit);                                        // the first of the tab counts as picked once it is used
@@ -144,11 +142,8 @@ final class EditPage {
             return Arrays.equals(was, edit) ? (moved ? MOVED : NOTHING) : quality ? QUALITY_PICKED : CHANGED;
         }
         switch (sc) {
-            case Keys.K_UP: case Keys.K_DOWN: {
-                int n = rows(edit).length;
-                pick(wrap(item, sc == Keys.K_UP ? -1 : 1, n), edit);
-                return n > 1 ? MOVED : NOTHING;
-            }
+            case Keys.K_UP: if (item > 0) pick(item - 1, edit); else on = outer(); return MOVED;
+            case Keys.K_DOWN: if (item == rows(edit).length - 1) return NOTHING; pick(item + 1, edit); return MOVED;
             case Keys.K_ENTER: case Keys.K_MENU: case Keys.K_SK1: on = outer(); return MOVED;
         }
         return own(sc) ? NOTHING : PASS;
@@ -178,9 +173,9 @@ final class EditPage {
         return Params.rowName(row);
     }
 
-    /** the legend under it ({@link Keys#hints}); {@code edited}: the buttons that keep or drop the edits are under the tabs */
-    int legend(boolean edited) {
-        if (on == ON_TAB) return edited ? Keys.H_TABS_EDITED : Keys.H_TABS;
+    /** the legend under it ({@link Keys#hints}) */
+    int legend() {
+        if (on == ON_TAB) return Keys.H_TABS;
         if (tab == MIXER) return on == ON_GROUP ? Keys.H_MIXER : Keys.H_MIXER_VALUE;
         if (tab == GRADING) return on == ON_GROUP ? Keys.H_GRADING : Keys.H_GRADING_VALUE;
         return Keys.H_VALUE;

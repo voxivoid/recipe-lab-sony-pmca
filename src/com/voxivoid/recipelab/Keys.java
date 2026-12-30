@@ -151,12 +151,12 @@ final class Keys {
      * change. H_RECIPES_CUSTOM on a custom recipe in the brand list, where a MENU hold opens its options; H_NAME under the name editor; H_ACTIONS on the edit buttons;
      * H_TRANSFER on the Transfer to phone page; H_MIXER and H_GRADING under the pages of the 3D LUT
      * ({@link EditPage}) with the cursor on the colours or ranges, *_VALUE with it on one of their values;
-     * H_VALUE with it on a value of another tab; H_TABS on the tab line, *_EDITED with the edit buttons under it.
+     * H_VALUE with it on a value of another tab; H_TABS on the tab line.
      */
     static final int H_RECIPE = 0, H_TABS = 1, H_VALUE = 2, H_BRANDS = 3, H_RECIPES = 4, H_MENU_TOP = 5, H_MENU_SUB = 6,
             H_PAGE = 7, H_LOGGER = 8, H_MENU_TOP_VALUE = 9, H_MENU_SUB_VALUE = 10, H_RECIPES_CUSTOM = 12,
             H_NAME = 14, H_ACTIONS = 15, H_TRANSFER = 16, H_SHARE = 17, H_MIXER = 18, H_GRADING = 19,
-            H_MIXER_VALUE = 20, H_GRADING_VALUE = 21, H_TABS_EDITED = 22;
+            H_MIXER_VALUE = 20, H_GRADING_VALUE = 21;
 
     /** one legend row: per item an icon, an optional shortcut icon drawn before it (I_NONE for none), and a label */
     static final class Hints {
@@ -194,9 +194,8 @@ final class Keys {
                 r.add(I_ENTER, Lang.t("action_favorite_hold"));
                 return r.add(I_MENU, Lang.t("action_menu_hold")).add(I_TRASH, Lang.t("action_hide")).add(I_MENU, Lang.t("action_exit")).done();
             }
-            case H_TABS: case H_TABS_EDITED: {
-                Row r = new Row().add(I_ENTER, Lang.t("action_edit"));
-                if (mode == H_TABS_EDITED) r.add(I_DOWN, Lang.t("button_apply") + " / " + Lang.t("button_save"));   // the buttons only show with the cursor on them, or on the recipe
+            case H_TABS: {
+                Row r = new Row().add(I_DOWN, I_ENTER, Lang.t("action_edit"));
                 if (caps.hasFn()) r.add(I_FN, Lang.t("action_browse"));
                 return r.add(I_MENU, Lang.t("action_menu_hold")).add(I_TRASH, Lang.t("action_hide")).add(I_MENU, Lang.t("action_exit")).done();
             }

@@ -2762,7 +2762,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean onPage() { return line == LINE_TABS && panelUp(overlay); }
     private boolean insidePage() { return onPage() && page.on() != EditPage.ON_TAB; }
 
-    /** UP / DOWN: recipe name → tabs → edit buttons (while there are edits) → recipe name */
+    private String[] editLabels() {
+        int[] acts = actions();
+        String[] s = new String[acts.length];
+        for (int i = 0; i < s.length; i++) s[i] = CustomRecipes.editLabel(acts[i]);
+        return s;
+    }
+
+    /** UP / DOWN: recipe name → edit buttons (while there are edits) → tabs → recipe name */
     private void moveLine(int dir) {
         line = Params.nextLine(line, dir, actions().length > 0);
         if (line == LINE_TABS) page.home();
@@ -2834,7 +2841,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String warning = Params.metaLine(edit, previewOk ? null : previewErr);
             boolean unseen = lutUnseen && (page.tab() == EditPage.MIXER || page.tab() == EditPage.GRADING);
             pageView.set(page, edit, editCube, Recipes.displayName(r), dirty, edited(),
-                    unseen ? Lang.t(IspBodies.liveViewApart(ispModel, ispFw) ? "lut_photos_only" : "lut_unseen") : warning.isEmpty() ? null : warning, actions().length > 0, overlay != OV_QUIET);
+                    unseen ? Lang.t(IspBodies.liveViewApart(ispModel, ispFw) ? "lut_photos_only" : "lut_unseen") : warning.isEmpty() ? null : warning, editLabels(), overlay != OV_QUIET);
             return;
         }
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
@@ -2891,7 +2898,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int did = page.key(sc, edit, editCube, recipeQuality(library.get(recipe)));
         if (did == EditPage.PASS) return false;
         if (isMenu(sc)) swallowMenuUp = true;                        // it went back a step: its release does not leave the app
-        if (did == EditPage.BELOW) { moveLine(+1); return true; }
         if (did == EditPage.QUALITY_PICKED) qualityChanged();
         if (did == EditPage.CHANGED || did == EditPage.QUALITY_PICKED) previewLater();   // live view follows once the wheel rests
         if (did != EditPage.NOTHING) render();

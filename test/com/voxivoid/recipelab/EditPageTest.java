@@ -54,8 +54,8 @@ class EditPageTest {
 
     @Test void onTheTabThePanelKeepsItsKeys() {
         for (int k : new int[] { Keys.K_UP, Keys.K_MENU, Keys.K_SK1, Keys.K_FN, Keys.K_DELETE, Keys.K_SK2, Keys.K_S1, Keys.K_S2 }) assertEquals(EditPage.PASS, press(k), Keys.name(k));
-        assertEquals(EditPage.BELOW, press(Keys.K_DOWN));
-        assertEquals(EditPage.ON_TAB, p.on());
+        assertEquals(EditPage.MOVED, press(Keys.K_DOWN)); at(R_LOOK);
+        assertEquals(EditPage.MOVED, press(Keys.K_UP)); assertEquals(EditPage.ON_TAB, p.on(), "up from the first value, out again");
     }
 
     // ------------------------------------------------------------ the values
@@ -72,13 +72,14 @@ class EditPageTest {
                     p.home(); press(Keys.K_ENTER);
                     if (p.groups() > 0) { assertEquals(EditPage.ON_GROUP, p.on()); if (g > 0) press(Keys.K_RIGHT); assertEquals(g, p.group()); }
                     if (p.groups() > 0) press(Keys.K_ENTER);
-                    int n = p.rows(e).length, first = p.item(e);
+                    int n = p.rows(e).length;
+                    while (p.item(e) > 0) press(Keys.K_UP);
                     for (int i = 0; i < n; i++) {
-                        assertEquals(EditPage.ON_VALUE, p.on()); assertEquals((first + n - i) % n, p.item(e));
+                        assertEquals(EditPage.ON_VALUE, p.on()); assertEquals(i, p.item(e));
                         assertTrue(seen.add(row()) || row() == R_LOOK, ROW_NAME[row()] + " twice");
-                        press(Keys.K_UP);
+                        assertEquals(i < n - 1 ? EditPage.MOVED : EditPage.NOTHING, press(Keys.K_DOWN));
                     }
-                    assertEquals(EditPage.ON_VALUE, p.on()); assertEquals(first, p.item(e), "up goes round the values");
+                    assertEquals(n - 1, p.item(e), "down stops at the last value");
                 }
             }
         }
@@ -101,10 +102,7 @@ class EditPageTest {
         press(Keys.K_RIGHT, Keys.K_LEFT, Keys.K_ENTER); at(R_SAT);
         for (int k : new int[] { Keys.K_MENU, Keys.K_SK1 }) { assertEquals(EditPage.MOVED, press(k)); assertEquals(EditPage.ON_TAB, p.on()); press(Keys.K_ENTER); }
         press(Keys.K_DOWN, Keys.K_DOWN); at(R_SHARP);
-        press(Keys.K_DOWN); at(R_LOOK);
-        press(Keys.K_UP); at(R_SHARP);
-        open(EditPage.QUALITY); press(Keys.K_ENTER);
-        assertEquals(EditPage.NOTHING, press(Keys.K_UP)); assertEquals(EditPage.NOTHING, press(Keys.K_DOWN)); at(R_QUAL);
+        assertEquals(EditPage.NOTHING, press(Keys.K_DOWN)); at(R_SHARP);
     }
 
     @Test void everyWheelAndDialAndLeftRightChangeTheValueAndNothingElse() {
@@ -148,7 +146,7 @@ class EditPageTest {
                 assertEquals(was != e[r] ? EditPage.CHANGED : EditPage.NOTHING, did, ROW_NAME[r]);
                 assertEquals(r == R_QUAL ? Q_FINE : Params.def(r), e[r], ROW_NAME[r]);
                 assertEquals(EditPage.NOTHING, press(Keys.K_SK2), "already there");
-                press(Keys.K_UP);
+                press(Keys.K_DOWN);
             }
         }
         neutral[R_KELVIN] = e[R_KELVIN]; neutral[R_QUAL] = Q_FINE;
@@ -193,9 +191,10 @@ class EditPageTest {
         open(EditPage.MIXER);
         press(Keys.K_ENTER); assertEquals(EditPage.ON_GROUP, p.on());
         press(Keys.K_RIGHT); assertEquals(1, p.group());
-        for (int k : new int[] { Keys.K_UP, Keys.K_DOWN }) { assertEquals(EditPage.NOTHING, press(k)); assertEquals(EditPage.ON_GROUP, p.on()); }
-        press(Keys.K_ENTER); at(R_MIX0 + 3);
-        press(Keys.K_UP); at(R_MIX0 + 3 + 2);
+        press(Keys.K_UP); assertEquals(EditPage.ON_TAB, p.on());
+        press(Keys.K_DOWN, Keys.K_DOWN); at(R_MIX0 + 3);
+        press(Keys.K_UP); assertEquals(EditPage.ON_GROUP, p.on(), "up from the first value, to the colours");
+        press(Keys.K_DOWN, Keys.K_DOWN, Keys.K_DOWN); at(R_MIX0 + 3 + 2);
         press(Keys.K_UP); assertEquals("ORANGE SAT", ROW_NAME[row()]);
         press(Keys.K_ENTER); assertEquals(EditPage.ON_GROUP, p.on(), "centre on a value goes back to its colour");
         press(Keys.K_RIGHT, Keys.K_ENTER); assertEquals("YELLOW SAT", ROW_NAME[row()], "the value picked stays from colour to colour");
@@ -221,7 +220,7 @@ class EditPageTest {
     }
 
     @Test void theBlendingGroupHasItsOwnTwoValues() {
-        open(EditPage.GRADING); press(Keys.K_ENTER, Keys.K_ENTER, Keys.K_UP); assertEquals("SHADOWS LUM", ROW_NAME[row()]);
+        open(EditPage.GRADING); press(Keys.K_ENTER, Keys.K_ENTER, Keys.K_DOWN, Keys.K_DOWN); assertEquals("SHADOWS LUM", ROW_NAME[row()]);
         press(Keys.K_ENTER, Keys.K_LEFT); assertEquals(EditPage.GROUP_BLEND, p.group());
         press(Keys.K_ENTER, Keys.K_DOWN); at(R_GRADEEND);
         press(Keys.K_UP, Keys.K_RIGHT); assertEquals(LutGrade.BLENDING_DEFAULT + LUT_STEP, e[R_GRADE0 + LutGrade.BLENDING]);
@@ -252,10 +251,10 @@ class EditPageTest {
 
     @Test void theLegendFollowsTheCursor() {
         open(EditPage.STYLE);
-        assertEquals(Keys.H_TABS, p.legend(false)); assertEquals(Keys.H_TABS_EDITED, p.legend(true));
-        press(Keys.K_ENTER); assertEquals(Keys.H_VALUE, p.legend(true));
-        open(EditPage.MIXER); press(Keys.K_ENTER); assertEquals(Keys.H_MIXER, p.legend(false)); press(Keys.K_ENTER); assertEquals(Keys.H_MIXER_VALUE, p.legend(false));
-        open(EditPage.GRADING); press(Keys.K_ENTER); assertEquals(Keys.H_GRADING, p.legend(false)); press(Keys.K_ENTER); assertEquals(Keys.H_GRADING_VALUE, p.legend(false));
+        assertEquals(Keys.H_TABS, p.legend());
+        press(Keys.K_ENTER); assertEquals(Keys.H_VALUE, p.legend());
+        open(EditPage.MIXER); press(Keys.K_ENTER); assertEquals(Keys.H_MIXER, p.legend()); press(Keys.K_ENTER); assertEquals(Keys.H_MIXER_VALUE, p.legend());
+        open(EditPage.GRADING); press(Keys.K_ENTER); assertEquals(Keys.H_GRADING, p.legend()); press(Keys.K_ENTER); assertEquals(Keys.H_GRADING_VALUE, p.legend());
     }
 
     @Test void aTabIsMarkedForItsOwnSettingsOnly() {
