@@ -278,6 +278,7 @@ class ScreenFitTest {
             { Keys.H_MENU_TOP, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_SUB, (int) (W - 2 * MENU_PAD) }, { Keys.H_MENU_TOP_VALUE, (int) (W - 2 * MENU_PAD) },
             { Keys.H_MENU_SUB_VALUE, (int) (W - 2 * MENU_PAD) }, { Keys.H_PAGE, (int) (W - 2 * MENU_PAD) }, { Keys.H_LOGGER, (int) (W - 2 * MENU_PAD) },
             { Keys.H_MIXER, (int) PANEL_WIDTH }, { Keys.H_GRADING, (int) PANEL_WIDTH },
+            { Keys.H_MIXER_VALUE, (int) PANEL_WIDTH }, { Keys.H_GRADING_VALUE, (int) PANEL_WIDTH },
             { Keys.H_TRANSFER, (int) (W - 2 * MENU_PAD) }, { Keys.H_NAME, (int) (W - 2 * 16) }, { Keys.H_SHARE, (int) (W - 2 * QR_PAD) },
         };
         eachLanguage(new Runnable() { public void run() {
@@ -413,7 +414,8 @@ class ScreenFitTest {
                     }
                     p.key(Keys.K_RIGHT, new int[Params.N]);
                 }
-                lines("page legend", "kind " + kind, "", legendLines(lang, Keys.hints(p.legend(), new Keys.Caps(true)), PANEL_WIDTH), 1);
+                for (int n = 0; n < 2; n++, p.key(Keys.K_ENTER, new int[Params.N]))
+                    lines("page legend", "kind " + kind + (p.onValue() ? " on a value" : ""), "", legendLines(lang, Keys.hints(p.legend(), new Keys.Caps(true)), PANEL_WIDTH), 1);
             }
         } });
         verdict("3D LUT pages");

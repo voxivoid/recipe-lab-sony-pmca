@@ -62,7 +62,7 @@ public class LutPageView extends View {
         y += HEAD * d;
 
         for (int i = 0; i < page.items(); i++, y += ROW * d) {
-            boolean on = i == page.item();
+            boolean on = page.onValue() && i == page.item();
             if (on) { fill.setColor(0x26FFFFFF); r.set(pad - 6 * d, y, w - pad + 6 * d, y + ROW * d); c.drawRoundRect(r, 4 * d, 4 * d, fill); }
             style(11, on ? ACCENT : DIM, on, Paint.Align.LEFT); c.drawText(page.itemName(i), pad, baseline(y, ROW), text);
             style(11, on ? ACCENT : WHITE, true, Paint.Align.RIGHT); c.drawText(page.value(i, rows), w - pad, baseline(y, ROW), text);
@@ -72,13 +72,13 @@ public class LutPageView extends View {
 
         float tw = (w - 2 * pad) / page.tabs();
         for (int t = 0; t < page.tabs(); t++) {
-            boolean on = t == page.tab();
+            boolean picked = t == page.tab(), on = picked && !page.onValue();   // orange is the cursor, and only one thing has it
             float x = pad + t * tw, cx = x + tw / 2;
-            if (on) { fill.setColor(ACCENT); r.set(x + d, y, x + tw - d, y + TABS * d); c.drawRoundRect(r, 4 * d, 4 * d, fill); }
+            if (picked) { fill.setColor(on ? ACCENT : 0x33FFFFFF); r.set(x + d, y, x + tw - d, y + TABS * d); c.drawRoundRect(r, 4 * d, 4 * d, fill); }
             if (on) { fill.setColor(INK); r.set(cx - 12.5f * d, y + 2.5f * d, cx + 12.5f * d, y + 13.5f * d); c.drawRoundRect(r, 4 * d, 4 * d, fill); }   // an orange swatch on the orange tab
             fill.setColor(page.swatch(t, rows)); r.set(cx - 11 * d, y + 4 * d, cx + 11 * d, y + 12 * d); c.drawRoundRect(r, 3 * d, 3 * d, fill);
             if (page.changed(t, rows)) { fill.setColor(on ? INK : WHITE); c.drawCircle(cx + 18 * d, y + 8 * d, 2 * d, fill); }
-            style(9, on ? INK : DIM, on, Paint.Align.CENTER); c.drawText(page.tabName(t), cx, baseline(y + 14 * d, 12), text);
+            style(9, on ? INK : picked ? WHITE : DIM, picked, Paint.Align.CENTER); c.drawText(page.tabName(t), cx, baseline(y + 14 * d, 12), text);
         }
         y += (TABS + GAP) * d;
         if (keys) legend.draw(c, pad, y + legend.height() / 2, w - 2 * pad, Keys.hints(page.legend(), caps));

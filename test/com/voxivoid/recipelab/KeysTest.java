@@ -18,7 +18,7 @@ class KeysTest {
     private static final Keys.Caps NONE = new Keys.Caps(false), FN = new Keys.Caps(true);
     private static final int[] EVERY_MODE = { Keys.H_RECIPE, Keys.H_CHIPS, Keys.H_EDIT, Keys.H_BRANDS, Keys.H_RECIPES,
             Keys.H_MENU_TOP, Keys.H_MENU_SUB, Keys.H_PAGE, Keys.H_LOGGER, Keys.H_MENU_TOP_VALUE, Keys.H_MENU_SUB_VALUE,
-            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING };
+            Keys.H_RECIPES_CUSTOM, Keys.H_NAME, Keys.H_ACTIONS, Keys.H_TRANSFER, Keys.H_SHARE, Keys.H_MIXER, Keys.H_GRADING, Keys.H_MIXER_VALUE, Keys.H_GRADING_VALUE };
 
     // ---- wheel backlog
     @Test void aFreshTurnIsTaken() {
@@ -197,11 +197,16 @@ class KeysTest {
     }
 
     @Test void theLutPagesNameEveryKeyTheyTake() {
-        for (int mode : new int[] { Keys.H_MIXER, Keys.H_GRADING }) for (Keys.Caps caps : new Keys.Caps[] { NONE, FN }) {
-            Keys.Hints h = Keys.hints(mode, caps);
-            assertEquals(Arrays.asList(mode == Keys.H_MIXER ? "colour" : "range", "setting", "change", "default", "back"), Arrays.asList(h.labels));
-            assertArrayEquals(new int[] { Keys.I_LEFTRIGHT, Keys.I_UPDOWN, Keys.I_WHEEL, Keys.I_TRASH, Keys.I_MENU }, h.icons);
-            assertArrayEquals(new int[] { Keys.I_NONE, Keys.I_NONE, Keys.I_NONE, Keys.I_NONE, Keys.I_ENTER }, h.alts, "MENU or centre");
+        for (Keys.Caps caps : new Keys.Caps[] { NONE, FN }) for (boolean mixer : new boolean[] { true, false }) {
+            String tab = mixer ? "colour" : "range";
+            Keys.Hints h = Keys.hints(mixer ? Keys.H_MIXER : Keys.H_GRADING, caps);
+            assertEquals(Arrays.asList(tab, "setting", "change", "back"), Arrays.asList(h.labels));
+            assertArrayEquals(new int[] { Keys.I_LEFTRIGHT, Keys.I_UPDOWN, Keys.I_WHEEL, Keys.I_MENU }, h.icons);
+            assertArrayEquals(new int[] { Keys.I_NONE, Keys.I_ENTER, Keys.I_NONE, Keys.I_NONE }, h.alts);
+            h = Keys.hints(mixer ? Keys.H_MIXER_VALUE : Keys.H_GRADING_VALUE, caps);
+            assertEquals(Arrays.asList("setting", "change", "default", tab, "back"), Arrays.asList(h.labels));
+            assertArrayEquals(new int[] { Keys.I_UPDOWN, Keys.I_WHEEL, Keys.I_TRASH, Keys.I_ENTER, Keys.I_MENU }, h.icons);
+            assertArrayEquals(new int[] { Keys.I_NONE, Keys.I_LEFTRIGHT, Keys.I_NONE, Keys.I_NONE, Keys.I_NONE }, h.alts);
         }
     }
 

@@ -816,11 +816,12 @@ A page takes the panel's place at the bottom, at most a third of the screen, leg
 
 | key | does |
 |---|---|
-| left / right | the colour, *Tone* last; or shadows, midtones, highlights, global, *Blending* last. Wraps, and keeps the value picked |
-| up / down | hue, saturation, luminance; the five tone points; blending, balance. Wraps |
-| wheel, any dial | changes the value: 1 a step on the mixer, `Params.LUT_STEP` (5) on the grade, whose hue wraps |
-| trash | the value's default. Acts on the press; no hold to reset here |
-| centre, MENU | back to the chip. Holding MENU does the same and opens no menu |
+| centre | the cursor (orange, on one thing only) from the tabs to the value picked last, and back. A page opens on the tabs |
+| left / right | on the tabs: the colour, *Tone* last; or shadows, midtones, highlights, global, *Blending* last. Wraps, and keeps the value picked. On a value: changes it, as the wheel does |
+| up / down | a ring: the tabs, then hue, saturation, luminance; the five tone points; blending, balance |
+| wheel, any dial | changes the value: 1 a step on the mixer, `Params.LUT_STEP` (5) on the grade, whose hue wraps. From the tabs it takes the cursor to the value |
+| trash | on a value: its default. Acts on the press; no hold to reset here. On the tabs: nothing |
+| MENU | back to the chip. Holding it does the same and opens no menu |
 | shutter | shoots, the page stays |
 | Fn, playback, AEL, C1, DISP | nothing |
 

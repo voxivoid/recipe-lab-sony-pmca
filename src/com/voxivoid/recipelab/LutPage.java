@@ -3,15 +3,17 @@ package com.voxivoid.recipelab;
 /**
  * The two pages over live view that edit what goes into the 3D LUT: the colour mixer (eight colours, then the tone points)
  * and the grading wheels (three ranges, the whole picture, then blending and balance). One of the strip's chips opens each
- * ({@link #of}). LEFT / RIGHT pick a tab, UP / DOWN a value in it, any wheel or dial changes the value, trash puts it at its
- * default, centre or MENU goes back. The values are rows of {@link Params}, so the page holds only where the highlight is.
+ * ({@link #of}). The cursor is on the tabs, where LEFT / RIGHT pick one, or on a value, where LEFT / RIGHT change it and
+ * trash puts it at its default. Centre goes from one to the other; UP / DOWN walk the values and, past either end, the tabs.
+ * Any wheel or dial changes the value from both, taking the cursor to it. MENU leaves. The values are rows of
+ * {@link Params}, so the page holds only where the cursor is.
  *
  * What a key does and what the page shows is decided here; {@link LutPageView} draws it and MainActivity runs it.
  * Camera-free (tools/test.sh): no android.* import may appear here.
  */
 final class LutPage {
     static final int MIXER = 0, GRADING = 1, KINDS = 2;
-    /** what a key did: not the page's (the shutter) · nothing · another tab or value · the value changed · leave the page */
+    /** what a key did: not the page's (the shutter) · nothing · the cursor moved · the value changed · leave the page */
     static final int PASS = 0, NOTHING = 1, MOVED = 2, CHANGED = 3, BACK = 4;
     /** the tab after the colours, and the one after the ranges */
     static final int TAB_TONE = LutMix.BANDS, TAB_BLEND = LutGrade.RANGES;
@@ -24,6 +26,8 @@ final class LutPage {
 
     final int kind;
     private int tab, prop, last;                                // prop: the value picked on the colour tabs, kept from one to the next; last: on the last tab
+
+    private boolean onValue;                                    // the cursor is on the picked value, not on the tabs
 
     LutPage(int kind) { this.kind = kind; }
 
@@ -38,7 +42,9 @@ final class LutPage {
     int tab() { return tab; }
     /** how many values the tab has */
     int items() { return keys(tab).length; }
-    /** the value picked, top to bottom */
+    /** whether the cursor is on the picked value; else it is on the tab */
+    boolean onValue() { return onValue; }
+    /** the value picked, top to bottom: where centre and the wheel take the cursor */
     int item() { return tab < tabs() - 1 ? prop : last; }
 
     /** the row of {@link Params} a tab's value is */
@@ -47,23 +53,28 @@ final class LutPage {
     int row() { return row(tab, item()); }
 
     // ------------------------------------------------------------ the keys
-    /** one key press on the page, which moves the highlight or changes {@code edit}; repeats of a held key come here too */
+    /** one key press on the page, which moves the cursor or changes {@code edit}; repeats of a held key come here too */
     int key(int sc, int[] edit) {
         int dir = Keys.turn(sc), row = row(), was = edit[row];
+        boolean moved = dir != 0 && !onValue;
+        if (dir != 0) onValue = true;                            // what a turn changes is what the cursor shows
+        else if (onValue) dir = sc == Keys.K_RIGHT ? 1 : sc == Keys.K_LEFT ? -1 : 0;
         if (dir != 0) Params.step(edit, row, dir, 0);
-        else if (Keys.isTrash(sc)) edit[row] = Params.def(row);
+        else if (Keys.isTrash(sc)) { if (onValue) edit[row] = Params.def(row); }
         else switch (sc) {
             case Keys.K_LEFT: case Keys.K_RIGHT: tab = wrap(tab, sc == Keys.K_RIGHT ? 1 : -1, tabs()); return MOVED;
-            case Keys.K_UP: case Keys.K_DOWN: {
-                int to = wrap(item(), sc == Keys.K_DOWN ? 1 : -1, items());
-                if (tab < tabs() - 1) prop = to; else last = to;
+            case Keys.K_UP: case Keys.K_DOWN: {                  // a ring: the tabs, then the values top to bottom
+                int to = wrap(onValue ? item() + 1 : 0, sc == Keys.K_DOWN ? 1 : -1, items() + 1);
+                onValue = to > 0;
+                if (onValue) { if (tab < tabs() - 1) prop = to - 1; else last = to - 1; }
                 return MOVED;
             }
-            case Keys.K_ENTER: case Keys.K_MENU: case Keys.K_SK1: return BACK;
+            case Keys.K_ENTER: onValue = !onValue; return MOVED;
+            case Keys.K_MENU: case Keys.K_SK1: onValue = false; return BACK;   // it opens on the tabs
             case Keys.K_FN: case Keys.K_PLAY: case Keys.K_AEL: case Keys.K_C1: case Keys.K_DISP: return NOTHING;
             default: return PASS;
         }
-        return edit[row] != was ? CHANGED : NOTHING;
+        return edit[row] != was ? CHANGED : moved ? MOVED : NOTHING;
     }
 
     private static int wrap(int at, int dir, int n) { return (at + n + dir) % n; }
@@ -75,7 +86,10 @@ final class LutPage {
     String value(int item, int[] edit) { int r = row(tab, item); return Params.fmt(r, edit[r], edit); }
 
     /** the legend under it ({@link Keys#hints}) */
-    int legend() { return kind == MIXER ? Keys.H_MIXER : Keys.H_GRADING; }
+    int legend() {
+        if (onValue) return kind == MIXER ? Keys.H_MIXER_VALUE : Keys.H_GRADING_VALUE;
+        return kind == MIXER ? Keys.H_MIXER : Keys.H_GRADING;
+    }
 
     /** whether a tab holds a value that is not at its default */
     boolean changed(int t, int[] edit) {

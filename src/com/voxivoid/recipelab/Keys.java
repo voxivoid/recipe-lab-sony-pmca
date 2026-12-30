@@ -149,11 +149,13 @@ final class Keys {
     /**
      * The legend rows: the main panel's three, the browser's two columns, and the menu's — *_VALUE on a row left / right
      * change. H_RECIPES_CUSTOM on a custom recipe in the brand list, where a MENU hold opens its options; H_NAME under the name editor; H_ACTIONS on the edit buttons;
-     * H_TRANSFER on the Transfer to phone page; H_MIXER and H_GRADING under the pages of the 3D LUT ({@link LutPage}).
+     * H_TRANSFER on the Transfer to phone page; H_MIXER and H_GRADING under the pages of the 3D LUT
+     * ({@link LutPage}) with the cursor on the tabs, *_VALUE with it on a value.
      */
     static final int H_RECIPE = 0, H_CHIPS = 1, H_EDIT = 2, H_BRANDS = 3, H_RECIPES = 4, H_MENU_TOP = 5, H_MENU_SUB = 6,
             H_PAGE = 7, H_LOGGER = 8, H_MENU_TOP_VALUE = 9, H_MENU_SUB_VALUE = 10, H_RECIPES_CUSTOM = 12,
-            H_NAME = 14, H_ACTIONS = 15, H_TRANSFER = 16, H_SHARE = 17, H_MIXER = 18, H_GRADING = 19;
+            H_NAME = 14, H_ACTIONS = 15, H_TRANSFER = 16, H_SHARE = 17, H_MIXER = 18, H_GRADING = 19,
+            H_MIXER_VALUE = 20, H_GRADING_VALUE = 21;
 
     /** one legend row: per item an icon, an optional shortcut icon drawn before it (I_NONE for none), and a label */
     static final class Hints {
@@ -212,8 +214,11 @@ final class Keys {
             case H_TRANSFER: return new Row().add(I_MENU, Lang.t("action_stop")).done();
             case H_SHARE: return new Row().add(I_UPDOWN, Lang.t("action_move")).add(I_LEFTRIGHT, Lang.t("action_shape")).add(I_ENTER, Lang.t("action_select")).add(I_MENU, Lang.t("action_back")).done();
             case H_MIXER: case H_GRADING:                        // the wheel is named here: everywhere else it walks, as left / right do
-                return new Row().add(I_LEFTRIGHT, Lang.t(mode == H_MIXER ? "action_color" : "action_range")).add(I_UPDOWN, Lang.t("action_setting"))
-                        .add(I_WHEEL, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default")).add(I_MENU, I_ENTER, Lang.t("action_back")).done();
+                return new Row().add(I_LEFTRIGHT, Lang.t(mode == H_MIXER ? "action_color" : "action_range")).add(I_UPDOWN, I_ENTER, Lang.t("action_setting"))
+                        .add(I_WHEEL, Lang.t("action_change")).add(I_MENU, Lang.t("action_back")).done();
+            case H_MIXER_VALUE: case H_GRADING_VALUE:
+                return new Row().add(I_UPDOWN, Lang.t("action_setting")).add(I_WHEEL, I_LEFTRIGHT, Lang.t("action_change")).add(I_TRASH, Lang.t("action_default"))
+                        .add(I_ENTER, Lang.t(mode == H_MIXER_VALUE ? "action_color" : "action_range")).add(I_MENU, Lang.t("action_back")).done();
             default: return new Row().done();
         }
     }

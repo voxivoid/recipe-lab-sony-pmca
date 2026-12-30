@@ -323,11 +323,12 @@ Go down to the last chips and press **centre** on **MIXER** or **GRADE**. A page
 
 | key | does |
 |---|---|
-| **left / right** | next colour, or next range |
-| **up / down** | next setting |
-| **wheel**, **top dial** | change it |
-| **TRASH** | back to its default |
-| **centre**, **MENU** | back to the chips |
+| **centre** | from a colour (or range) to its settings, and back |
+| **left / right** | on a colour: the next one. On a setting: change it |
+| **up / down** | next setting; past the first or last, the colours |
+| **wheel**, **top dial** | change the setting, from anywhere |
+| **TRASH** | on a setting: back to its default |
+| **MENU** | back to the chips |
 | **shutter** | take a photo |
 
 A third chip, **LUT**, shows when a recipe from Recipe Lab Studio brings a LUT. **centre** it and turn the wheel to set its strength.
