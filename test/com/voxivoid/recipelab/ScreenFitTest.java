@@ -385,7 +385,8 @@ class ScreenFitTest {
                     for (int on = 0; on < 3; on++) {              // on the tab, a group, a value
                         for (boolean edited : new boolean[] { false, true }) for (Keys.Caps caps : new Keys.Caps[] { Keys.Caps.UNKNOWN, new Keys.Caps(true) }) {
                             int n = legendLines(lang, Keys.hints(p.legend(edited), caps), PANEL_WIDTH);
-                            float h = pageHeight(Math.min(EditPage.SHOWN, p.rows(e).length), p.groups() > 0, n);
+                            if (p.groups() > 0) assertTrue(PAGE_GROUPS + PAGE_GAP + p.rows(e).length * PAGE_ROW <= EditPage.SHOWN * PAGE_ROW, "the groups and their values keep to the room under the tabs");
+                            float h = pageHeight(n);
                             fit("page height", tab + ", cursor " + p.on() + (edited ? ", edited" : ""), n + " legend lines", h, PAGE_MAX);
                         }
                         p.key(Keys.K_ENTER, e, cube, Params.Q_FINE);

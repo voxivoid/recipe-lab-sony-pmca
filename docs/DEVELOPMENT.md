@@ -816,7 +816,8 @@ with a cube. *Mixer* and *Grading* hold the same few values for each colour or r
 `MainActivity.line` says which line of the panel the cursor is on: the recipe's name, the tabs or the edit buttons. On the
 tabs the page takes the panel's place at the bottom, at most a third of the screen, legend included
 (`ScreenBudget.PAGE_MAX`), which leaves no room for the buttons: they are back with the cursor on them or on the name, and
-the legend points down at them. Five values show at once (`EditPage.SHOWN`), a longer tab scrolls.
+the legend points down at them. From the top: the recipe's name, the tabs, the groups, the values, the legend. Five values show at once (`EditPage.SHOWN`),
+a longer tab scrolls; the room under the tabs is the same on every tab, so the tabs do not move.
 
 | key | on a tab | on a group (Mixer, Grading) | on a value |
 |---|---|---|---|

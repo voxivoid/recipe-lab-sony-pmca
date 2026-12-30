@@ -103,8 +103,8 @@ final class ScreenBudget {
     static float pageTabRoom(int tabs) { return PANEL_WIDTH / tabs - 2 - 2 * 7; }
     /** a colour or range, less the gap and 1 px of air on each side; its mark is by the swatch */
     static float pageGroupRoom(int groups) { return PANEL_WIDTH / groups - 4; }
-    static float pageHeight(int items, boolean groups, int legendLines) {
-        return PAGE_TOP + PAGE_HEAD + items * PAGE_ROW + PAGE_GAP + (groups ? PAGE_GROUPS + PAGE_GAP : 0) + PAGE_TABS + PAGE_GAP + legendHeight(legendLines) + PAGE_BOTTOM;
+    static float pageHeight(int legendLines) {                  // under the tabs, the same room whatever the tab holds
+        return PAGE_TOP + PAGE_HEAD + 2 + PAGE_TABS + PAGE_GAP + EditPage.SHOWN * PAGE_ROW + PAGE_GAP + legendHeight(legendLines) + PAGE_BOTTOM;
     }
     /** POLICY: the picture is what the page is about, so it takes at most a third of the screen, legend included */
     static final float PAGE_MAX = H / 3;

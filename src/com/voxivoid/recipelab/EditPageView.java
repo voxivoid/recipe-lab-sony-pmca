@@ -12,13 +12,13 @@ import android.view.View;
 
 /**
  * Draws an {@link EditPage}. In the panel, under the recipe's name, only its tabs ({@link #setTabs}). With the cursor on
- * the page, in the panel's place over the bottom of the live view ({@link #set}): the recipe's name, the values of the tab,
- * each on a track or between arrows, the tab's groups with their colour, the tabs, the key legend. The tabs stay where they
- * are when a tab has more values than another; the box grows upwards. At most a third of the screen (ScreenBudget, in the
- * tests), as the picture is what the page is about.
+ * the page, in the panel's place over the bottom of the live view ({@link #set}): the recipe's name, the tabs, the tab's
+ * groups with their colour, the values of the tab, each on a track or between arrows, the key legend. Under the tabs there is
+ * always room for {@link EditPage#SHOWN} values (the groups and their three take the same), so the tabs stay where they are
+ * from one tab to the next. At most a third of the screen (ScreenBudget, in the tests), as the picture is what the page is about.
  */
 public class EditPageView extends View {
-    private static final int ACCENT = 0xFFF2B85C, INK = 0xFF1A1208, WHITE = 0xFFFFFFFF, DIM = 0xB3FFFFFF;
+    private static final int ACCENT = 0xFFF2B85C, BADGE_ACTIVE = 0xFF2E8B57, BADGE_PREVIEW = 0xFFB8741A, BADGE_EDITED = 0xFF3A6EA5, INK = 0xFF1A1208, WHITE = 0xFFFFFFFF, DIM = 0xB3FFFFFF;
     /** in dp; ScreenBudget holds the same numbers */
     static final int PAD = 12, TOP = 6, HEAD = 14, ROW = 16, GROUPS = 27, TABS = 18, GAP = 5, BOTTOM = 6, NAME = 150, VALUE = 52;
 
@@ -30,8 +30,8 @@ public class EditPageView extends View {
     private EditPage page;
     private int[] rows;
     private LutLook.Cube cube;
-    private String title, state, note;
-    private boolean open, edited, keys;
+    private String title, note;
+    private boolean open, preview, changed, edited, keys;
 
     public EditPageView(Context c, AttributeSet a) {
         super(c, a);
@@ -49,23 +49,22 @@ public class EditPageView extends View {
     }
 
     /**
-     * The whole page. {@code title}: the recipe's name; {@code state}: what its badges say; {@code note}: a warning, null for
-     * none; {@code edited}: the panel has edit buttons under the tabs; {@code keys}: with the legend, which No keys hides here too.
+     * The whole page. {@code title}: the recipe's name; {@code preview}, {@code changed}: its badges, as on the panel (PREVIEW
+     * or ACTIVE, then EDITED); {@code note}: a warning, null for none; {@code edited}: the panel has edit buttons under the tabs; {@code keys}: with the legend, which No keys hides here too.
      */
-    void set(EditPage page, int[] rows, LutLook.Cube cube, String title, String state, String note, boolean edited, boolean keys) {
-        this.page = page; this.rows = rows; this.cube = cube; this.title = title; this.state = state; this.note = note;
+    void set(EditPage page, int[] rows, LutLook.Cube cube, String title, boolean preview, boolean changed, String note, boolean edited, boolean keys) {
+        this.page = page; this.rows = rows; this.cube = cube; this.title = title; this.preview = preview; this.changed = changed; this.note = note;
         this.edited = edited; this.keys = keys; open = true;
         requestLayout(); invalidate();                           // another tab may have more values
     }
 
-    private int shown() { return Math.min(EditPage.SHOWN, page.rows(rows).length); }
     private Keys.Hints hints() { return Keys.hints(page.legend(edited), caps); }
 
     @Override
     protected void onMeasure(int w, int h) {
         float width = MeasureSpec.getSize(w), need = TABS * d;
         if (open && page != null) {
-            need += (TOP + HEAD + shown() * ROW + GAP + (page.groups() > 0 ? GROUPS + GAP : 0) + BOTTOM) * d;
+            need += (TOP + HEAD + 2 + GAP + EditPage.SHOWN * ROW + BOTTOM) * d;
             if (keys) need += GAP * d + legend.height(legend.lines(width - 2 * PAD * d, hints()));
         }
         setMeasuredDimension((int) width, (int) Math.ceil(need));
@@ -79,10 +78,14 @@ public class EditPageView extends View {
         fill.setColor(0xB8000000); c.drawRect(0, 0, w, getHeight(), fill);
 
         head(c, pad, y, w - 2 * pad);
-        y += HEAD * d;
+        y += (HEAD + 2) * d;
+        tabs(c, pad, y, w - 2 * pad);
+        y += (TABS + GAP) * d;
+        float legendTop = y + (EditPage.SHOWN * ROW + GAP) * d;
+        if (page.groups() > 0) { groups(c, pad, y, w - 2 * pad); y += (GROUPS + GAP) * d; }
 
         int[] all = page.rows(rows);
-        int first = page.first(rows), n = shown();
+        int first = page.first(rows), n = Math.min(EditPage.SHOWN, all.length);
         if (all.length > n) {                                    // the scroll bar, in the right margin
             float h = n * ROW * d, x = w - 6 * d;
             fill.setColor(0x33FFFFFF); c.drawRect(x, y, x + 2 * d, y + h, fill);
@@ -108,28 +111,37 @@ public class EditPageView extends View {
                 track(c, row, left, right, y + ROW * d / 2, on);
             }
         }
-        y += GAP * d;
-
-        if (page.groups() > 0) { groups(c, pad, y, w - 2 * pad); y += (GROUPS + GAP) * d; }
-        tabs(c, pad, y, w - 2 * pad);
-        y += (TABS + GAP) * d;
-        if (keys) legend.drawWrapped(c, pad, y, w - 2 * pad, hints());
+        if (keys) legend.drawWrapped(c, pad, legendTop, w - 2 * pad, hints());
     }
 
-    /** the recipe's name, what its badges say, then a warning on the right, which gives way first */
+    /** the recipe's name, its badges, then a warning on the right, which gives way first */
     private void head(Canvas c, float x, float y, float w) {
         String name = title;
         if (page.tab() == EditPage.LUT && cube != null && !cube.name.equals(LutLook.CUBE_NAME)) name += "  ·  " + cube.name;   // which LUT it is the strength of
-        style(9, ACCENT, false, Paint.Align.LEFT);
-        float sw = text.measureText(state);
+        String state = Lang.t(preview ? "state_preview" : "state_active"), mark = changed ? Lang.t("state_edited") : null;
+        float badges = 8 * d + badgeWidth(state) + (mark == null ? 0 : 4 * d + badgeWidth(mark));
         style(10, WHITE, true, Paint.Align.LEFT);
-        name = TextFit.ellipsize(name, width, w - sw - 10 * d);
-        c.drawText(name, x, baseline(y, HEAD - 2), text);
-        float used = text.measureText(name) + 10 * d;
-        style(9, ACCENT, false, Paint.Align.LEFT); c.drawText(state, x + used, baseline(y, HEAD - 2), text);
-        used += sw + 16 * d;
+        name = TextFit.ellipsize(name, width, w - badges);
+        c.drawText(name, x, baseline(y, HEAD), text);
+        float used = text.measureText(name) + 8 * d;
+        used += badge(c, state, preview ? BADGE_PREVIEW : BADGE_ACTIVE, x + used, y);
+        if (mark != null) used += 4 * d + badge(c, mark, BADGE_EDITED, x + used + 4 * d, y);
+        used += 10 * d;
         if (note == null || w - used < 60 * d) return;
-        style(9, ACCENT, false, Paint.Align.RIGHT); c.drawText(TextFit.ellipsize(note, width, w - used), x + w, baseline(y, HEAD - 2), text);
+        style(9, ACCENT, false, Paint.Align.RIGHT); c.drawText(TextFit.ellipsize(note, width, w - used), x + w, baseline(y, HEAD), text);
+    }
+
+    private float badgeWidth(String s) {
+        style(9, WHITE, true, Paint.Align.LEFT);
+        return text.measureText(s) + 12 * d;
+    }
+
+    /** one badge as the panel draws them (res/drawable/badge_*.xml); returns its width */
+    private float badge(Canvas c, String s, int color, float x, float y) {
+        float bw = badgeWidth(s);
+        fill.setColor(color); r.set(x, y, x + bw, y + HEAD * d); c.drawRoundRect(r, 3 * d, 3 * d, fill);
+        c.drawText(s, x + 6 * d, baseline(y, HEAD), text);
+        return bw;
     }
 
     private final TextFit.Width width = new TextFit.Width() {

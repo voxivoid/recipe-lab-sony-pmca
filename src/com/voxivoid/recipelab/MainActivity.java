@@ -2833,7 +2833,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); sponsor.setVisibility(View.GONE); picker.setVisibility(View.GONE);
             String warning = Params.metaLine(edit, previewOk ? null : previewErr);
             boolean unseen = lutUnseen && (page.tab() == EditPage.MIXER || page.tab() == EditPage.GRADING);
-            pageView.set(page, edit, editCube, Recipes.displayName(r), Lang.t(dirty ? "state_preview" : "state_active") + (edited() ? "  " + Lang.t("state_edited") : ""),
+            pageView.set(page, edit, editCube, Recipes.displayName(r), dirty, edited(),
                     unseen ? Lang.t(IspBodies.liveViewApart(ispModel, ispFw) ? "lut_photos_only" : "lut_unseen") : warning.isEmpty() ? null : warning, actions().length > 0, overlay != OV_QUIET);
             return;
         }
