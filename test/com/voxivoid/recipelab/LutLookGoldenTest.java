@@ -27,7 +27,7 @@ class LutLookGoldenTest {
           + "# strength <the cube's, 0..100>\n"
           + "# cube <base64 of its table, or - for none>\n"
           + "# delta <base64 of the composed table>\n"
-          + "# A table is 1215 int8: dY, then dCb, then dCr, 405 each; node = y*81 + cb*9 + cr, Y 0..256 step 64, Cb and Cr -128..128 step 32.\n";
+          + "# A table is 1215 int8: dY, then dCb, then dCr, 405 each; node = y*81 + cb*9 + cr, Y 0..256 step 64, Cb and Cr -128/0.765..128/0.765 in eight steps.\n";
 
     static final int[] MIX = { 12, -5, 3, -30, 7, -8, 5, 20, 0, 0, -14, 6, 9, 9, 9, -17, -20, 11, 25, 4, -20, -3, 1, 2, 0, 0, 0, 0, 0 };
     static final int[] TONE = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, -4, 3, -9, -12 };

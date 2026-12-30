@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Measures what the camera's 3D LUT works on: which Y/Cb/Cr its grid stands for, and what one step of a delta does.
 
-The colour mixer (LutMix.java) takes the grid as BT.601 Y/Cb/Cr at gain 1. This checks it on a camera, without trusting
-the chart, the screen or the lens: every number compares photos of the same patches under different tables.
+LutModel.java holds the answer the A6000 gave: Y as it stands, chroma through a curve after the LUT. This measures it on a
+camera, without trusting the chart, the screen or the lens: every number compares photos of the same patches under
+different tables.
 
   lut-chart.py chart <out.png>       the patch chart, to show full screen
   lut-chart.py tables <dir>          the tables to load, one per photo, and stock.bin
@@ -22,6 +23,9 @@ How it reads the grid: a table whose dY is a straight line in Cb (24 at the end 
 amount that says which Cb the LUT looked it up at. dY = 24 everywhere gives the scale, patch by patch, so a tone curve
 after the LUT cancels out. A straight line comes through linear interpolation unchanged, whatever its kind. The last
 photo's table turns every hue and nothing is fitted to it: it says whether the answer predicts a real look.
+
+The curve comes from the cb-flat and cr-flat photos: a delta of 24 moves the JPEG's chroma by the curve's rise over 24, at
+every chroma a patch has. The grid's own scale comes from the ramps, once the curve is known.
 
 Needs Pillow (python3 -m pip install pillow). Camera steps and results: docs/A6000_3D_LUT.md, "The colour model".
 """
@@ -280,6 +284,58 @@ def lookup(table, p):
             v = table[plane * PLANE + n]
             out[plane] += w * (v - 256 if v > 127 else v)
     return out
+
+
+def curve(v, p):
+    """a chroma after the LUT, in the units a delta has, to the JPEG's"""
+    a = abs(v)
+    return v * (p[0] + a * (p[1] / 100 + a * p[2] / 1e4))
+
+
+def uncurve(v, p):
+    """the inverse, by halving: true for any rising curve"""
+    lo, hi = 0.0, 2000.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if curve(mid, p) < abs(v) else (lo, mid)
+    return math.copysign(lo, v)
+
+
+def clipped(p):
+    """whether a JPEG colour lies at an edge of RGB, where the camera cuts off what a table does"""
+    y, cb, cr = p
+    rgb = (y + 1.402 * cr, y - 0.344 * cb - 0.714 * cr, y + 1.772 * cb)
+    return max(rgb) > 250 or min(rgb) < 5
+
+
+def fit_curve(pairs):
+    """the curve under which a delta of STEP takes each first chroma to its second: (rms error, p), Gauss-Newton"""
+    def errors(p):
+        return [curve(uncurve(a, p) + STEP, p) - b for a, b in pairs]
+    p = [0.4, 0.05, 0.05]
+    best = rms(errors(p))
+    damp = 1e-3
+    for _ in range(60):
+        e = errors(p)
+        cols = []
+        for i in range(3):
+            q = list(p)
+            q[i] += 1e-4
+            cols.append([(u - v) / 1e-4 for u, v in zip(errors(q), e)])
+        a = [[sum(x * y for x, y in zip(cols[i], cols[j])) * (1 + damp if i == j else 1) for j in range(3)] for i in range(3)]
+        q = [v - d for v, d in zip(p, solve(a, [sum(x * y for x, y in zip(c, e)) for c in cols]))]
+        # rising everywhere a chroma can be
+        r = rms(errors(q)) if q[0] > 0.01 and all(q[0] + 2 * v * q[1] / 100 + 3 * v * v * q[2] / 1e4 > 0 for v in range(0, 400, 10)) else 1e9
+        if r < best:
+            done = best - r < 1e-6
+            p, best, damp = q, r, damp / 5
+            if done:
+                break
+        else:
+            damp *= 8
+            if damp > 1e9:
+                break
+    return best, p
 
 
 # ---- finding the chart ----
@@ -671,6 +727,26 @@ def cmd_measure(args):
             miss.append(got - sum(d[c] * jac[c][k] for c in range(3)))
     print("\nCheck: the turned hues move the patches by %.2f; the numbers above leave %.2f unexplained"
           % (rms(moved), rms(miss)))
+
+    print("\nChroma through a curve after the LUT (LutModel.java): C1 v + C2 v|v| + C3 v^3")
+    inside = [n for n in used if not clipped(zero[n])]
+    pairs = {k: [(zero[n][k], shot[name][n][k]) for n in inside if not clipped(shot[name][n])] for k, name in ((1, "cb-flat"), (2, "cr-flat"))}
+    for label, some in (("Cb", pairs[1]), ("Cr", pairs[2]), ("both", pairs[1] + pairs[2])):
+        e, p = fit_curve(some)
+        print("  %-5s C1 %.4f  C2 %.4fe-2  C3 %.4fe-4   leaves %.2f of the flat photos" % (label, p[0], p[1], p[2], e))
+    signal = {n: (zero[n][0], uncurve(zero[n][1], p), uncurve(zero[n][2], p)) for n in inside}
+    where = [g for n, g in zip(used, grid) if n in signal]
+    gain = fit_gain(list(signal.values()), where)
+    print("  grid position = %.3f of it, leaving %.2f of the ramps" % (gain, off(scaled(signal.values(), gain), where)))
+    miss, moved = [], []
+    for n, s in signal.items():
+        if clipped(shot["turned"][n]):
+            continue
+        d = lookup(table, (s[0], s[1] * gain, s[2] * gain))
+        miss += [curve(s[k] + d[k], p) - shot["turned"][n][k] for k in (1, 2)]
+        moved += [change("turned", n, k) for k in (1, 2)]
+    print("  Check: it leaves %.2f of the turned photo's chroma, which moved by %.2f"
+          % (rms(miss), rms(moved)))
 
 
 def main():

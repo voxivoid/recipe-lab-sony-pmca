@@ -103,6 +103,9 @@ final class LutLook {
                 + (cube == null ? "" : " cube \"" + cube.name + "\" " + strength + "%");
     }
 
+    /** a half rounds up although the way to the colour and back left it a hair short: Studio must round it the same way */
+    private static final double TIE = 1e-7;
+
     /**
      * The {@link LutModel#BYTES} bytes to add to the camera's own table: every node's colour taken through the cube, the
      * mixer and tone, then the grade, each step working on the one before it, and rounded once at the end.
@@ -119,7 +122,7 @@ final class LutLook {
             if (g != null) g.apply(c);
             LutModel.toGrid(c);
             for (int k = 0; k < 3; k++)
-                out[k * LutModel.PLANE + n] = (byte) Math.max(LutModel.LO, Math.min(LutModel.HI, Math.floor(c[k] - node[k] + 0.5)));
+                out[k * LutModel.PLANE + n] = (byte) Math.max(LutModel.LO, Math.min(LutModel.HI, Math.floor(c[k] - node[k] + 0.5 + TIE)));
         }
         return out;
     }

@@ -14,8 +14,8 @@ final class LutGrade {
     static final int SHADOWS = 0, MIDTONES = 1, HIGHLIGHTS = 2, GLOBAL = 3;
     static final int BLENDING = RANGES * PER_RANGE, BALANCE = BLENDING + 1, COUNT = BALANCE + 1;
     static final int HUES = 360, BLENDING_DEFAULT = 50;
-    /** what a full luminance is worth in Y, and a full saturation in Cb/Cr */
-    static final double LUM_REACH = 48, SAT_REACH = 32;
+    /** what a full luminance is worth in Y, and a full saturation in Cb/Cr (an entry of the table can tint a grey by 23) */
+    static final double LUM_REACH = 48, SAT_REACH = 20;
 
     /** as the file keys and the row names spell them (canonical: no language translates them) */
     static final String[] RANGE = { "Shadows", "Midtones", "Highlights", "Global" };

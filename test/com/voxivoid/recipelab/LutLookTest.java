@@ -43,11 +43,13 @@ class LutLookTest {
         return m;
     }
 
-    /** the mixer as it was before the cube and the grade joined it (LutMix.delta up to 70dba71), kept to compare with */
+    /** the mixer as it was before the cube and the grade joined it (LutMix.delta up to 70dba71), on the nodes' colours, kept to compare with */
     private static byte[] mixerAlone(int[] mix) {
         byte[] out = new byte[1215];
         for (int y = 0; y < 5; y++) for (int i = 0; i < 9; i++) for (int j = 0; j < 9; j++) {
-            double cb = -128 + 32 * i, cr = -128 + 32 * j, dy = mix[24 + y] * 3.0, ncb = cb, ncr = cr, c = Math.hypot(cb, cr);
+            double[] at = new double[3], col = new double[3], to;
+            LutModel.node(node(y, i, j), at); LutModel.node(node(y, i, j), col); LutModel.fromGrid(col);
+            double cb = col[1], cr = col[2], dy = mix[24 + y] * 3.0, ncb = cb, ncr = cr, c = Math.hypot(cb, cr);
             if (c > 1) {
                 double h = Math.toDegrees(Math.atan2(cr, cb)), total = 0, hue = 0, sat = 0, lum = 0;
                 double[] w = new double[8];
@@ -63,10 +65,12 @@ class LutLookTest {
                 ncr = (cb * Math.sin(a) + cr * Math.cos(a)) * s;
                 dy += lum * 2.4 * Math.min(1.0, c / 40.0);
             }
+            to = new double[] { 0, ncb, ncr };
+            LutModel.toGrid(to);
             int n = node(y, i, j);
             out[n] = (byte) Math.max(-64, Math.min(63, Math.round(dy)));
-            out[CB + n] = (byte) Math.max(-64, Math.min(63, Math.round(ncb - cb)));
-            out[CR + n] = (byte) Math.max(-64, Math.min(63, Math.round(ncr - cr)));
+            out[CB + n] = (byte) Math.max(-64, Math.min(63, Math.round(to[1] - at[1])));
+            out[CR + n] = (byte) Math.max(-64, Math.min(63, Math.round(to[2] - at[2])));
         }
         return out;
     }
@@ -96,9 +100,25 @@ class LutLookTest {
 
     @Test void theNodesAreTheGrid() {
         double[] n = new double[3];
-        LutModel.node(0, n); assertArrayEquals(new double[] { 0, -128, -128 }, n);
-        LutModel.node(node(2, 4, 5), n); assertArrayEquals(new double[] { 128, 0, 32 }, n);
-        LutModel.node(LutModel.PLANE - 1, n); assertArrayEquals(new double[] { 256, 128, 128 }, n);
+        double end = 128 / 0.765;                                // the camera reaches the grid's end that far out
+        LutModel.node(0, n); assertArrayEquals(new double[] { 0, -end, -end }, n, 1e-9);
+        LutModel.node(node(2, 4, 5), n); assertArrayEquals(new double[] { 128, 0, end / 4 }, n, 1e-9);
+        LutModel.node(LutModel.PLANE - 1, n); assertArrayEquals(new double[] { 256, end, end }, n, 1e-9);
+    }
+
+    @Test void chromaGoesThroughTheCurveMeasuredOnTheCamera() {
+        // the photos of 2026-12 (docs/A6000_3D_LUT.md): what a chroma on the grid is in the JPEG, either way from grey
+        double[][] seen = { { 0, 0 }, { 16, 4.6 }, { 32, 9.9 }, { 64, 23.6 }, { 96, 43.5 }, { 128, 72.0 }, { 160, 111.6 } };
+        for (double[] s : seen) for (int sign = -1; sign < 2; sign += 2) {
+            double[] c = { 77, sign * s[0], -sign * s[0] };
+            LutModel.fromGrid(c);
+            assertArrayEquals(new double[] { 77, sign * s[1], -sign * s[1] }, c, 0.06);
+        }
+        for (double v = -400; v <= 400; v += 0.37) {
+            double[] c = { 12, v, -v / 3 };
+            LutModel.toGrid(c); LutModel.fromGrid(c);
+            assertArrayEquals(new double[] { 12, v, -v / 3 }, c, 1e-9);
+        }
     }
 
     // ------------------------------------------------------------ composition
@@ -150,31 +170,51 @@ class LutLookTest {
         assertArrayEquals(new int[] { 48, 48, 0, 0, 0 }, luma(graded(g)));
     }
 
+    /** how far a table moves the colour of a node: Y, Cb and Cr in the picture */
+    private static void assertMoved(byte[] d, int n, double dy, double dcb, double dcr) {
+        double[] was = new double[3], now = new double[3];
+        LutModel.node(n, was); LutModel.node(n, now);
+        for (int k = 0; k < 3; k++) now[k] += d[k * LutModel.PLANE + n];
+        LutModel.fromGrid(was); LutModel.fromGrid(now);
+        // half a step of the table, which is worth most far from grey
+        double cb = Math.abs(was[1]) > 60 ? 0.85 : 0.6, cr = Math.abs(was[2]) > 60 ? 0.85 : 0.6;
+        assertEquals(dy, now[0] - was[0], 0.51, "Y at node " + n);
+        assertEquals(dcb, now[1] - was[1], cb, "Cb at node " + n);
+        assertEquals(dcr, now[2] - was[2], cr, "Cr at node " + n);
+    }
+
     @Test void aTintGoesTowardItsHueAndIsGoneAtBlackAndWhite() {
-        byte[] d = graded(grade(LutGrade.GLOBAL, 0, 100, 0));    // red: 32 at 108.7 degrees is Cb -10.2, Cr +30.3
+        byte[] d = graded(grade(LutGrade.GLOBAL, 0, 100, 0));    // red: 20 at 108.7 degrees is Cb -6.41, Cr +18.95
         for (int i = 0; i < 9; i++) for (int j = 0; j < 9; j++) {
-            assertEquals(-10, d[CB + node(2, i, j)]); assertEquals(30, d[CR + node(2, i, j)]);
-            assertEquals(-9, d[CB + node(1, i, j)]); assertEquals(26, d[CR + node(1, i, j)], "less room at a quarter");
-            assertEquals(26, d[CR + node(3, i, j)]);
-            for (int y = 0; y < 5; y += 4) { assertEquals(0, d[CB + node(y, i, j)]); assertEquals(0, d[CR + node(y, i, j)]); }
-            for (int y = 0; y < 5; y++) assertEquals(0, d[node(y, i, j)], "a tint leaves the luma alone");
+            assertMoved(d, node(2, i, j), 0, -6.41, 18.95);
+            assertMoved(d, node(1, i, j), 0, -5.55, 16.41);      // less room at a quarter: 0.866
+            assertMoved(d, node(3, i, j), 0, -5.55, 16.41);
+            for (int y = 0; y < 5; y += 4) assertMoved(d, node(y, i, j), 0, 0, 0);
         }
-        d = graded(grade(LutGrade.GLOBAL, 240, 50, 0));          // blue at half: 16 at 350.8 degrees
-        assertEquals(16, d[CB + node(2, GREY, GREY)]); assertEquals(-3, d[CR + node(2, GREY, GREY)]);
-        d = graded(grade(LutGrade.SHADOWS, 0, 100, 0));
-        assertEquals(13, d[CR + node(1, GREY, GREY)], "half of the shadows reach a quarter");
-        assertEquals(0, d[CR + node(2, GREY, GREY)]);
+        d = graded(grade(LutGrade.GLOBAL, 240, 50, 0));          // blue at half: 10 at 350.8 degrees
+        assertMoved(d, node(2, GREY, GREY), 0, 9.87, -1.60);
+        d = graded(grade(LutGrade.SHADOWS, 0, 100, 0));          // half of the shadows reach a quarter
+        assertMoved(d, node(1, GREY, GREY), 0, -2.77, 8.20);
+        assertMoved(d, node(2, GREY, GREY), 0, 0, 0);
+    }
+
+    @Test void theStrongestTintOfAGreyFitsInTheTable() {
+        for (int h = 0; h < LutGrade.HUES; h++) {
+            byte[] d = graded(grade(LutGrade.GLOBAL, h, 100, 0));
+            for (int p = CB; p <= CR; p += LutModel.PLANE) {
+                int v = d[p + node(2, GREY, GREY)];
+                assertTrue(v > LutModel.LO && v < LutModel.HI, "hue " + h + ": " + v);
+            }
+        }
     }
 
     @Test void theRoomForATintIsReadAfterTheLuminance() {
         byte[] d = graded(grade(LutGrade.GLOBAL, 0, 100, -100)); // Y 64 comes down to 16: room 0.484
-        assertEquals(-48, d[node(1, GREY, GREY)]);
-        assertEquals(-5, d[CB + node(1, GREY, GREY)]);
-        assertEquals(15, d[CR + node(1, GREY, GREY)]);
-        assertEquals(0, d[CR + node(0, GREY, GREY)], "below black there is no room, and no error");
+        assertMoved(d, node(1, GREY, GREY), -48, -3.10, 9.17);
+        assertMoved(d, node(0, GREY, GREY), -48, 0, 0);          // below black there is no room, and no error
         d = graded(grade(LutGrade.GLOBAL, 0, 100, 100));         // white pushed past white, and black lifted off black
-        assertEquals(0, d[CR + node(4, GREY, GREY)]);
-        assertEquals(24, d[CR + node(0, GREY, GREY)]);
+        assertMoved(d, node(4, GREY, GREY), 48, 0, 0);
+        assertMoved(d, node(0, GREY, GREY), 48, -5.00, 14.80);   // Y 48: room 0.781
     }
 
     @Test void aCubeAloneIsItsTableAtFullAndAShareOfItBelow() {
@@ -195,7 +235,7 @@ class LutLookTest {
         int grey = node(2, GREY, GREY), dark = node(1, GREY, GREY);
         int[] m = new int[LutMix.COUNT];
         for (int b = 0; b < LutMix.BANDS; b++) m[LutMix.index(b, LutMix.SAT)] = 20;
-        assertEquals(36, new LutLook(m, null, new LutLook.Cube(one(grey, 0, 40, 0), "x"), 50).delta()[CB + grey], "grey turned blue by the cube, then more so");
+        assertMoved(new LutLook(m, null, new LutLook.Cube(one(grey, 0, 40, 0), "x"), 50).delta(), grey, 0, 5.86 * 1.8, 0); // grey turned blue by the cube, then more so
         m = new int[LutMix.COUNT]; m[LutMix.BANDS * LutMix.PER_BAND + 2] = 10;
         byte[] d = new LutLook(m, null, new LutLook.Cube(one(dark, 32, 0, 0), "x"), 100).delta();
         assertEquals(32 + 15, d[dark], "Y 96 is half way to the midtones point");

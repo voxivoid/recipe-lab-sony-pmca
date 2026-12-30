@@ -1,9 +1,11 @@
 package com.voxivoid.recipelab;
 
 /**
- * What the camera's 3D LUT stands for in colour: the one place that says it, so a measurement of the camera changes this
- * file and nothing else (then the vectors: LutLookGoldenTest). NOT MEASURED YET (docs/A6000_3D_LUT.md): BT.601, full range,
- * the grid's own Y/Cb/Cr being the colour's.
+ * What the camera's 3D LUT stands for in colour: the one place that says it, so another measurement changes this file and
+ * nothing else (then the vectors: LutLookGoldenTest). Measured on an A6000 3.21, Standard at 0 (docs/A6000_3D_LUT.md, "The
+ * colour model"): the grid's Y is the picture's; its Cb and Cr are BT.601's, but each goes through a curve after the LUT.
+ *
+ * A place on the grid is in the units a table's entry adds, so a node plus its entry is where the colour ends up.
  *
  * A colour is three doubles, {Y, Cb, Cr}: Y 0..255 for RGB 0..255, Cb and Cr around 0.
  *
@@ -12,25 +14,42 @@ package com.voxivoid.recipelab;
 final class LutModel {
     private LutModel() {}
 
-    /** a table's nodes: Y 0..256 in steps of 64, Cb and Cr -128..128 in steps of 32; planes dY, dCb, dCr of int8 */
+    /** a table's nodes: Y 0..256 in steps of 64, Cb and Cr in eight steps around 0; planes dY, dCb, dCr of int8 */
     static final int Y_NODES = 5, C_NODES = 9, PLANE = Y_NODES * C_NODES * C_NODES, BYTES = 3 * PLANE, LO = -64, HI = 63;
     static final double Y_MAX = 256;
-    private static final int Y_STEP = 64, C_STEP = 32;
+    private static final int Y_STEP = 64;
+    /** one step of chroma: 32 of the table's 256 positions, which the camera reaches at 0.765 of what an entry adds */
+    static final double C_STEP = 32 / 0.765;
+    /** the curve from there to the picture, the same for Cb and Cr: C1 * v + C2 * v * |v| + C3 * v^3 */
+    private static final double C1 = 0.2747, C2 = 0.0677e-2, C3 = 0.1228e-4;
 
     /** luma weights of BT.601 */
     private static final double KR = 0.299, KG = 0.587, KB = 0.114;
 
-    /** the grid position of table entry {@code n} (y * 81 + cb * 9 + cr), in the grid's own units */
+    /** the grid position of table entry {@code n} (y * 81 + cb * 9 + cr) */
     static void node(int n, double[] into) {
         into[0] = n / (C_NODES * C_NODES) * Y_STEP;
-        into[1] = n / C_NODES % C_NODES * C_STEP - 128;
-        into[2] = n % C_NODES * C_STEP - 128;
+        into[1] = (n / C_NODES % C_NODES - C_NODES / 2) * C_STEP;
+        into[2] = (n % C_NODES - C_NODES / 2) * C_STEP;
     }
 
     /** a colour to its place on the grid, in place */
-    static void toGrid(double[] ycc) {}
+    static void toGrid(double[] ycc) { ycc[1] = uncurve(ycc[1]); ycc[2] = uncurve(ycc[2]); }
     /** a place on the grid to its colour, in place */
-    static void fromGrid(double[] grid) {}
+    static void fromGrid(double[] grid) { grid[1] = curve(grid[1]); grid[2] = curve(grid[2]); }
+
+    private static double curve(double v) { double a = Math.abs(v); return v * (C1 + a * (C2 + a * C3)); }
+
+    /** the inverse of {@link #curve}: Newton from above, where the curve bends one way only, so it cannot overshoot */
+    private static double uncurve(double v) {
+        double want = Math.abs(v), x = Math.min(want / C1, Math.cbrt(want / C3));
+        for (int i = 0; i < 40; i++) {
+            double step = (curve(x) - want) / (C1 + x * (2 * C2 + x * 3 * C3));
+            x -= step;
+            if (Math.abs(step) < 1e-12) break;
+        }
+        return v < 0 ? -x : x;
+    }
 
     /** RGB 0..255 to {Y, Cb, Cr} */
     static double[] rgbToYcc(double r, double g, double b) {

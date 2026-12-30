@@ -169,7 +169,7 @@ The **developer menu** holds the tools that are not part of using the app:
 | **Settle delay** | a value — the delay the sample run waits after applying a recipe; left / right step through 0.8 / 1.2 / 2.0 / 3.0 / 5.0 s in place (centre steps forward), kept in the app's preferences |
 | **Key logger** | every key event on screen, newest first, and appended to `RECIPLAB/LOGS/KEYS.TXT` on the card (`keys.txt` in `getFilesDir()` without one): scan code, down / up, repeat count, Sony's logic code; the header is the model, the platform and what the probe found. Nothing else happens while it runs; **hold MENU** leaves |
 | **Colour mixer test** | finds the 3D LUT's trigger on an unproven body by asking what live view did ([A6000_3D_LUT.md](A6000_3D_LUT.md)) |
-| **Colour chart shots** | nine photos of `tools/lut-chart.py`'s chart, each under its own test table, and `RECIPLAB/CHART.TXT` for the script ([the colour model](A6000_3D_LUT.md#the-colour-model-to-be-measured)). MENU stops. However it ends, the camera's colours go back |
+| **Colour chart shots** | nine photos of `tools/lut-chart.py`'s chart, each under its own test table, and `RECIPLAB/CHART.TXT` for the script ([the colour model](A6000_3D_LUT.md#the-colour-model)). MENU stops. However it ends, the camera's colours go back |
 
 New functions go in as app menu rows, not on new keys — see [Keys on every body](#keys-on-every-body).
 

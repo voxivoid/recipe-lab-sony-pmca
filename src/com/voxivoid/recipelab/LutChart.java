@@ -31,10 +31,9 @@ final class LutChart {
     /** shot {@code n}'s table: 1215 int8 bytes, planes dY dCb dCr, the bytes tools/lut-chart.py writes (LutChartTest) */
     static byte[] table(int n) {
         byte[] t = new byte[LutModel.BYTES];
-        double[] node = new double[3];
         for (int i = 0; i < LutModel.PLANE; i++) {
-            LutModel.node(i, node);
-            int[] d = delta(SHOTS[n], (int) node[0], (int) node[1], (int) node[2]);
+            // the table's bare positions, chroma -128..128: what they stand for (LutModel) is what the photos are to tell
+            int[] d = delta(SHOTS[n], i / 81 * 64, i / 9 % 9 * 32 - 128, i % 9 * 32 - 128);
             for (int p = 0; p < 3; p++) t[p * LutModel.PLANE + i] = (byte) d[p];
         }
         return t;
