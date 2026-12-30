@@ -85,7 +85,6 @@ final class TextDe {
         { "menu_read_qr_detail", "Fügt ein Rezept per QR-Code von einem Handy oder einer anderen Kamera hinzu" },
         { "qr_share_hint", "Mit einer Handykamera scannen, um es in Recipe Lab Studio hinzuzufügen, oder mit Rezept-QR-Code lesen auf einer anderen Kamera" },
         { "qr_share_failed", "%1$s kann nicht geteilt werden: %2$s" },
-        { "qr_share_lut", "Ein Rezept mit LUT ist zu groß für einen QR-Code. Sein Link steht in RECIPES/LINKS.TXT auf der Karte, oder sende es mit Rezept-Sync" },
         { "qr_scan_title", "Rezept-QR-Code lesen" },
         { "qr_scan_live", "Richte die Kamera auf den Code. Zum Fokussieren halb drücken." },
         { "qr_scan_shutter", "Richte die Kamera auf den Code und drücke den Auslöser." },

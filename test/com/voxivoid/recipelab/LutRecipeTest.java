@@ -129,16 +129,26 @@ class LutRecipeTest {
         assertTrue(CustomRecipes.sameLook(recipe("a", mixedLook()), recipe("b", mixedLook())));
     }
 
-    /** RECIPES/LINKS.TXT: the only place a recipe with a LUT is shared from, as no QR code holds it */
+    /** RECIPES/LINKS.TXT: a recipe with a LUT too, its table rounded as a link rounds it */
     @Test void theLinksFileHoldsARecipeWithALutToo() {
         Recipes.Recipe r = largest(Recipes.LANDSCAPE, 3, 0);
-        assertFalse(RecipeShare.fitsQr(r));
         String text = CustomRecipes.linksText(java.util.Arrays.asList(new CustomRecipes.Entry(recipe("Plain", null), "PLAIN.YML"), new CustomRecipes.Entry(r, "BIG.YML")));
         String[] lines = text.split("\r\n");
         assertEquals("Plain", lines[2]);
         assertEquals(r.name, lines[5]);
-        assertEquals(r.lut, RecipeShare.decode(lines[6]).lut, "one line, whole");
-        assertTrue(lines[6].length() > 1700 && lines[6].length() < 1900, lines[6].length() + " characters");
+        LutLook back = RecipeShare.decode(lines[6]).lut;
+        assertEquals(new LutLook(r.lut.mix(), r.lut.grade(), new LutLook.Cube(RecipeShareV3.rounded(r.lut.cube.table()), r.lut.cube.name), r.lut.strength), back, "one line, whole");
+        assertTrue(lines[6].length() <= RecipeShare.LONGEST, lines[6].length() + " characters");
+    }
+
+    @Test void aScannedLutIsTheOneAlreadyHereWhoseTableIsExact() {
+        Recipes.Recipe r = largest(Recipes.LANDSCAPE, 3, 0), scanned = RecipeShare.decode(RecipeShare.encode(r));
+        assertNotEquals(r.lut, scanned.lut, "rounded on the way");
+        assertNull(CustomRecipes.sharedName(scanned, Collections.singletonList(new CustomRecipes.Entry(r, "BIG.YML"))));
+        assertNull(CustomRecipes.sharedName(scanned, Collections.singletonList(new CustomRecipes.Entry(scanned, "BIG.YML"))));
+        Recipes.Recipe other = new Recipes.Recipe(r.group, r.name, r.style, r.sat, r.con, r.sharp, r.wbMode, r.kelvin, r.ab, r.gm, r.pe, r.ev, r.dro, r.sub, r.look,
+                new LutLook(r.lut.mix(), r.lut.grade(), cube(4, r.lut.cube.name), r.lut.strength));
+        assertEquals(CustomRecipes.sharedName(scanned, Collections.singletonList(new CustomRecipes.Entry(other, "BIG.YML"))), CustomRecipes.copyName(r.name, java.util.Arrays.asList(r.name)), "another LUT under its name");
     }
 
     @Test void aScannedRecipeIsNewNextToOneWithAnotherLookOfItsName() {

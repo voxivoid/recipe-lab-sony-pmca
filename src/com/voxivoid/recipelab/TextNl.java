@@ -85,7 +85,6 @@ final class TextNl {
         { "menu_read_qr_detail", "Voegt een recept toe via een QR-code op een telefoon of andere camera" },
         { "qr_share_hint", "Scan met een telefooncamera om het toe te voegen in Recipe Lab Studio, of met Recept-QR-code lezen op een andere camera" },
         { "qr_share_failed", "%1$s kan niet worden gedeeld: %2$s" },
-        { "qr_share_lut", "Een recept met een LUT is te groot voor een QR-code. De link staat in RECIPES/LINKS.TXT op de kaart, of verstuur het met Recepten syncen" },
         { "qr_scan_title", "Recept-QR-code lezen" },
         { "qr_scan_live", "Richt de camera op de code. Druk half in om scherp te stellen." },
         { "qr_scan_shutter", "Richt de camera op de code en druk op de ontspanknop." },

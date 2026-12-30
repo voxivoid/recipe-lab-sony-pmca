@@ -62,7 +62,7 @@ class ScreenFitTest {
         "report_probing", "isp_mismatch", "isp_no_root", "isp_error", 
         "report_saved", "report_failed", "report_need_card", "dev_no_preview", "dev_progress", "dev_done", "dev_stopped_none",
         "dev_stopped", "dev_shoot_failed", "favorite_empty_hint", "custom_empty_hint",
-        "qr_share_lut", "lut_test_working", "lut_test_stopped", "lut_test_newer", "lut_look_newer", "lut_test_no_preview",
+        "lut_test_working", "lut_test_stopped", "lut_test_newer", "lut_look_newer", "lut_test_no_preview",
         "chart_unfit", "chart_failed", "chart_done", "chart_restoring", "chart_restored", "chart_not_restored", "chart_newer",
     };
     /** appended to a toast: measured inside the message they end */

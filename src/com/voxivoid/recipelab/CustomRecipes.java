@@ -523,6 +523,14 @@ final class CustomRecipes {
                 && (a.lut == null ? b.lut == null : a.lut.equals(b.lut));
     }
 
+    /** {@code r} as its link brings it to another camera: a LUT's table rounded ({@link RecipeShareV3#rounded}) */
+    private static Recipes.Recipe linked(Recipes.Recipe r) {
+        if (r.lut == null || r.lut.cube == null) return r;
+        LutLook.Cube cube = new LutLook.Cube(RecipeShareV3.rounded(r.lut.cube.table()), r.lut.cube.name);
+        return new Recipes.Recipe(r.group, r.name, r.style, r.sat, r.con, r.sharp, r.wbMode, r.kelvin, r.ab, r.gm, r.pe, r.ev, r.dro, r.sub,
+                r.look, new LutLook(r.lut.mix(), r.lut.grade(), cube, r.lut.strength));
+    }
+
     /**
      * The name a shared recipe is added under, given the custom recipes already here: its own, or "Name 2" … when one
      * of them has the name and another look. Null when one has the name and the same look: it is here already.
@@ -533,7 +541,7 @@ final class CustomRecipes {
         for (Entry e : have) {
             names.add(e.recipe.name);
             if (!e.recipe.name.equalsIgnoreCase(shared.name)) continue;
-            if (sameLook(e.recipe, shared)) return null;
+            if (sameLook(linked(e.recipe), linked(shared))) return null;
             taken = true;
         }
         return taken ? copyName(shared.name, names) : shared.name;

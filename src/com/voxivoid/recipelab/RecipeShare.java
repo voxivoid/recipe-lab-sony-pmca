@@ -1,6 +1,11 @@
 package com.voxivoid.recipelab;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.util.Arrays;
+
+import io.nayuki.qrcodegen.QrCode;
+import io.nayuki.qrcodegen.QrSegment;
 
 /**
  * A custom recipe as a link, for QR codes: {@code https://recipelab.io/r#<code>}. Recipe Lab Studio reads and writes
@@ -39,27 +44,38 @@ import java.io.ByteArrayOutputStream;
  *  23..   the name, as version 1's
  * </pre>
  *
- * Version 3 carries what goes into the camera's 3D LUT ({@link LutLook}), with or without a picture profile. After byte 12:
+ * Version 3 carries what goes into the camera's 3D LUT ({@link LutLook}), with or without a picture profile. After byte 0 it
+ * is one whole number, high byte first, that {@link RecipeShareV3} folds these values into, so that a recipe with a LUT is
+ * small enough for a QR code. A value written "usually u" is a bit when it is u.
  *
  * <pre>
- *  13     the parts that follow, a bit each: 1 picture profile, 2 mixer and tone, 4 grading, 8 LUT. Any other bit, and none
- *         of 2, 4 and 8, is invalid
- *  then the parts there are, in this order:
- *         picture profile, 10 bytes: version 2's 13..22
- *         mixer and tone, {@link LutMix#COUNT} bytes: each value in file key order plus its maximum
- *         grading, 18 bytes: for shadows, midtones, highlights, global the hue (two bytes, high first), saturation,
- *           luminance plus 100; then blending, balance plus 100
- *         LUT: strength, the length of its name (1..24), the name, the table's {@link LutModel#BYTES} values plus 64
- *  then   the name, as version 1's
+ *  name                its length less 1, of 24, then each character by how likely it is
+ *  style               of 13, usually 0; then the values of bytes 3..12 in that order, counted as there: of 7, usually 3
+ *                      (three times); white balance of 77 (0 auto, 1 keep, 2..76 the kelvin / 100 less 23), usually 0; of
+ *                      15, usually 7 (twice); of 31, usually 15; of 7, usually 6; the effect of 14, usually 0, and, only for
+ *                      an effect with options, which, usually 0
+ *  parts               a bit each: picture profile, mixer and tone, grading, LUT; one of the last three at least
+ *  picture profile     gamma less 1, of 11; colour mode of 4, usually 0; black level of 31, usually 15; black gamma of 15,
+ *                      usually 7, and, only when it is not, its range of 3, usually 1; knee of 32 (0 off, else the point less
+ *                      74), usually 0, and, only when it is not, its slope of 11, usually 5; saturation of 65, usually 32;
+ *                      phase of 15, usually 7; s-curve of 15, usually 7
+ *  mixer and tone      {@link LutMix#COUNT} values plus their maximum, usually that
+ *  grading             {@link LutGrade#COUNT} values less their minimum, usually their default
+ *  LUT                 strength of 101, usually 100; its name: 0 {@link LutLook#CUBE_NAME}, 1 the recipe's, 2 another, which
+ *                      follows; its table, rounded ({@link RecipeShareV3#rounded})
  * </pre>
  *
- * A part that changes nothing is not written; one read is dropped, and a link left with none of the three is invalid.
- * Without a LUT a link is at most 150 characters; with one about 1,800, too many for a QR code on a camera's or a phone's
- * screen, so {@link #fitsQr} says no and such a recipe is shared as a link only (RECIPES/LINKS.TXT).
+ * In a QR code the code is digits instead ({@link #qr}): "3", up to three zeros so that its length is a multiple of four
+ * (apps that predate it read it as base64url, and then say to update), and the number in decimal. A QR code packs digits
+ * tighter than letters. Both forms are the same link, and both are read anywhere. A code that begins with a digit is
+ * always this form, its first digit the version; base64url ones begin with "A".
+ *
+ * Whatever a recipe holds, a version 3 link is at most {@link #LONGEST} characters and its QR code {@link #LARGEST} modules
+ * wide; with a film look's LUT about 450 and 73.
  *
  * A recipe is written in the oldest version that can hold it: without a profile, version 1, so apps that predate version
  * 2 read it; they refuse a version 2 link rather than read it without its profile, and a version 3 one likewise. Bytes
- * 2..12 are this family's; a later family has its own after byte 1.
+ * 2..12 are this family's; a later family has its own after byte 1. Version 3 has no family byte: another family, another version.
  *
  * <h3>New versions</h3>
  * Assume this format grows. A version holds a fixed vocabulary (the tables below, the ranges); the tables are frozen, so a
@@ -80,8 +96,10 @@ public final class RecipeShare {
     /** this family's code in byte 1 */
     static final int FAMILY_CODE = 0;
     private static final int HEAD = 13;
-    /** version 3's parts, the bits of byte 13 */
-    private static final int PART_PROFILE = 1, PART_MIX = 2, PART_GRADE = 4, PART_CUBE = 8;
+    /** the longest link and the largest QR code a recipe can have, whatever it holds */
+    static final int LONGEST = 766, LARGEST = 93;
+    /** a longer code is no recipe's: it is not even tried */
+    private static final int CODE_MAX = 2000;
 
     /** Style codes, by runtime name: frozen. */
     static final String[] STYLES = { "standard", "vivid", "neutral", "portrait", "landscape", "mono", "clear", "deep",
@@ -97,8 +115,9 @@ public final class RecipeShare {
         if (style < 0) return null;
         IspProfiles.Look l = r.hasProfile() ? r.look.normal() : null;
         if (l != null && l.curve == IspProfiles.OFF) l = null;
+        if (r.hasLut()) return PREFIX + letters(numberOf(r, name, style, l));
         ByteArrayOutputStream b = new ByteArrayOutputStream();
-        b.write(r.hasLut() ? VERSION_LUT : l != null ? VERSION_PROFILE : VERSION);
+        b.write(l != null ? VERSION_PROFILE : VERSION);
         b.write(FAMILY_CODE);
         b.write(style);
         b.write(r.sat + 3);
@@ -111,27 +130,7 @@ public final class RecipeShare {
         b.write(r.dro);
         b.write(r.pe);
         b.write(Recipes.subValues(r.pe) == null ? 0 : r.sub);
-        if (!r.hasLut()) {
-            if (l != null) writeProfile(b, l);
-        } else {
-            int[] mix = r.lut.mix(), grade = r.lut.grade();
-            boolean hasMix = !LutMix.neutral(mix), hasGrade = !LutGrade.neutral(grade);
-            LutLook.Cube cube = r.lut.cube;
-            b.write((l != null ? PART_PROFILE : 0) | (hasMix ? PART_MIX : 0) | (hasGrade ? PART_GRADE : 0) | (cube != null ? PART_CUBE : 0));
-            if (l != null) writeProfile(b, l);
-            if (hasMix) for (int i = 0; i < LutMix.COUNT; i++) b.write(mix[i] + LutMix.max(i));
-            if (hasGrade) for (int i = 0; i < LutGrade.COUNT; i++) {
-                int v = grade[i] - LutGrade.min(i);
-                if (LutGrade.isHue(i)) b.write(v >> 8);
-                b.write(v);
-            }
-            if (cube != null) {
-                b.write(r.lut.strength);
-                b.write(cube.name.length());
-                writeText(b, cube.name);
-                for (byte v : cube.table()) b.write(v - LutModel.LO);
-            }
-        }
+        if (l != null) writeProfile(b, l);
         writeText(b, name);
         return PREFIX + base64Url(b.toByteArray());
     }
@@ -152,8 +151,105 @@ public final class RecipeShare {
         b.write(l.contrast + IspProfiles.CONTRAST_MAX);
     }
 
-    /** Whether {@code r}'s link fits a QR code a screen can show: not with a LUT, whose table alone is 1,620 characters. */
-    public static boolean fitsQr(Recipes.Recipe r) { return r.lut == null || r.lut.cube == null; }
+    /** the recipe as version 3's number: the values in the order the class comment gives */
+    private static BigInteger numberOf(Recipes.Recipe r, String name, int style, IspProfiles.Look l) {
+        RecipeShareV3.Writer out = new RecipeShareV3.Writer();
+        out.name(name);
+        out.put(STYLES.length, 0, style);
+        out.put(7, 3, r.sat + 3);
+        out.put(7, 3, r.con + 3);
+        out.put(7, 3, r.sharp + 3);
+        out.put(77, 0, r.wbMode == Params.WB_AUTO ? 0 : r.wbMode == Params.WB_KELVIN ? r.kelvin / 100 - 23 : 1);
+        out.put(15, 7, r.ab + 7);
+        out.put(15, 7, r.gm + 7);
+        out.put(31, 15, r.ev + 15);
+        out.put(7, Recipes.DRO_AUTO, r.dro);
+        out.put(Recipes.PE_KEYS.length, 0, r.pe);
+        String[] sv = Recipes.subValues(r.pe);
+        if (sv != null) out.put(sv.length, 0, r.sub);
+        int[] mix = r.lut.mix(), grade = r.lut.grade();
+        LutLook.Cube cube = r.lut.cube;
+        boolean hasMix = !LutMix.neutral(mix), hasGrade = !LutGrade.neutral(grade);
+        for (boolean part : new boolean[] { l != null, hasMix, hasGrade, cube != null }) out.put(2, part ? 1 : 0);
+        if (l != null) {
+            out.put(IspProfiles.CURVES - 1, l.curve - 1);
+            out.put(IspProfiles.GAMUTS, 0, l.gamut);
+            out.put(2 * IspProfiles.BLACK_MAX + 1, IspProfiles.BLACK_MAX, l.black + IspProfiles.BLACK_MAX);
+            out.put(2 * IspProfiles.BGAMMA_MAX + 1, IspProfiles.BGAMMA_MAX, l.blackGamma + IspProfiles.BGAMMA_MAX);
+            if (l.blackGamma != 0) out.put(IspProfiles.RANGE_CODES.length, IspProfiles.MIDDLE, l.range);
+            out.put(KNEES, 0, l.knee == IspProfiles.KNEE_OFF ? 0 : l.knee - IspProfiles.KNEE_MIN + 1);
+            if (l.knee != IspProfiles.KNEE_OFF) out.put(2 * IspProfiles.SLOPE_MAX + 1, IspProfiles.SLOPE_MAX, l.slope + IspProfiles.SLOPE_MAX);
+            out.put(2 * IspProfiles.SAT_MAX + 1, IspProfiles.SAT_MAX, l.sat + IspProfiles.SAT_MAX);
+            out.put(2 * IspProfiles.PHASE_MAX + 1, IspProfiles.PHASE_MAX, l.phase + IspProfiles.PHASE_MAX);
+            out.put(2 * IspProfiles.CONTRAST_MAX + 1, IspProfiles.CONTRAST_MAX, l.contrast + IspProfiles.CONTRAST_MAX);
+        }
+        if (hasMix) for (int i = 0; i < LutMix.COUNT; i++) out.put(2 * LutMix.max(i) + 1, LutMix.max(i), mix[i] + LutMix.max(i));
+        if (hasGrade) for (int i = 0; i < LutGrade.COUNT; i++)
+            out.put(LutGrade.max(i) - LutGrade.min(i) + 1, LutGrade.def(i) - LutGrade.min(i), grade[i] - LutGrade.min(i));
+        if (cube == null) return out.number();
+        out.put(LutLook.STRENGTH_MAX + 1, LutLook.STRENGTH_MAX, r.lut.strength);
+        int named = cube.name.equals(LutLook.CUBE_NAME) ? 0 : cube.name.equals(name) ? 1 : 2;
+        out.put(3, named);
+        if (named == 2) out.name(cube.name);
+        byte[] table = cube.table();
+        RecipeShareV3.Writer other = out.copy();                  // both ways, and the smaller is the link
+        RecipeShareV3.put(out, table, false);
+        RecipeShareV3.put(other, table, true);
+        return out.number().min(other.number());
+    }
+
+    /** version 3's number as a link has it */
+    private static String letters(BigInteger x) {
+        byte[] b = x.toByteArray();                               // its first byte may be a 0 for the sign, where the version goes
+        byte[] v = b[0] == 0 ? b : new byte[b.length + 1];
+        if (v != b) System.arraycopy(b, 0, v, 1, b.length);
+        v[0] = VERSION_LUT;
+        return base64Url(v);
+    }
+
+    /** version 3's number as a QR code has it */
+    private static String digits(BigInteger x) {
+        String n = x.toString();
+        return VERSION_LUT + "000".substring(0, 3 - n.length() % 4) + n;
+    }
+
+    /** version 3's number out of either form; null when it is neither */
+    private static BigInteger number(String code) {
+        if (code.length() > CODE_MAX) return null;
+        if (isDigits(code)) {
+            if (code.charAt(0) != '0' + VERSION_LUT || code.length() < 2) return null;
+            for (int i = 0; i < code.length(); i++) if (code.charAt(i) < '0' || code.charAt(i) > '9') return null;
+            BigInteger x = new BigInteger(code.substring(1));
+            return digits(x).equals(code) ? x : null;
+        }
+        int[] b = unBase64Url(code);
+        if (b == null || b.length < 2 || b[0] != VERSION_LUT || b[1] == 0) return null;
+        byte[] n = new byte[b.length - 1];
+        for (int i = 0; i < n.length; i++) n[i] = (byte) b[i + 1];
+        return new BigInteger(1, n);
+    }
+
+    /** whether a code is the form a QR code has, whose first digit is its version */
+    private static boolean isDigits(String code) { return !code.isEmpty() && code.charAt(0) >= '0' && code.charAt(0) <= '9'; }
+
+    /** The link as its QR code holds it: a version 3 one in digits, any other as it is. */
+    static String qrText(String link) {
+        BigInteger x = number(link.substring(PREFIX.length()));
+        return x == null ? link : PREFIX + digits(x);
+    }
+
+    /** The QR code of a link {@link #encode} wrote. */
+    static QrCode qr(String link) {
+        String text = qrText(link), code = text.substring(PREFIX.length());
+        if (!isDigits(code)) return QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
+        return QrCode.encodeSegments(Arrays.asList(QrSegment.makeBytes(ascii(PREFIX)), QrSegment.makeNumeric(code)), QrCode.Ecc.MEDIUM);
+    }
+
+    private static byte[] ascii(String s) {
+        byte[] b = new byte[s.length()];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) s.charAt(i);
+        return b;
+    }
 
     /**
      * How many whole pixels a module of a QR code takes on a square {@code side} pixels wide, four light modules around
@@ -187,9 +283,10 @@ public final class RecipeShare {
 
     /** {@link #needsNewerApp} for a bare code (after the #) */
     static boolean codeNeedsNewerApp(String code) {
+        if (isDigits(code)) return code.length() > 1 && code.charAt(0) > '0' + VERSION_LUT;
         int[] b = unBase64Url(code);
         if (b == null || b.length < 2) return false;
-        if (b[0] >= VERSION && b[0] <= VERSION_LUT) return b[1] != FAMILY_CODE;
+        if (b[0] == VERSION || b[0] == VERSION_PROFILE) return b[1] != FAMILY_CODE;
         return b[0] > VERSION_LUT;
     }
 
@@ -218,28 +315,23 @@ public final class RecipeShare {
 
     /** The recipe a bare code carries (after the #), of any version; null when it cannot be read. */
     static Recipes.Recipe decodeCode(String code) {
+        BigInteger x = number(code);
+        if (x != null) {
+            try { return recipe(new RecipeShareV3.Reader(x)); } catch (RecipeShareV3.Bad e) { return null; }
+        }
+        if (isDigits(code)) return null;
         int[] b = unBase64Url(code);
-        if (b == null || b.length <= HEAD || b[0] < VERSION || b[0] > VERSION_LUT) return null;
+        if (b == null || b.length <= HEAD || (b[0] != VERSION && b[0] != VERSION_PROFILE)) return null;
         if (b[1] != FAMILY_CODE) return null;                    // made for other cameras
         if (b[2] >= STYLES.length || b[11] >= Recipes.PE_KEYS.length) return null;
         int pe = b[11];
         String[] sv = Recipes.subValues(pe);
         if (sv == null ? b[12] != 0 : b[12] >= sv.length) return null;
         IspProfiles.Look look;
-        LutLook lut = null;
         String n;
         try {
             Reader in = new Reader(b, HEAD);
-            int parts = b[0] == VERSION ? 0 : b[0] == VERSION_PROFILE ? PART_PROFILE : in.next(PART_PROFILE | PART_MIX | PART_GRADE | PART_CUBE);
-            look = (parts & PART_PROFILE) == 0 ? null : profile(in);
-            if (b[0] == VERSION_LUT) {
-                lut = new LutLook((parts & PART_MIX) == 0 ? null : mix(in), (parts & PART_GRADE) == 0 ? null : grade(in), null, LutLook.STRENGTH_MAX);
-                if ((parts & PART_CUBE) != 0) {
-                    int strength = in.next(LutLook.STRENGTH_MAX);
-                    lut = new LutLook(lut.mix(), lut.grade(), cube(in), strength);
-                }
-                if (lut.neutral()) return null;                  // nothing a version 1 or 2 link does not hold
-            }
+            look = b[0] == VERSION ? null : profile(in);
             n = in.name(in.left());
         } catch (Bad e) { return null; }
         int wbMode, kelvin = 0;
@@ -247,7 +339,7 @@ public final class RecipeShare {
         else if (b[6] == 1) wbMode = 0;
         else { wbMode = Params.WB_KELVIN; kelvin = b[6] * 100; }
         Recipes.Recipe r = new Recipes.Recipe(Recipes.CUSTOM, n, styleEnum(STYLES[b[2]]), b[3] - 3, b[4] - 3, b[5] - 3,
-                wbMode, kelvin, b[7] - 7, b[8] - 7, pe, b[9] - 15, b[10], b[12], look, lut);
+                wbMode, kelvin, b[7] - 7, b[8] - 7, pe, b[9] - 15, b[10], b[12], look);
         return CustomRecipes.problem(r) == null ? r : null;
     }
 
@@ -264,28 +356,51 @@ public final class RecipeShare {
                 phase - IspProfiles.PHASE_MAX, contrast - IspProfiles.CONTRAST_MAX).normal();
     }
 
-    private static int[] mix(Reader in) throws Bad {
-        int[] m = new int[LutMix.COUNT];
-        for (int i = 0; i < m.length; i++) m[i] = in.next(2 * LutMix.max(i)) - LutMix.max(i);
-        return m;
-    }
-
-    private static int[] grade(Reader in) throws Bad {
-        int[] g = new int[LutGrade.COUNT];
-        for (int i = 0; i < g.length; i++) {
-            int v = LutGrade.isHue(i) ? in.next(0xff) << 8 | in.next(0xff) : in.next(0xff);
-            g[i] = v + LutGrade.min(i);
-            if (g[i] > LutGrade.max(i)) throw new Bad();
+    /** the recipe of version 3's number: what {@link #numberOf} put, in the same order */
+    private static Recipes.Recipe recipe(RecipeShareV3.Reader in) throws RecipeShareV3.Bad {
+        String name = in.name();
+        int style = in.next(STYLES.length, 0), sat = in.next(7, 3) - 3, con = in.next(7, 3) - 3, sharp = in.next(7, 3) - 3;
+        int wb = in.next(77, 0), ab = in.next(15, 7) - 7, gm = in.next(15, 7) - 7, ev = in.next(31, 15) - 15;
+        int dro = in.next(7, Recipes.DRO_AUTO), pe = in.next(Recipes.PE_KEYS.length, 0);
+        String[] sv = Recipes.subValues(pe);
+        int sub = sv == null ? 0 : in.next(sv.length, 0);
+        boolean hasLook = in.next(2) == 1, hasMix = in.next(2) == 1, hasGrade = in.next(2) == 1, hasCube = in.next(2) == 1;
+        IspProfiles.Look look = null;
+        if (hasLook) {
+            int curve = in.next(IspProfiles.CURVES - 1) + 1, gamut = in.next(IspProfiles.GAMUTS, 0);
+            int black = signed(in, IspProfiles.BLACK_MAX), blackGamma = signed(in, IspProfiles.BGAMMA_MAX);
+            int range = blackGamma == 0 ? IspProfiles.MIDDLE : in.next(IspProfiles.RANGE_CODES.length, IspProfiles.MIDDLE);
+            int knee = in.next(KNEES, 0), slope = knee == 0 ? 0 : signed(in, IspProfiles.SLOPE_MAX);
+            look = new IspProfiles.Look(curve, gamut, black, blackGamma, range, knee == 0 ? IspProfiles.KNEE_OFF : knee - 1 + IspProfiles.KNEE_MIN,
+                    slope, signed(in, IspProfiles.SAT_MAX), signed(in, IspProfiles.PHASE_MAX), signed(in, IspProfiles.CONTRAST_MAX));
         }
-        return g;
+        int[] mix = new int[LutMix.COUNT], grade = LutGrade.none();
+        if (hasMix) for (int i = 0; i < mix.length; i++) mix[i] = signed(in, LutMix.max(i));
+        if (hasGrade) for (int i = 0; i < grade.length; i++)
+            grade[i] = in.next(LutGrade.max(i) - LutGrade.min(i) + 1, LutGrade.def(i) - LutGrade.min(i)) + LutGrade.min(i);
+        LutLook.Cube cube = null;
+        int strength = LutLook.STRENGTH_MAX;
+        if (hasCube) {
+            strength = in.next(LutLook.STRENGTH_MAX + 1, LutLook.STRENGTH_MAX);
+            int named = in.next(3);
+            String own = named == 0 ? LutLook.CUBE_NAME : named == 1 ? name : in.name();
+            cube = new LutLook.Cube(RecipeShareV3.table(in), own);
+        }
+        in.end();
+        // a part that is there and changes nothing, or none of the last three: nobody writes that
+        if (hasMix == LutMix.neutral(mix) || hasGrade == LutGrade.neutral(grade) || !(hasMix || hasGrade || hasCube)) throw new RecipeShareV3.Bad();
+        if (!nameOk(name) || (cube != null && !nameOk(cube.name))) throw new RecipeShareV3.Bad();
+        Recipes.Recipe r = new Recipes.Recipe(Recipes.CUSTOM, name, styleEnum(STYLES[style]), sat, con, sharp,
+                wb == 0 ? Params.WB_AUTO : wb == 1 ? 0 : Params.WB_KELVIN, wb < 2 ? 0 : (wb + 23) * 100, ab, gm, pe, ev, dro, sub,
+                look, new LutLook(mix, grade, cube, strength));
+        return CustomRecipes.problem(r) == null ? r : null;
     }
 
-    private static LutLook.Cube cube(Reader in) throws Bad {
-        String name = in.name(in.next(CustomRecipes.NAME_MAX));
-        byte[] t = new byte[LutModel.BYTES];
-        for (int i = 0; i < t.length; i++) t[i] = (byte) (in.next(LutModel.HI - LutModel.LO) + LutModel.LO);
-        return new LutLook.Cube(t, name);
-    }
+    /** one of -{@code max}..{@code max}, usually 0 */
+    private static int signed(RecipeShareV3.Reader in, int max) { return in.next(2 * max + 1, max) - max; }
+
+    /** a knee's choices in version 3: off, or its point */
+    private static final int KNEES = IspProfiles.KNEE_MAX - IspProfiles.KNEE_MIN + 2;
 
     /** A name the link can carry: trimmed, 1..24 characters a name may hold. */
     private static boolean nameOk(String n) {

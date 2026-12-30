@@ -18,7 +18,7 @@ class QrScanTest {
 
     /** a {@code w}×{@code h} grey frame with {@code text}'s code at ({@code x0}, {@code y0}), {@code scale} pixels a module */
     private static int[] grey(String text, int w, int h, int x0, int y0, int scale, boolean inverted) {
-        QrCode q = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
+        QrCode q = RecipeShare.qr(text);
         int[] g = new int[w * h];
         java.util.Arrays.fill(g, inverted ? 30 : 200);          // a lit room behind a phone, or a dark-mode screen
         int side = (q.size + 8) * scale;
@@ -31,7 +31,7 @@ class QrScanTest {
         return g;
     }
 
-    /** the longest link of a version 8 code (49 x 49), the most a QR code from the apps holds */
+    /** a recipe with everything but a LUT: a version 6 code (41 x 41) */
     private static final String LONGEST = RecipeShare.PREFIX + longest();
     private static String longest() {
         int[] m = new int[LutMix.COUNT], g = new int[LutGrade.COUNT];
@@ -39,7 +39,7 @@ class QrScanTest {
         for (int i = 0; i < g.length; i++) g[i] = LutGrade.max(i) - i % 5;
         String link = RecipeShare.encode(new Recipes.Recipe(Recipes.CUSTOM, "Teal and Orange 1234 (5)", 1, 0, 0, 0, Params.WB_KELVIN, 9900, 0, 0, 1, 0, 6, 4,
                 new IspProfiles.Look(IspProfiles.HLG, IspProfiles.BT2020, 15, 7, IspProfiles.WIDE, 105, 5, 32, 7, 7), new LutLook(m, g, null, 100)));
-        return link.substring(RecipeShare.PREFIX.length());
+        return RecipeShare.qrText(link).substring(RecipeShare.PREFIX.length());
     }
 
     /**
@@ -47,7 +47,7 @@ class QrScanTest {
      * turned by {@code degrees}, leaning away to one side, the lens's blur and the sensor's noise on it.
      */
     private static int[] photo(String text, int w, int h, double module, double degrees) {
-        QrCode q = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
+        QrCode q = RecipeShare.qr(text);
         double a = Math.toRadians(degrees), cos = Math.cos(a), sin = Math.sin(a);
         Random rnd = new Random(8);
         int[] g = new int[w * h];
@@ -84,7 +84,7 @@ class QrScanTest {
 
     /** the photo sizes MainActivity.readPhoto uses: a 24 MP shot at QUICK and at FULL across */
     @Test void aRecipeWithAMixerAndAGradeIsReadOffAPhoto() {
-        assertEquals(49, QrCode.encodeText(LONGEST, QrCode.Ecc.MEDIUM).size);
+        assertEquals(41, RecipeShare.qr(RecipeShare.encode(RecipeShare.decode(LONGEST))).size);
         int quick = 6000 / QrScan.sample(6000, QrScan.QUICK), full = 6000 / QrScan.sample(6000, QrScan.FULL);
         for (double turn : new double[] { 0, 7, -20 }) {
             assertEquals(LONGEST, QrScan.fromPixels(argb(photo(LONGEST, quick, quick * 2 / 3, 6, turn)), quick, quick * 2 / 3), "750 across, the code 2/3 of the height, turned " + turn);
@@ -98,7 +98,28 @@ class QrScanTest {
 
     /** the Share screen's own drawing: whole pixels a module, on the 640 x 480 screen */
     @Test void theLongestCodeReadsAsTheShareScreenDrawsIt() {
-        assertEquals(LONGEST, QrScan.fromPixels(argb(grey(LONGEST, 640, 480, 12, 12, RecipeShare.modulePixels(410, 49), false)), 640, 480));
+        assertEquals(LONGEST, QrScan.fromPixels(argb(grey(LONGEST, 640, 480, 12, 12, RecipeShare.modulePixels(410, 41), false)), 640, 480));
+    }
+
+    /** the largest code any recipe can have: every value set, a LUT of noise (93 x 93) */
+    private static final String LARGEST = largest();
+    private static String largest() {
+        byte[] t = new byte[LutModel.BYTES];
+        new Random(5).nextBytes(t);
+        for (int i = 0; i < t.length; i++) t[i] >>= 1;
+        return RecipeShare.qrText(RecipeShare.encode(RecipeShareTest.largest(t)));
+    }
+
+    @Test void aRecipeWithAnyLutIsReadOffAPhoto() {
+        assertEquals(RecipeShare.LARGEST, RecipeShare.qr(RecipeShare.encode(RecipeShare.decode(LARGEST))).size);
+        int full = 6000 / QrScan.sample(6000, QrScan.FULL);
+        for (double turn : new double[] { 0, 7, -20 })
+            assertEquals(LARGEST, QrScan.fromPixels(argb(photo(LARGEST, full, full * 2 / 3, 6, turn)), full, full * 2 / 3), "1500 across, the code over half the height, turned " + turn);
+        assertTrue(RecipeShare.decode(LARGEST).lut.cube != null);
+    }
+
+    @Test void theLargestCodeReadsAsTheShareScreenDrawsIt() {
+        assertEquals(LARGEST, QrScan.fromPixels(argb(grey(LARGEST, 640, 480, 12, 12, RecipeShare.modulePixels(410, RecipeShare.LARGEST), false)), 640, 480));
     }
 
     @Test void aPhotoIsScaledToAtLeastWhatIsAsked() {

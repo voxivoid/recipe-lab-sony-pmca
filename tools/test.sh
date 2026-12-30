@@ -50,6 +50,7 @@ UNITS=(
   src/com/voxivoid/recipelab/ProfileLog.java
   src/com/voxivoid/recipelab/RecipeFormatV4.java
   src/com/voxivoid/recipelab/RecipeShare.java
+  src/com/voxivoid/recipelab/RecipeShareV3.java
   src/com/voxivoid/recipelab/QrScan.java
   src/com/voxivoid/recipelab/ImageCanvas.java
   src/com/voxivoid/recipelab/RecipeCardLayout.java

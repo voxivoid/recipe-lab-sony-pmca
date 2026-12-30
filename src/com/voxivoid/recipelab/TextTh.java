@@ -86,7 +86,6 @@ final class TextTh {
         { "menu_read_qr_detail", "เพิ่มสูตร จาก QR Code บนโทรศัพท์ หรือกล้องอื่น" },
         { "qr_share_hint", "สแกนด้วยกล้องโทรศัพท์ เพื่อเพิ่มใน Recipe Lab Studio หรือใช้ อ่าน QR Code สูตร บนกล้องอื่น" },
         { "qr_share_failed", "แชร์ %1$s ไม่ได้: %2$s" },
-        { "qr_share_lut", "สูตรที่มี LUT ใหญ่เกินไปสำหรับ QR Code ใช้ลิงก์ใน RECIPES/LINKS.TXT บนการ์ด หรือส่งด้วย ซิงค์สูตร" },
         { "qr_scan_title", "อ่าน QR Code สูตร" },
         { "qr_scan_live", "เล็งกล้องไปที่โค้ด กดชัตเตอร์ครึ่งทาง เพื่อโฟกัส" },
         { "qr_scan_shutter", "เล็งกล้องไปที่โค้ด แล้วกดชัตเตอร์" },

@@ -101,7 +101,9 @@ class RecipeShareTest {
         assertTrue(vectors("valid").size() >= 9);
         assertTrue(vectors("invalid").size() >= 25);
         assertTrue(vectors("profile").size() >= 4);
-        assertEquals(19, vectors("lut").size());
+        assertEquals(21, vectors("lut").size());
+        assertEquals(21, vectors("qr").size());
+        assertTrue(vectors("rounded").size() >= 4);
     }
 
     @Test void everyLutVectorDecodesToItsRecipeAndBackToItsCode() throws IOException {
@@ -113,69 +115,137 @@ class RecipeShareTest {
             assertEquals(RecipeShare.PREFIX + v[1], RecipeShare.encode(r), v[2]);
             assertFalse(RecipeShare.needsNewerApp(RecipeShare.PREFIX + v[1]), v[2]);
             assertEquals(QrScan.RECIPE, QrScan.kind(RecipeShare.PREFIX + v[1]), v[2]);
-            assertEquals(v[28].equals("-"), RecipeShare.fitsQr(r), "a QR code, unless it has a LUT: " + v[2]);
         }
     }
 
     @Test void onlyAMixerAGradeOrALutMakesAVersionThreeLink() throws IOException {
-        for (String[] v : vectors("lut")) assertTrue(v[1].startsWith("Aw"), v[2]);
+        for (String[] v : vectors("lut")) assertEquals(3, RecipeShare.unBase64Url(v[1])[0], v[2]);
         for (String kind : new String[] { "valid", "profile" })
             for (String[] v : vectors(kind)) {
-                assertFalse(v[1].startsWith("Aw"), v[2]);
+                assertTrue(RecipeShare.unBase64Url(v[1])[0] < 3, v[2]);
                 Recipes.Recipe r = kind.equals("valid") ? recipe(v) : profiled(v);
                 int[] hue = LutGrade.none(); hue[0] = 200;
                 assertEquals(RecipeShare.PREFIX + v[1], RecipeShare.encode(withLut(r, new LutLook(null, hue, null, 100))), "a grade that changes nothing: " + v[2]);
-                assertTrue(RecipeShare.fitsQr(r));
             }
     }
 
-    @Test void everyValueOfTheLookHasItsOwnByte() {
+    /** {@code r} comes back whole from its link and from its QR code */
+    private static void assertGoesRound(Recipes.Recipe r, String why) {
+        String link = RecipeShare.encode(r);
+        assertSameRecipe(r, RecipeShare.decode(link), why);
+        assertSameRecipe(r, RecipeShare.decode(RecipeShare.qrText(link)), "digits, " + why);
+        assertEquals(link, RecipeShare.encode(RecipeShare.decode(link)), why);
+    }
+
+    @Test void everyValueOfTheLookComesBack() {
         Recipes.Recipe plain = RecipeShare.decode(PLAIN);
         for (int i = 0; i < LutMix.COUNT; i++)
             for (int n : new int[] { -LutMix.max(i), -1, 1, LutMix.max(i) }) {
                 int[] m = new int[LutMix.COUNT]; m[i] = n;
-                int[] b = bytes(withLut(plain, LutLook.ofMix(m)));
-                assertEquals(2, b[13]);
-                assertEquals(n + LutMix.max(i), b[14 + i], LutMix.key(i));
-                assertEquals(14 + 29 + 1, b.length);
-                assertArrayEquals(m, RecipeShare.decode(link(b)).lut.mix(), LutMix.key(i));
+                assertGoesRound(withLut(plain, LutLook.ofMix(m)), LutMix.key(i) + " " + n);
             }
         for (int i = 0; i < LutGrade.COUNT; i++)
-            for (int n : new int[] { LutGrade.min(i), LutGrade.max(i), LutGrade.isHue(i) ? 256 : 7 }) {
+            for (int n : new int[] { LutGrade.min(i), LutGrade.max(i), LutGrade.isHue(i) ? 256 : 7, LutGrade.def(i) }) {
                 int[] g = LutGrade.none(); g[1] = 1; g[i] = n;
                 if (LutGrade.neutral(g)) g[2] = 1;
-                int[] b = bytes(withLut(plain, new LutLook(null, g, null, 100)));
-                assertEquals(4, b[13]);
-                assertEquals(14 + 18 + 1, b.length);
-                assertArrayEquals(g, RecipeShare.decode(link(b)).lut.grade(), LutGrade.key(i));
+                assertGoesRound(withLut(plain, new LutLook(null, g, null, 100)), LutGrade.key(i) + " " + n);
             }
+        for (int strength : new int[] { 0, 1, 99, 100 })
+            assertGoesRound(withLut(plain, new LutLook(null, null, new LutLook.Cube(new byte[LutModel.BYTES], "A look"), strength)), "strength " + strength);
     }
 
-    @Test void anyVersionThreeLinkCutShortIsInvalid() throws IOException {
-        for (String[] v : vectors("lut")) {
-            int[] b = RecipeShare.unBase64Url(v[1]);
-            int name = v[2].length();
-            for (int n = 2; n <= b.length - name; n++) {             // down to the name's first character
-                String cut = link(java.util.Arrays.copyOf(b, n));
-                Recipes.Recipe r = RecipeShare.decode(cut);
-                assertNull(r, v[2] + " cut to " + n);
-                assertFalse(RecipeShare.needsNewerApp(cut), v[2] + " cut to " + n);
+    /** every setting of version 1 and 2, now beside a mixer: each value there is, one at a time */
+    @Test void everySettingComesBackBesideAMixer() {
+        LutLook lut = LutLook.ofMix(new int[] { 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+        List<int[]> all = new ArrayList<>();                          // style, sat, con, sharp, wb, kelvin, ab, gm, ev, dro, pe, sub
+        int[] usual = { 1, 0, 0, 0, Params.WB_AUTO, 0, 0, 0, 0, 6, 0, 0 };
+        for (int k : new int[] { 1, 2, 3 }) for (int n = -3; n <= 3; n++) { int[] c = usual.clone(); c[k] = n; all.add(c); }
+        for (int k : new int[] { 6, 7 }) for (int n = -7; n <= 7; n++) { int[] c = usual.clone(); c[k] = n; all.add(c); }
+        for (int n = -15; n <= 15; n++) { int[] c = usual.clone(); c[8] = n; all.add(c); }
+        for (int n = 0; n <= 6; n++) { int[] c = usual.clone(); c[9] = n; all.add(c); }
+        for (int n = 2500; n <= 9900; n += 100) { int[] c = usual.clone(); c[4] = Params.WB_KELVIN; c[5] = n; all.add(c); }
+        int[] keep = usual.clone(); keep[4] = 0; all.add(keep);
+        for (String s : RecipeShare.STYLES) { int[] c = usual.clone(); c[0] = indexOf(Recipes.STYLE_NAMES, s); all.add(c); }
+        for (int pe = 0; pe < Recipes.PE_KEYS.length; pe++)
+            for (int sub = 0; sub < (Recipes.subValues(pe) == null ? 1 : Recipes.subValues(pe).length); sub++) { int[] c = usual.clone(); c[10] = pe; c[11] = sub; all.add(c); }
+        for (int[] c : all)
+            assertGoesRound(new Recipes.Recipe(Recipes.CUSTOM, "A", c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[10], c[8], c[9], c[11], null, lut), java.util.Arrays.toString(c));
+        Recipes.Recipe plain = RecipeShare.decode(PLAIN);
+        List<IspProfiles.Look> looks = new ArrayList<>();
+        for (int n = 1; n < IspProfiles.CURVES; n++) looks.add(new IspProfiles.Look(n, 0));
+        for (int n = 0; n < IspProfiles.GAMUTS; n++) looks.add(new IspProfiles.Look(1, n));
+        for (int n = -IspProfiles.SAT_MAX; n <= IspProfiles.SAT_MAX; n++) {
+            int black = Math.max(-IspProfiles.BLACK_MAX, Math.min(IspProfiles.BLACK_MAX, n)), seven = Math.max(-7, Math.min(7, n));
+            looks.add(new IspProfiles.Look(2, 1, black, seven, Math.abs(n) % 3, 75 + Math.abs(n) % 31, n % 6, n, seven, -seven).normal());
+            looks.add(new IspProfiles.Look(2, 1, -black, 0, IspProfiles.MIDDLE, IspProfiles.KNEE_OFF, 0, -n, -seven, seven));
+        }
+        for (IspProfiles.Look l : looks)
+            assertGoesRound(new Recipes.Recipe(Recipes.CUSTOM, "A", 1, 0, 0, 0, Params.WB_AUTO, 0, 0, 0, 0, 0, 6, 0, l, lut), l.toString());
+    }
+
+    @Test void everyNameComesBackBesideALut() {
+        for (int i = 0; i < 128; i++) {
+            char c = (char) i;
+            assertEquals(CustomRecipes.nameChar(c), RecipeShareV3.CHARS.indexOf(c) >= 0, "a name's character: " + i);
+            if (!CustomRecipes.nameChar(c) || c == ' ') continue;
+            for (String name : new String[] { "" + c, "a" + c + "a", " .".charAt(1) + " " + c, "xxxxxxxxxxxxxxxxxxxxxxx" + c })
+                for (String own : new String[] { "LUT", name, "b" + c })
+                    assertGoesRound(withLut(CustomRecipes.renamed(RecipeShare.decode(PLAIN), name), new LutLook(null, null, new LutLook.Cube(new byte[LutModel.BYTES], own), 100)), name + ", " + own);
+        }
+    }
+
+    @Test void theChancesOfEveryRowAddUp() throws Exception {
+        for (String table : new String[] { "RESIDUALS", "LETTERS" }) {
+            java.lang.reflect.Field f = RecipeShareV3.class.getDeclaredField(table);
+            f.setAccessible(true);
+            for (int[] row : (int[][]) f.get(null)) {
+                int sum = 0;
+                for (int n : row) { assertTrue(n > 0, table); sum += n; }
+                assertEquals(1024, sum, table);
+                assertEquals(table.equals("LETTERS") ? RecipeShareV3.CHARS.length() : 11, row.length, table);
             }
         }
     }
 
-    @Test void aPartThatChangesNothingIsDroppedBesideOneThatDoes() {
-        Recipes.Recipe plain = RecipeShare.decode(PLAIN);
-        int[] m = new int[LutMix.COUNT]; m[3] = 4;
-        int[] b = bytes(withLut(plain, LutLook.ofMix(m)));
-        int[] two = new int[b.length + 18];                          // the same, with a grade of nothing but a hue after the mixer
-        System.arraycopy(b, 0, two, 0, 43); System.arraycopy(b, 43, two, 43 + 18, b.length - 43);
-        two[13] = 2 | 4;
-        int[] grade = { 0, 200, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100, 30, 100 };
-        System.arraycopy(grade, 0, two, 43, 18);
-        Recipes.Recipe r = RecipeShare.decode(link(two));
-        assertSameRecipe(withLut(plain, LutLook.ofMix(m)), r, "the mixer alone");
-        assertEquals(link(b), RecipeShare.encode(r), "and written without it");
+    @Test void aCodeInDigitsIsTheSameRecipe() throws IOException {
+        for (String[] v : vectors("qr")) {
+            assertEquals(RecipeShare.PREFIX + v[1], RecipeShare.qrText(RecipeShare.PREFIX + v[2]));
+            assertEquals(0, v[1].length() % 4, "an app that predates it takes it for base64url, whose first byte is a version it does not know");
+            assertEquals(0xDC, RecipeShare.unBase64Url(v[1])[0] & 0xFC, "and so says to update");
+            for (String prefix : new String[] { RecipeShare.PREFIX, "https://www.recipelab.io/r#" }) {
+                assertSameRecipe(RecipeShare.decode(prefix + v[2]), RecipeShare.decode(prefix + v[1]), v[1]);
+                assertFalse(RecipeShare.needsNewerApp(prefix + v[1]));
+                assertEquals(QrScan.RECIPE, QrScan.kind(prefix + v[1]));
+            }
+        }
+        for (String kind : new String[] { "valid", "profile" })
+            for (String[] v : vectors(kind)) assertEquals(RecipeShare.PREFIX + v[1], RecipeShare.qrText(RecipeShare.PREFIX + v[1]), "older versions stay letters");
+    }
+
+    @Test void aLutIsRoundedOnce() throws IOException {
+        for (String[] v : vectors("rounded")) {
+            byte[] exact = java.util.Base64.getDecoder().decode(v[1]), rounded = java.util.Base64.getDecoder().decode(v[2]);
+            assertArrayEquals(rounded, RecipeShareV3.rounded(exact));
+            assertArrayEquals(rounded, RecipeShareV3.rounded(rounded), "again: nothing changes");
+            Recipes.Recipe r = withLut(RecipeShare.decode(PLAIN), new LutLook(null, null, new LutLook.Cube(exact, "LUT"), 100));
+            assertArrayEquals(rounded, RecipeShare.decode(RecipeShare.encode(r)).lut.cube.table());
+        }
+    }
+
+    /** a link with one character wrong, or without its end, is refused: 1 in 65521 would pass by chance, none of these does */
+    @Test void aDamagedVersionThreeLinkIsInvalid() throws IOException {
+        String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        for (String kind : new String[] { "lut", "qr" })
+            for (String[] v : vectors(kind)) {
+                String code = v[1];
+                for (int n = 1; n < code.length(); n++) assertNull(RecipeShare.decode(RecipeShare.PREFIX + code.substring(0, n)), code + " cut to " + n);
+                for (int i = 2; i < code.length(); i++) {
+                    char c = kind.equals("lut") ? letters.charAt((letters.indexOf(code.charAt(i)) + 1 + i % 60) % 64) : (char) ('0' + (code.charAt(i) - '0' + 1 + i % 9) % 10);
+                    String wrong = RecipeShare.PREFIX + code.substring(0, i) + c + code.substring(i + 1);
+                    assertNull(RecipeShare.decode(wrong), wrong);
+                    assertFalse(RecipeShare.needsNewerApp(wrong), wrong);
+                }
+            }
     }
 
     @Test void aLutWhoseTableOrStrengthDoesNothingIsStillALut() {
@@ -339,35 +409,72 @@ class RecipeShareTest {
 
     @Test void theLongestLinkIsASmallQrCode() {
         Recipes.Recipe r = new Recipes.Recipe(Recipes.CUSTOM, "xxxxxxxxxxxxxxxxxxxxxxxx", 1, 0, 0, 0, Params.WB_KELVIN, 9900, 0, 0, 1, 0, 6, 4);
-        assertTrue(QrCode.encodeText(RecipeShare.encode(r), QrCode.Ecc.MEDIUM).size <= 37, "version 1: a version 5 code");
+        assertTrue(RecipeShare.qr(RecipeShare.encode(r)).size <= 37, "version 1: a version 5 code");
         r = new Recipes.Recipe(Recipes.CUSTOM, "xxxxxxxxxxxxxxxxxxxxxxxx", 1, 0, 0, 0, Params.WB_KELVIN, 9900, 0, 0, 1, 0, 6, 4,
                 new IspProfiles.Look(IspProfiles.HLG, IspProfiles.BT2020, 15, 7, IspProfiles.WIDE, 105, 5, 32, 7, 7));
-        QrCode qr = QrCode.encodeText(RecipeShare.encode(r), QrCode.Ecc.MEDIUM);
+        QrCode qr = RecipeShare.qr(RecipeShare.encode(r));
         assertTrue(qr.size <= 41, "version 2: a version 6 code, modules " + qr.size);
-        int[] m = new int[LutMix.COUNT], g = new int[LutGrade.COUNT];
-        for (int i = 0; i < m.length; i++) m[i] = LutMix.max(i);
-        for (int i = 0; i < g.length; i++) g[i] = LutGrade.max(i);
-        String link = RecipeShare.encode(withLut(r, new LutLook(m, g, null, 100)));
-        assertEquals(150, link.length());
-        assertEquals(49, QrCode.encodeText(link, QrCode.Ecc.MEDIUM).size, "version 3 without a LUT: a version 8 code");
         // finder pattern in the top left corner
         for (int i = 0; i < 7; i++) { assertTrue(qr.getModule(i, 0)); assertTrue(qr.getModule(0, i)); }
         assertFalse(qr.getModule(1, 1));
         assertTrue(qr.getModule(3, 3));
     }
 
+    /** a recipe with no value the usual one, the least likely names there are, and {@code table} */
+    static Recipes.Recipe largest(byte[] table) {
+        int[] m = new int[LutMix.COUNT], g = new int[LutGrade.COUNT];
+        for (int i = 0; i < m.length; i++) m[i] = LutMix.max(i);
+        for (int i = 0; i < g.length; i++) g[i] = LutGrade.max(i);
+        return new Recipes.Recipe(Recipes.CUSTOM, "&&&&&&&&&&&&&&&&&&&&&&&&", 2, 3, 3, 3, Params.WB_KELVIN, 9900, 7, 7, 1, 15, 5, 4,
+                new IspProfiles.Look(IspProfiles.HLG, IspProfiles.BT2020, 15, 7, IspProfiles.WIDE, 105, 5, 32, 7, 7),
+                new LutLook(m, g, table == null ? null : new LutLook.Cube(table, "++++++++++++++++++++++++"), 99));
+    }
+
+    /** Whatever the recipe holds: a table of noise is the worst, and is written plain, so it has a size no other goes past. */
+    @Test void anyRecipeWithAnyLutFitsAQrCode() {
+        java.util.Random rnd = new java.util.Random(3);
+        int longest = 0;
+        for (int k = 0; k < 60; k++) {
+            byte[] t = new byte[LutModel.BYTES];
+            rnd.nextBytes(t);
+            int[] ends = { LutModel.LO, LutModel.HI };
+            for (int i = 0; i < t.length; i++)
+                t[i] = (byte) (k % 4 == 0 ? t[i] >> 1 : k % 4 == 1 ? ends[t[i] & 1] : k % 4 == 2 ? ends[i % 2] : LutModel.HI);
+            Recipes.Recipe r = largest(t);
+            String link = RecipeShare.encode(r);
+            longest = Math.max(longest, link.length());
+            assertTrue(RecipeShare.qr(link).size <= RecipeShare.LARGEST, k + ": " + RecipeShare.qr(link).size + " modules");
+            Recipes.Recipe back = RecipeShare.decode(RecipeShare.qrText(link));
+            assertArrayEquals(RecipeShareV3.rounded(t), back.lut.cube.table(), "table " + k);
+            assertEquals(r.look, back.look);
+        }
+        assertTrue(longest <= RecipeShare.LONGEST && longest > RecipeShare.LONGEST - 3, "the longest is " + longest);
+        assertEquals(41, RecipeShare.qr(RecipeShare.encode(largest(null))).size, "without a LUT: a version 6 code");
+    }
+
+    /** a film look's LUT: smooth, so most values are told from the ones before them */
+    @Test void aLookOfAnOrdinaryLutIsAboutHalfOfThat() throws IOException {
+        for (String[] v : vectors("lut")) if (v[2].equals("Kodak Portra 400")) {
+            assertTrue(v[1].length() < 380, v[1].length() + " characters");
+            assertTrue(RecipeShare.qr(RecipeShare.PREFIX + v[1]).size <= 69);
+            return;
+        }
+        fail("no such vector");
+    }
+
     @Test void aModuleIsAWholeNumberOfPixelsOnTheCamerasScreen() {
         // QrView.drawShare on the 640 x 480 screen, its key legend on one line or two
         for (int side : new int[] { 480 - 3 * 12 - 16, 480 - 3 * 12 - 34 }) {
-            assertEquals(7, RecipeShare.modulePixels(side, 49), "the longest link's code on " + side);
-            assertTrue(RecipeShare.modulePixels(side, 49) * (49 + 8) <= side, "with its quiet zone");
+            assertEquals(4, RecipeShare.modulePixels(side, RecipeShare.LARGEST), "the largest code on " + side);
+            assertTrue(RecipeShare.modulePixels(side, RecipeShare.LARGEST) * (RecipeShare.LARGEST + 8) <= side, "with its quiet zone");
+            assertEquals(5, RecipeShare.modulePixels(side, 73), "a film look's");
             assertTrue(RecipeShare.modulePixels(side, 41) >= 8);
         }
         assertEquals(1, RecipeShare.modulePixels(10, 49), "never none");
     }
 
     @Test void anotherFamilysLinkIsNewerInEveryVersion() throws IOException {
-        for (String kind : new String[] { "valid", "profile", "lut" }) {
+        for (String kind : new String[] { "valid", "profile" }) {
             int[] b = RecipeShare.unBase64Url(vectors(kind).get(0)[1]);
             b[1] = 1;
             assertNull(RecipeShare.decode(link(b)), kind);

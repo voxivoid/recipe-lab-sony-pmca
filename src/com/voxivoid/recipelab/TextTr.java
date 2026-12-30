@@ -85,7 +85,6 @@ final class TextTr {
         { "menu_read_qr_detail", "Telefondaki veya başka bir kameradaki QR koddan tarif ekler" },
         { "qr_share_hint", "Recipe Lab Studio'ya eklemek için telefon kamerasıyla, başka bir kamerada ise Tarif QR Code'u oku ile tarayın" },
         { "qr_share_failed", "%1$s paylaşılamıyor: %2$s" },
-        { "qr_share_lut", "LUT'lu bir tarif QR koduna sığmaz. Bağlantısı karttaki RECIPES/LINKS.TXT dosyasında; Tarifleri eşitle ile de gönderebilirsiniz" },
         { "qr_scan_title", "Tarif QR Code'u oku" },
         { "qr_scan_live", "Kamerayı koda doğrultun. Netlemek için deklanşöre yarıya basın." },
         { "qr_scan_shutter", "Kamerayı koda doğrultun ve deklanşöre basın." },

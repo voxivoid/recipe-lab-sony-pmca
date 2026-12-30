@@ -2040,8 +2040,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Recipes.Recipe r = library.get(recipe);
         String link = RecipeShare.encode(r);
         if (link == null) { showToast(Lang.t("qr_share_failed", r.name, String.valueOf(CustomRecipes.problem(r))), 0); return; }
-        if (!RecipeShare.fitsQr(r)) { showToast(Lang.t("qr_share_lut"), 0); return; }   // a link only: LINKS.TXT has it
-        QrCode code = QrCode.encodeText(link, QrCode.Ecc.MEDIUM);
+        QrCode code = RecipeShare.qr(link);
         boolean[] m = new boolean[code.size * code.size];
         for (int y = 0; y < code.size; y++) for (int x = 0; x < code.size; x++) m[y * code.size + x] = code.getModule(x, y);
         shareRecipe = r; shareModules = m; shareSize = code.size;

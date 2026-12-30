@@ -45,6 +45,7 @@ src/com/voxivoid/recipelab/
                                which writes one (the newest); RecipeFormat.java is a version, RecipeFormatV1.java format 1,
                                RecipeFormatV2.java format 2 (format 1 plus the camera family)
   RecipeShare.java             a recipe as a share link / QR code (Recipe share code); io/nayuki/qrcodegen draws the QR
+  RecipeShareV3.java           version 3 of the link: a recipe with a mixer, grading or LUT as one small number
   QrScan.java                  Read Recipe QR Code: a code in a frame or a photo (com/google/zxing), what it holds, the
                                pictures a shutter press added (to read, then delete) — no Android, covered by test/
   QrView.java                  Canvas-drawn QR screens: a recipe's code, the scanner's frame, the black cover with its
@@ -526,7 +527,7 @@ app writes with the newest (`RecipeFormats.current()`). The YAML envelope every 
   luminance does nothing and is dropped; a cube is kept at strength 0. The mixer and the
   grade have a page each ([The mixer and grading pages](#the-mixer-and-grading-pages)); a cube only comes from a file. The largest file is about 5.3 KB (`LutRecipeTest`), of the 8192 bytes a reader takes. A recipe with one is
   written in format 4, every other as before, so an older app or Studio skips a format 4 file (*made by a newer Recipe Lab*)
-  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A link of version 3 carries it too; one with a cube is too long for a QR code. The look is applied the moment
+  rather than read a different look under the same name; protocol 8 is how Studio knows a camera reads it. A link of version 3 carries it too; its cube is rounded there (Recipe share code). The look is applied the moment
   a value changes, not stored by the recipe write; picking a recipe without one puts the camera's own LUT back.
 - Format 3 exists for the picture profile: an older app, or a Studio that predates it, would read a profile recipe's
   Creative Style keys and drop the rest — another look under the same name. They skip a format 3 file instead, and a
@@ -616,26 +617,54 @@ Version 2 is version 1 with the picture profile between byte 12 and the name, as
 | 22 | s-curve, plus 7 |
 | 23 .. | the name, as version 1's |
 
-Version 3 holds what goes into the camera's 3D LUT (`LutLook`), with or without a picture profile:
+Version 3 holds what goes into the camera's 3D LUT (`LutLook`), with or without a picture profile. It is made to be as
+small as it can, so that a recipe with **any** LUT fits a QR code: after byte 0 the code is one whole number, high byte
+first and without a leading zero byte, with every value folded into it (`RecipeShareV3`). There is no family byte: another
+family is another version.
 
-| byte | value |
+**The number** (asymmetric numeral coding, on a number of any size). The values are written last to first, so that they
+come out first to last. A value with a total `M`, its own chances `f` and the chances `c` of the values below it turns the
+number `x` into `(x div f) * M + x mod f + c`; reading takes `s = x mod M`, finds the value whose range holds `s`, and
+goes on with `f * (x div M) + s - c`. For a value *of n*, `f` is 1 and `M` is n. For one *of n, usually u*, a value of 2
+comes first: 0 when it is u, else 1 and then the value of n - 1, counted without u. The number starts as the check: over
+every value in order, `h = (h * 4099 + value + 1) mod 65521`, from 0. After the last value it must be all that is left; a
+damaged or cut code fails there.
+
+| value | how |
 |---|---|
-| 13 | the parts that follow, a bit each: 1 picture profile, 2 mixer and tone, 4 grading, 8 LUT. Another bit, or none of 2, 4 and 8, is refused: a new part is a new version |
-| .. | the parts there are, in that order (below) |
-| .. | the name, as version 1's |
+| name | its length less 1, of 24; each character by the letter table (total 1024): the first row at the start of a word (at the start of the name, or after a character that is neither letter nor digit), else the second |
+| style, then the values of bytes 3 .. 12, in that order | of 13, usually 0; saturation, contrast, sharpness of 7, usually 3; white balance of 77 (0 auto, 1 keep, else the kelvin / 100 less 23), usually 0; amber-blue, green-magenta of 15, usually 7; exposure of 31, usually 15; DRO of 7, usually 6; effect of 14, usually 0; for an effect with options, which, usually 0 |
+| parts | picture profile, mixer and tone, grading, LUT: of 2 each. One of the last three at least, and none that changes nothing |
+| picture profile | gamma less 1, of 11; colour mode of 4, usually 0; black level of 31, usually 15; black gamma of 15, usually 7; when it is not 7, its range of 3, usually 1; knee of 32 (0 off, else the point less 74), usually 0; when it is not 0, its slope of 11, usually 5; saturation of 65, usually 32; phase and s-curve of 15, usually 7 |
+| mixer and tone | the 29 values in file key order plus their maximum, usually that |
+| grading | the 14 values in file key order less their minimum (hue of 360, saturation of 101, luminance of 201, blending of 101, balance of 201), usually 0, luminance and balance 100, blending 50 |
+| LUT | strength of 101, usually 100; its name of 3: 0 `LUT`, 1 the recipe's own, 2 another, which follows as a name; the table |
 
-| part | bytes |
-|---|---|
-| picture profile, 10 | version 2's bytes 13 .. 22 |
-| mixer and tone, 29 | the values in file key order (red hue, saturation, luminance .. magenta, then blacks .. whites), each plus its maximum: 30 for a hue, 20 for the others |
-| grading, 18 | for shadows, midtones, highlights and global: the hue in two bytes, high first (0 .. 359), saturation, luminance plus 100; then blending, balance plus 100 |
-| LUT, 2 + n + 1215 | strength, 0 .. 100; n, the length of its name, 1 .. 24; the name; the table's values plus 64, planes dY dCb dCr |
+**The LUT's table is rounded**, the only thing in a link that is. Each of the 405 nodes of a plane has a step (`STEPS`,
+4 to 31), larger the less the node weighs in any colour a photo can hold; 123 nodes that hardly any colour reaches have
+none, are not written, and are read as what their neighbours tell. On 275 film looks fitted from `.cube` files the rounding
+moved a colour by ΔE 0.32 on average (0.41 for the worst look, 3.1 for the worst single colour). A rounded table stays as
+it is, so a recipe passed on again does not drift. Files, the camera's own store and Sync recipes keep the exact table; a
+scanned recipe is "already here" when the rounded tables are the same.
 
-A part that changes nothing (a mixer of zeros, a grade without saturation or luminance) is not written; a reader drops
-one, and refuses a link left with no mixer, grading or LUT. A LUT counts at strength 0, as it can be raised again.
+Each value is told from 12 known neighbours (`NEAR`, `WEIGHTS`, in 64ths; a neighbour outside the grid is the nearest one
+in it, and one that is not known yet is the node before in Cr, else in Cb, else in Y), and what is written is how many steps it is off, by a table of chances (`RESIDUALS`) picked by how far off the
+values around it were (`MISSES`, `EDGES`): sizes 0 .. 9, or 10 and then size less 10 of 23; then, unless it is 0, the sign
+of 2. A value of 2 before the table says when that is not worth it (1): each value is then its own step among those of its
+node. That is what gives any table, noise too, a size it cannot go past: 465 bytes. All of it is in whole numbers, rounding
+down, so every app gets the same. **Every constant is frozen: another is a new version.**
 
-**A recipe with a LUT is a link only, about 1,800 characters: no QR code** (`RecipeShare.fitsQr`). Share says so and
-names `RECIPES/LINKS.TXT` and Sync recipes instead. Without one the longest link is 150 characters.
+**In a QR code** the code is digits (`RecipeShare.qr`): `3`, up to three zeros that make its length a multiple of four, and
+the number in decimal, the link's start as a byte segment and the digits as a numeric one. That takes a quarter less
+room than the letters. The multiple of four is for apps that predate it: they read the digits as base64url, find a version they do not
+know and say to update. Everything reads both forms; a code that begins with a digit is the digits form, whose first digit
+is the version, so 4 to 9 are a newer app's.
+
+| recipe | link | QR code at M |
+|---|---|---|
+| everything but a LUT, at its longest | 127 characters | 41 × 41 |
+| a film look's LUT | 385, at most 465 | 69 × 69 to 73 × 73 |
+| **everything set, any LUT, noise included** | **766** (`RecipeShare.LONGEST`) | **93 × 93** (`RecipeShare.LARGEST`) |
 
 A recipe without a profile is always written as version 1, so apps from before version 2 (camera up to v1.13.1, and
 Studio and recipelab.io before it) keep reading it; they refuse a version 2 link rather than read it without its
@@ -644,8 +673,8 @@ that read version 2 (camera v1.14.0 to v1.18.0) say *update the app* to it. Came
 yet, and call any later version damaged.
 
 The tables are frozen: a new style, effect, gamma or colour mode goes at the end. The longest version 1 code fits a
-version 5 QR code (37 × 37) at error correction M, the longest version 2 code a version 6 (41 × 41), the longest version
-3 code without a LUT a version 8 (49 × 49): 7 whole pixels a module on the camera's 640 × 480 screen
+version 5 QR code (37 × 37) at error correction M, the longest version 2 code a version 6 (41 × 41). On the camera's
+640 × 480 screen a module is 8 whole pixels at 41 × 41, 5 for a film look's LUT and 4 for the largest code there is
 (`RecipeShare.modulePixels`).
 
 ### On the camera
@@ -1064,7 +1093,7 @@ against a SHA-256 pinned in the script (`JUNIT_JAR=<path>` points it at a copy w
 | `FileIndexTest`, `ArwPreviewTest` | the photo listing (ARW and JPEG, `type`, newest first, `PRIVATE` / `AVF_INFO` / `RECIPES` / dot-folders skipped) and the recipe listing; the TIFF walk on synthetic ARWs and on JPEGs with an Exif thumbnail (both byte orders, kept inside the segment). `RECIPELAB_TEST_ARW=/path/to/A6000.ARW` adds checks against a real file |
 | `HttpRequestTest`, `ByteRangeTest`, `StorageRootTest`, `SmallPartsTest` | request parsing, `Range`, the path rules, JSON escaping, the info document, the rate meter |
 | `ReleasedFilesTest` | updating the app loses nothing: `test/fixtures/released` holds what released versions wrote, made by running their code (recipe files of formats 1 to 3, the preferences, the built-in recipes' order), and it must read as it was saved; a recipe without a mixer, grading or LUT is still written byte for byte as v1.17.3 did; a newer app's files and links are left alone |
-| `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes, every byte of version 3 and any of its links cut short; a generated code read back from a live view frame, a photo, small and off centre, light on dark, the largest code turned and blurred at both photo sizes; what a code holds; which pictures a press added and which to read; the photo's read size |
+| `RecipeShareTest`, `QrScanTest` | the share code against the shared vectors, every field's range, refused codes, version 3's every value, any of its links cut short or with a character changed, its digits, the rounding of a LUT, the largest recipe there can be (a LUT of noise) within its size; a generated code read back from a live view frame, a photo, small and off centre, light on dark, the largest code turned and blurred at both photo sizes; what a code holds; which pictures a press added and which to read; the photo's read size |
 | `RecipeCardLayoutTest`, `ImageCanvasTest` | the card in each shape: Studio's numbers, nothing overlapping or off the picture, a story inside its safe area; the scaler's steps and the memory checks of a picture into playback |
 | `LangTest` | the display language: every table has every key and keeps English's placeholders, every key the code asks for exists, the language page's choices and moves, what Auto resolves to, that samples.txt, locks.txt and favorites stay English in any language, and that each bundled font has a glyph for every character its table uses (read from the font's own cmap) |
 
