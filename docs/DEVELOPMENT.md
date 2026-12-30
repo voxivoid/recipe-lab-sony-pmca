@@ -379,7 +379,8 @@ does not report its model is not supported.
     A stock is only taken when its rows sum to 1024 ± 16, as every style's do: the A6000 also shows transient matrices
     (rows 1812/1300/1944) that, built on, make a lower saturation swap hues. Otherwise the saved stock is kept, and with
     no good one at all (after *Off*, which deletes `state.bin`, the camera shows only transients until its next style
-    event) the A6000's Standard matrix is used, logged as `STOCK standard` with both live tables.
+    event) the A6000's Standard matrix is used, logged as `STOCK standard` with both live tables. The NEX bodies read it from
+    live view's own registers ([PICTURE-PROFILES.md](PICTURE-PROFILES.md#the-nex-5r-5t-and-6-cxd4132)).
   - `apply` then freezes the setters, writes both tables and reads them back.
   - `state.bin` remembers the stock matrix and the one last written, so after *Off* (our values stay until the camera's
     next event) the stock is not recaptured from our own.

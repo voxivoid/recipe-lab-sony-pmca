@@ -46,11 +46,15 @@ class IspBodiesTest {
         }
     }
 
-    @Test void theNexIsOnlyTriedByTheTest() {
+    @Test void theNexIsTriedByTheTestAndOnlyThe5RIsOn() {
         for (String[] b : new String[][] { { "NEX-5R", "1.03" }, { "NEX-5T", "1.01" }, { "NEX-6", "1.03" } }) {
             assertTrue(IspBodies.testsProfile(b[0], b[1]), b[0]);
-            assertFalse(IspBodies.bootAllowed(b[0], b[1]), b[0]);
+            assertTrue(IspBodies.liveViewApart(b[0], b[1]), b[0]);
+            assertEquals(b[0].equals("NEX-5R"), IspBodies.bootAllowed(b[0], b[1]), b[0]);
         }
+        assertFalse(IspBodies.liveViewApart("NEX-5R", "1.00"));
+        assertFalse(IspBodies.liveViewApart("ILCE-6000", "3.21"));
+        assertFalse(IspBodies.liveViewApart(null, null));
         assertFalse(IspBodies.testsProfile("NEX-6", "1.01"), "the addresses are the newest firmware's");
         assertFalse(IspBodies.testsProfile("ILCE-6000", "3.21"), "a body with profiles on has nothing to test");
     }

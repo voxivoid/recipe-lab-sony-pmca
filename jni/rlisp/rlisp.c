@@ -351,17 +351,44 @@ static ul isp_page(ul page)
     if (!pa) finish("REFUSE map", 2);
     return pa;
 }
+static volatile ul *map_page(ul phys)
+{
+    long fd = sc(SYS_open, (long)"/dev/mem", 2 | 0x101000 /*O_RDWR|O_SYNC*/, 0, 0, 0);
+    if (fd < 0) fail("open /dev/mem");
+    long m = sc6(SYS_mmap2, 0, PAGE, 3, 1 /*MAP_SHARED*/, fd, (long)(phys >> 12));
+    if ((ul)m > (ul)-4096) fail("mmap ISP");
+    sc(SYS_close, fd, 0, 0, 0, 0);
+    return (volatile ul *)m;
+}
+/*
+ * The app puts <dir>/liveview next to a NEX's profile while its own live view runs: only then are the registers known to
+ * answer (an owner's NEX-5R, 2026-12-30). The boot loop has no such file, and nobody has read them at power-on: an access
+ * to a block with no clock can hang a camera, at every power-on from then on. So the loop's apply writes "1" to
+ * <dir>/regtry before its first read and "0" after it; a "1" left there means the last try never came back, and the
+ * registers are left alone until the app applies a profile again (it deletes the file).
+ */
+static int g_guard;                                /* this run is a loop's apply: the first to touch the registers */
+static int in_app(void) { char c; return read_file(path(g_dir, "liveview"), &c, 1) >= 0; }
+static void regtry(const char *v)
+{
+    long fd = sc(SYS_open, (long)path(g_dir, "regtry"), 1 | 0100 | 01000, 0666, 0, 0);
+    if (fd < 0 || sc(SYS_write, fd, (long)v, 1, 0, 0) != 1 || sc(SYS_fsync, fd, 0, 0, 0, 0) < 0) fail("write regtry");
+    sc(SYS_close, fd, 0, 0, 0, 0);
+}
 static volatile ul *isp(ul pa)
 {
     ul page = g_row->gamma_pa & ~(PAGE - 1);
     if ((g_row->matrix_pa & ~(PAGE - 1)) != page || pa < page || pa >= page + PAGE) fail("ISP tables not in one page");
     if (!g_isp) {
         ul phys = isp_page(page);
-        long fd = sc(SYS_open, (long)"/dev/mem", 2 | 0x101000 /*O_RDWR|O_SYNC*/, 0, 0, 0);
-        if (fd < 0) fail("open /dev/mem");
-        long m = sc6(SYS_mmap2, 0, PAGE, 3, 1 /*MAP_SHARED*/, fd, (long)(phys >> 12));
-        if ((ul)m > (ul)-4096) fail("mmap ISP");
-        g_isp = (volatile ul *)m;
+        int guard = is_nex() && !in_app();
+        if (guard) {
+            char was = '0';
+            if (read_file(path(g_dir, "regtry"), &was, 1) == 1 && was == '1') refuse_for_good("REFUSE regs");
+            if (g_guard) regtry("1");
+        }
+        g_isp = map_page(phys);
+        if (guard && g_guard) { (void)g_isp[(g_row->gamma_pa - page) >> 2]; regtry("0"); }
     }
     return g_isp + ((pa - page) >> 2);
 }
@@ -433,6 +460,19 @@ static int stock_ok(const long *s)
     return 1;
 }
 
+/*
+ * On the NEX the photo registers hold the identity until the first photo after power-on (an owner's NEX-5R, 2026-12-30):
+ * no style's matrix, so never a stock there. Other bodies keep what they always did.
+ */
+static int stock_usable(const long *s)
+{
+    if (!stock_ok(s)) return 0;
+    if (!is_nex()) return 1;
+    for (int i = 0; i < NM; i++) if (s[i] != (i % 4 ? 0 : 1024)) return 1;
+    return 0;
+}
+static int nex_live_matrix(long *m);
+
 static void read_profile(struct profile *p)
 {
     if (read_file(path(g_dir, "profile.bin"), p, sizeof *p) != (long)sizeof *p || p->magic[0] != 'R' || p->magic[1] != 'L'
@@ -454,10 +494,14 @@ static void cmd_apply(const struct profile *pp, const int st[2])
         int have = read_file(path(g_dir, "state.bin"), &s, sizeof s) == (long)sizeof s && s.magic[0] == 'R' && s.magic[3] == 'T';
         int ours = have;
         for (int i = 0; i < NM && ours; i++) if (live[i] != s.last[i]) ours = 0;
-        int kept = have && stock_ok(s.stock);
-        if (kept && st[0] == ST_ORIG && st[1] == ST_ORIG) {
+        int kept = have && stock_usable(s.stock);
+        long lv[NM];
+        if (nex_live_matrix(lv)) {
+            for (int i = 0; i < NM; i++) s.stock[i] = lv[i];
+            out("STOCK live view "); for (int i = 0; i < NM; i++) { outd(lv[i]); out(" "); } out("\n");
+        } else if (kept && st[0] == ST_ORIG && st[1] == ST_ORIG) {
             out("STOCK kept\n");
-        } else if (!ours && stock_ok(live)) {
+        } else if (!ours && stock_usable(live)) {
             for (int i = 0; i < NM; i++) s.stock[i] = live[i];
             out(st[0] == ST_ORIG ? "STOCK captured\n" : "STOCK recaptured\n");
         } else if (kept) {
@@ -522,8 +566,12 @@ static void cmd_reapply(const struct profile *p, const int st[2])
  * ---- the developer menu's test: a profile on a row that is not enabled yet, and a sure way back ----
  * pptry keeps the camera's own two tables in pporig.bin while both setters are its own, then applies profile.bin.
  * status prints what the registers hold now. ppback writes the kept tables back and gives the setters back: unlike off,
- * the picture returns at once, without waiting for the camera to write the tables itself.
+ * the picture returns at once, without waiting for the camera to write the tables itself. On the NEX both do the same to
+ * live view's own gamma (nex_live_try).
  */
+static void nex_live_try(const ul *gamma);
+static void nex_live_back(void);
+static void nex_live_print(void);
 static void cmd_pptry(void)
 {
     static struct profile p;
@@ -537,6 +585,7 @@ static void cmd_pptry(void)
         for (int i = 0; i < NM; i++) orig[NG + i] = isp(g_row->matrix_pa)[i];
         if (write_file(path(g_dir, "pporig.bin"), orig, sizeof orig)) fail("write pporig.bin");
     }
+    nex_live_try(p.gamma);
     cmd_apply(&p, st);
 }
 
@@ -545,6 +594,7 @@ static void cmd_ppback(void)
     static ul orig[NG + NM];
     int st[2];
     check_body(st, 0);
+    nex_live_back();
     if (st[0] == ST_PATCHED || st[1] == ST_PATCHED) {
         if (read_file(path(g_dir, "pporig.bin"), orig, sizeof orig) == (long)sizeof orig) {
             for (int i = 0; i < NG; i++) isp(g_row->gamma_pa)[i] = orig[i];
@@ -570,6 +620,7 @@ static void cmd_status(void)
 {
     int st[2]; check_body(st, 0);
     print_tables();
+    nex_live_print();
     finish(st[0] == ST_PATCHED || st[1] == ST_PATCHED ? "STATUS on" : "STATUS off", 0);
 }
 
@@ -770,10 +821,10 @@ static const u8 NEX_CHK[16] = { 0xf0, 0xb5, 0x87, 0xb0, 0x04, 0x46, 0x01, 0x68, 
  * camera swapping the two each frame (NEX-5R 1.03: file 0x33850 and 0x338a6; the owner report that showed it: 2026-12-30).
  */
 #define NEX_OWNER2 0xeacUL
-static const struct nex_build { const char *model, *fw; ul chk, tmpl, owner, work; } NEX_BUILD[] = {
-    { "NEX-6", "1.03", 0x3625f8, 0xc3972828, 0xc3aab0a4, 0xc3aacc4c },
-    { "NEX-5R", "1.03", 0x366120, 0xc397640c, 0xc3aaef2c, 0xc3ab0ad4 },
-    { "NEX-5T", "1.01", 0x3675b8, 0xc3977b64, 0xc3ab08fc, 0xc3ab24a4 },
+static const struct nex_build { const char *model, *fw; ul chk, tmpl, owner, work, live; } NEX_BUILD[] = {
+    { "NEX-6", "1.03", 0x3625f8, 0xc3972828, 0xc3aab0a4, 0xc3aacc4c, 0x28e1bc },
+    { "NEX-5R", "1.03", 0x366120, 0xc397640c, 0xc3aaef2c, 0xc3ab0ad4, 0x291cb8 },
+    { "NEX-5T", "1.01", 0x3675b8, 0xc3977b64, 0xc3ab08fc, 0xc3ab24a4, 0x2928f0 },
 };
 static const struct nex_build *nex_build(void)
 {
@@ -840,6 +891,97 @@ static ul nex_mmio(ul va)
     out("MMU tables "); outd(n); out(" mapped "); outd(mapped); out(" "); outx(va, 8); out(" -> "); outx(pa, 8);
     out(bad ? " differ\n" : pa && in_ram(pa, PAGE) ? " in RAM\n" : "\n");
     return bad || !pa || in_ram(pa, PAGE) ? 0 : pa;
+}
+/*
+ * ---- the NEX's live view: a second image pipeline ----
+ * While a mode byte is 9 (ctrl+0x81; the app's live view, by an owner's NEX-5R report of 2026-12-30: the photo came out in
+ * the profile, live view did not change), av-cam feeds another block instead of the one bodies.h points at (NEX-5R 1.03
+ * file 0xab154): the same 96 gamma words, packed two to a register with the first one high, at 0xF401C700 (writer: live
+ * in NEX_BUILD), and the same 9 matrix values, 13 bits signed, at 0xF401C308.. (file 0x291a78). It has no 3D LUT.
+ * The matrix is only read, as the style's stock. The gamma is written by the developer menu's test alone, until an owner
+ * has seen it work. Both need the app's live view to be running (in_app).
+ */
+#define NEX_LIVE 0xF401C000UL
+#define NLG (NG / 2)
+static const u8 NEX_LIVE_SIG[10] = { 0x10, 0xb5, 0x01, 0x68, 0x04, 0x46, 0x12, 0x48, 0xc0, 0x22 };
+static volatile ul *nex_live(void)
+{
+    static volatile ul *pg; static int asked;
+    if (!asked) {
+        asked = 1;
+        ul pa = is_nex() && in_app() ? nex_mmio(NEX_LIVE) : 0;
+        if (pa) pg = map_page(pa);
+    }
+    return pg;
+}
+static long s13(ul w) { w &= 0x1fff; return w & 0x1000 ? (long)w - 0x2000 : (long)w; }
+static void nex_live_unpack(volatile ul *pg, long *m)
+{
+    volatile ul *r = pg + (0x308 >> 2);
+    m[0] = s13(r[0] >> 16); m[1] = s13(r[0]); m[2] = s13(r[1] >> 16);
+    m[3] = s13(r[2] >> 16); m[4] = s13(r[2]); m[5] = s13(r[3] >> 16);
+    m[6] = s13(r[4] >> 16); m[7] = s13(r[4]); m[8] = s13(r[5] >> 16);
+}
+/* the creative style's matrix as live view has it now; 0 when there is none to be had */
+static int nex_live_matrix(long *m)
+{
+    volatile ul *pg = nex_live();
+    if (!pg) return 0;
+    nex_live_unpack(pg, m);
+    return stock_usable(m);
+}
+static void nex_live_print(void)
+{
+    volatile ul *pg = nex_live(); long m[NM];
+    if (!pg) return;
+    volatile ul *g = pg + (0x700 >> 2);
+    out("LIVE GAMMA "); for (int i = 0; i < 3; i++) { outd(g[i] >> 16); out(" "); outd(g[i] & 0xffff); out(" "); }
+    out("last "); outd(g[NLG - 1] & 0xffff); out("\n");
+    nex_live_unpack(pg, m);
+    out("LIVE MATRIX "); for (int i = 0; i < NM; i++) { outd(m[i]); out(" "); } out("\n");
+}
+/* the gamma writer's address in RAM and its state; ST_UNKNOWN: not the code expected, leave it alone */
+static int nex_live_writer(ul *pa)
+{
+    u8 b[sizeof NEX_LIVE_SIG]; ul base = nex_base(); const struct nex_build *nb = nex_build();
+    if (!base || !nb || !mem_try(*pa = base + nb->live, b, sizeof b) || !bytes_eq(b + 2, NEX_LIVE_SIG + 2, sizeof b - 2)) return ST_UNKNOWN;
+    return b[0] == 0x10 && b[1] == 0xb5 ? ST_ORIG : b[0] == 0x70 && b[1] == 0x47 ? ST_PATCHED : ST_UNKNOWN;
+}
+static void nex_live_freeze(ul pa, int on)
+{
+    u8 b[4] = { on ? 0x70 : 0x10, on ? 0x47 : 0xb5, 0x01, 0x68 };
+    mem_at(pa);
+    if (sc(SYS_write, g_mem, (long)b, 4, 0, 0) != 4) fail("write live view's gamma writer");
+}
+static void nex_live_try(const ul *gamma)
+{
+    volatile ul *pg = nex_live(); static ul orig[NLG]; ul pa; int bad = 0;
+    if (!pg) { if (is_nex()) out("LIVE not mapped\n"); return; }
+    int st = nex_live_writer(&pa);
+    out("LIVE writer "); out(state_name(st)); out("\n");
+    nex_live_print();
+    if (st == ST_UNKNOWN) return;
+    volatile ul *g = pg + (0x700 >> 2);
+    if (st == ST_ORIG) {
+        for (int i = 0; i < NLG; i++) orig[i] = g[i];
+        if (write_file(path(g_dir, "pplive.bin"), orig, sizeof orig)) fail("write pplive.bin");
+        nex_live_freeze(pa, 1);
+    }
+    for (int i = 0; i < NLG; i++) g[i] = (gamma[2 * i] & 0x3ff) << 16 | (gamma[2 * i + 1] & 0x3ff);
+    for (int i = 0; i < NLG; i++) if (g[i] != ((gamma[2 * i] & 0x3ff) << 16 | (gamma[2 * i + 1] & 0x3ff))) bad++;
+    out("LIVE wrote, differ "); outd(bad); out("\n");
+    nex_live_print();
+}
+static void nex_live_back(void)
+{
+    static ul orig[NLG]; ul pa;
+    if (!is_nex() || nex_live_writer(&pa) != ST_PATCHED) return;
+    volatile ul *pg = nex_live();
+    if (pg && read_file(path(g_dir, "pplive.bin"), orig, sizeof orig) == (long)sizeof orig)
+        for (int i = 0; i < NLG; i++) pg[(0x700 >> 2) + i] = orig[i];
+    nex_live_freeze(pa, 0);
+    out("LIVE writer back\n");
+    nex_live_print();
 }
 static ul lut_link(void) { return is_nex() ? NEX_VA : AV_VA; }
 
@@ -1769,6 +1911,7 @@ void cmain(int argc, char **argv)
         int st[2];
         read_profile(&p);
         check_body(st, 1);
+        g_guard = streq(op, "apply");
         if (streq(op, "apply")) cmd_apply(&p, st); else cmd_reapply(&p, st);
     }
     else if (streq(op, "off")) cmd_off();

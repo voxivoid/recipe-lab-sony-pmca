@@ -245,7 +245,22 @@ class LutTestTest {
         LutTest t = new LutTest();
         t.profile = true;
         t.answer(YES);
+        t.result("OFF"); t.shot(true); t.result("STATUS off");   // the plain photo, before the profile
         return t;
+    }
+
+    @Test void aPlainPhotoComesFirstWithAnyProfileOff() {
+        LutTest t = new LutTest();
+        t.profile = true;
+        t.answer(YES);
+        assertEquals("off", t.op()); assertTrue(t.onProfile());
+        t.result("OFF");
+        assertEquals(LutTest.DO_SHOOT, t.todo());
+        t.shot(false);                                          // refused: the rest goes on, and it does not count as the profile's photo
+        assertFalse(t.photo);
+        assertEquals("status", t.op());
+        t.result("STATUS off");
+        assertEquals("pptry", t.op());
     }
 
     @Test void theProfileIsTriedPhotographedAndUndoneBeforeTheMixer() {

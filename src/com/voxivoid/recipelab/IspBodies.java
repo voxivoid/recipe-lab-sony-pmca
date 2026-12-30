@@ -36,7 +36,7 @@ final class IspBodies {
         { "DSC-HX60V", "2.10", true },
         { "DSC-HX60", "2.10", true },
         { "NEX-6", "1.03", false },                          // the developer menu's test only, until an owner's report
-        { "NEX-5R", "1.03", false },
+        { "NEX-5R", "1.03", true },                          // photos only, see liveViewApart
         { "NEX-5T", "1.01", false },
     };
 
@@ -64,8 +64,14 @@ final class IspBodies {
         return null;
     }
 
-    /** whether the colour mixer test also tries a picture profile: a body whose row waits for an owner's report */
-    static boolean testsProfile(String model, String fw) { return status(model, fw) == UNTESTED; }
+    /**
+     * whether live view has an image pipeline of its own that the profile does not reach (the NEX-5R, 5T and 6): photos
+     * come out in it, live view stays as it was, and the app says so
+     */
+    static boolean liveViewApart(String model, String fw) { return row(model, fw) != null && clean(model).startsWith("NEX-"); }
+
+    /** whether the colour mixer test also tries a picture profile: a row waiting for an owner's report, or live view's own gamma */
+    static boolean testsProfile(String model, String fw) { return status(model, fw) == UNTESTED || liveViewApart(model, fw); }
 
     private static String clean(String s) {
         if (s == null) return null;

@@ -182,6 +182,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     // costs no camera round trip. Null after the camera is opened again or the store is written
     private Map<String, String> previewSent;
     private final Runnable ispPoll = new Runnable() { public void run() { ispCheck(); } };
+    private boolean photosOnlySaid;                            // the note that live view does not show a profile here: once an opening
     private String ispModel, ispFw;                             // this camera, as IspBodies and the helper's body file know it
     private int probePolls, probeResends;
     private String probeCmd;
@@ -1139,11 +1140,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void ispSync(boolean now) {
         handler.removeCallbacks(ispApplySoon);
+        if (lutTest != null && lutTest.profile) return;          // its own profile is on: the end of the test syncs again
         IspProfiles.Look want = Params.look(edit);
         if (ispKnown && same(want, ispLive)) return;
         if (!now) { handler.postDelayed(ispApplySoon, ISP_SETTLE_MS); return; }
         if (ispRunning || lutRunning || probeCmd != null || chartBusy) { ispQueued = true; return; }   // the shell runs one command at a time
         ispApply(want);
+    }
+
+    /** tells the helper that the app's live view runs, on a body whose live view has registers of its own (rlisp.c, in_app) */
+    private void markLiveView(File dir) throws java.io.IOException {
+        new File(dir, "regtry").delete();
+        File f = new File(dir, "liveview");
+        if (IspBodies.liveViewApart(ispModel, ispFw) && previewOk) new FileOutputStream(f).close(); else f.delete();
     }
 
     /** runs the helper for {@code l} (null restores the camera's setters), then reads its log until it answers */
@@ -1162,6 +1171,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (cmd == null) throw new IllegalStateException("command too long");
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
             writeBody(dir);
+            markLiveView(dir);
             if (l != null) {
                 FileOutputStream o = new FileOutputStream(new File(dir, "profile.bin"));
                 try { o.write(IspProfiles.encode(l)); } finally { o.close(); }
@@ -1173,6 +1183,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (sd != null) {
                     sd.mkdirs();
                     writeBody(sd);
+                    new File(sd, "regtry").delete();             // a power-on that hung may be tried again (rlisp.c, regtry)
                     if (l != null) {
                         new File(sd, "stop").delete();
                         FileOutputStream bo = new FileOutputStream(new File(sd, "profile.bin"));
@@ -1213,7 +1224,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 "isp " + (ispRunningLook == null ? "off" : ispRunningLook.toString()) + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         String msg = null;
         switch (r) {
-            case IspProfiles.R_OK: syncState(); break;
+            case IspProfiles.R_OK:
+                syncState();
+                if (!photosOnlySaid && IspBodies.liveViewApart(ispModel, ispFw)) { photosOnlySaid = true; msg = Lang.t("isp_photos_only"); }
+                break;
             case IspProfiles.R_OFF: break;
             case IspProfiles.R_REFUSED: { String[] no = IspBodies.refusal(IspProfiles.resultLine(text)); msg = Lang.t(no[0], no[1]); break; }
             case IspProfiles.R_MISMATCH: msg = Lang.t("isp_mismatch"); break;
@@ -1437,17 +1451,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** the time a photo gets to reach the card before the test goes on */
     private static final int PP_PHOTO_MS = 6000;
 
-    /** a photo with the test's profile on: the owner sends it, since a photo may take another route than live view */
+    /** a photo, plain or with the test's profile on: the owner sends both, since a photo may take another route than live view */
     private void lutTestShoot() {
         lutTestBusy = true;
         showToast(Lang.t("lut_test_working"), 0);
         boolean ok = true;
-        try { shoot("picture profile test"); } catch (Throwable x) { ok = false; }
+        try { shoot(lutTest.step == LutTest.PP_PLAIN ? "plain, before the picture profile test" : "picture profile test"); } catch (Throwable x) { ok = false; }
         final boolean taken = ok;
         handler.postDelayed(new Runnable() { @Override public void run() {
             cancelCapture(); resumePreview();
             lutTestBusy = false;
-            if (lutTest == null || lutTest.step != LutTest.PP_SHOOT) return;
+            if (lutTest == null || lutTest.todo() != LutTest.DO_SHOOT) return;
             log(CardLog.LUTTEST, lutTest.shot(taken));
             lutTestStep();
         } }, PP_PHOTO_MS);
@@ -1465,6 +1479,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (t.arg() != null) cmd += " " + t.arg();
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
             writeBody(dir);
+            if (t.onProfile()) markLiveView(dir);
             FileOutputStream o = new FileOutputStream(new File(dir, t.onProfile() ? "profile.bin" : "lut.bin"));
             try { o.write(t.onProfile() ? IspProfiles.encode(LutTest.look()) : LutMix.delta(t.mix())); } finally { o.close(); }
             log.delete();
@@ -1502,6 +1517,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** the test is over: the LUT goes back to the staged look (on a body with a trigger now, at once) */
     private void endLutTest() {
         boolean stopped = lutTest != null && lutTest.step == LutTest.ENDED && !lutTestReported;
+        boolean profiled = lutTest != null && lutTest.profile;
         lutTest = null; lutTestBusy = false;
         handler.removeCallbacks(lutTestPoll); handler.removeCallbacks(lutTestRetry);
         lutTestFile().delete();
@@ -1509,6 +1525,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
         if (stopped) showToast(Lang.t("lut_test_stopped"), 4000);
         lutLive = LutLook.NONE; lutForce = true; lutSync(true);
+        if (profiled) { ispKnown = false; ispSync(true); }       // the test took the profile off: the recipe's goes back on
         render();
     }
 

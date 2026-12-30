@@ -61,7 +61,7 @@ class ScreenFitTest {
         "card_no_files", "custom_capture_failed", "keys_notice", "status_read_failed", "status_already_picked", "status_picked_one",
         "status_picked_many", "status_not_picked", "status_pp_off", "status_pp_kept", "status_not_reset", "status_quality_pick",
         "status_quality_live", "status_recipe_previewed", "status_snapshot_taken", "status_diff_changed", "status_snapshot_error",
-        "status_snapshot_newer", "status_file_failed", "status_logger_stopped", "isp_update_fw", "isp_not_yet", "isp_untested", "isp_not_ready",
+        "status_snapshot_newer", "status_file_failed", "status_logger_stopped", "isp_update_fw", "isp_not_yet", "isp_untested", "isp_photos_only", "isp_not_ready",
         "report_probing", "isp_mismatch", "isp_no_root", "isp_error", 
         "report_saved", "report_failed", "report_need_card", "dev_no_preview", "dev_progress", "dev_done", "dev_stopped_none",
         "dev_stopped", "dev_shoot_failed", "favorite_empty_hint", "custom_empty_hint",

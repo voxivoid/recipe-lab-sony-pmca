@@ -5,8 +5,9 @@ package com.voxivoid.recipelab;
  * what live view shows. MainActivity runs the helper commands and shows the questions; what comes next is decided here.
  * No android.* import may appear in this class (tools/test.sh).
  *
- * <p>On a body whose picture profile row waits for an owner's report ({@code IspBodies.testsProfile}) it starts with a
- * profile, so one sitting and one report settle both: S-Log3 with a wide gamut goes on ({@code rlisp pptry}), the owner
+ * <p>On a body whose picture profile still has something to settle ({@code IspBodies.testsProfile}) it starts with a
+ * profile, so one sitting and one report settle both: any profile goes off ({@code rlisp off}), the app takes a plain
+ * photo and {@code rlisp status} logs the tables the camera made it with, then S-Log3 with a wide gamut goes on ({@code rlisp pptry}), the owner
  * says whether live view turned flat and pale, the app takes a photo with it on (the owner sends it: a photo may take
  * another route than live view), {@code rlisp status} says whether the registers still hold it, and {@code rlisp ppback}
  * puts the camera's own picture back. Whatever comes of it, the mixer's part follows.
@@ -48,10 +49,12 @@ final class LutTest {
     /** the steps: a question on screen, a helper command running, or waiting for a cold start */
     static final int ASK_START = 0, TRYING = 1, ASK_CHANGED = 2, RESETTING = 3, ASK_BACK = 4, ARMING = 5, POWER = 6,
             READING = 7, ASK_POWER = 8, RESTORING = 9, POWER_RESTORE = 10, DONE = 11, STOPPING = 12, ENDED = 13,
-            PP_TRY = 14, ASK_PP = 15, PP_SHOOT = 16, PP_CHECK = 17, PP_BACK = 18, ASK_PP_BACK = 19;
+            PP_TRY = 14, ASK_PP = 15, PP_SHOOT = 16, PP_CHECK = 17, PP_BACK = 18, ASK_PP_BACK = 19,
+            PP_OFF = 20, PP_PLAIN = 21, PP_PLAIN_CHECK = 22;
     private static final String[] NAMES = { "ask-start", "trying", "ask-changed", "resetting", "ask-back", "arming", "power",
             "reading", "ask-power", "restoring", "power-restore", "done", "stopping", "ended",
-            "profile-try", "ask-profile", "profile-photo", "profile-check", "profile-back", "ask-profile-back" };
+            "profile-try", "ask-profile", "profile-photo", "profile-check", "profile-back", "ask-profile-back",
+            "profile-off", "plain-photo", "plain-check" };
 
     /** what the app does at a step */
     static final int DO_ASK = 0, DO_RUN = 1, DO_WAIT_POWER = 2, DO_FINISH = 3, DO_SHOOT = 4;
@@ -84,7 +87,7 @@ final class LutTest {
     /** a test left with the profile on (the app was closed): only puts the camera's picture back */
     static LutTest undoProfile() {
         LutTest t = new LutTest();
-        t.step = PP_BACK; t.stopping = true;
+        t.step = PP_BACK; t.stopping = true; t.profile = true;
         return t;
     }
 
@@ -100,8 +103,8 @@ final class LutTest {
     int todo() {
         switch (step) {
             case TRYING: case RESETTING: case ARMING: case READING: case RESTORING: case STOPPING:
-            case PP_TRY: case PP_CHECK: case PP_BACK: return DO_RUN;
-            case PP_SHOOT: return DO_SHOOT;
+            case PP_TRY: case PP_CHECK: case PP_BACK: case PP_OFF: case PP_PLAIN_CHECK: return DO_RUN;
+            case PP_SHOOT: case PP_PLAIN: return DO_SHOOT;
             case POWER: case POWER_RESTORE: return DO_WAIT_POWER;
             case ENDED: return DO_FINISH;
             default: return DO_ASK;
@@ -115,7 +118,8 @@ final class LutTest {
             case RESETTING: return "luttry";
             case READING: return "lutread";
             case PP_TRY: return "pptry";
-            case PP_CHECK: return "status";
+            case PP_OFF: return "off";
+            case PP_CHECK: case PP_PLAIN_CHECK: return "status";
             case PP_BACK: return "ppback";
             case STOPPING: return undo >= 0 ? "luttry" : "lutmix";
             default: return "lutmix";                            // ARMING, RESTORING
@@ -166,6 +170,8 @@ final class LutTest {
                 if (l.equals("OK")) step = ASK_PP;
                 else { pp = l; step = PP_BACK; }                 // refused, or written halfway: put back whatever there is
                 break;
+            case PP_OFF: step = PP_PLAIN; break;
+            case PP_PLAIN_CHECK: step = PP_TRY; break;
             case PP_CHECK: step = PP_BACK; break;
             case PP_BACK: step = stopping ? ENDED : pp.equals("shown") ? ASK_PP_BACK : TRYING; break;
             default: break;
@@ -173,9 +179,10 @@ final class LutTest {
         return log;
     }
 
-    /** the photo of the profile's part was taken, or the camera refused it; returns a line for the log */
+    /** a photo of the profile's part (the plain one, then the one with it on) was taken, or the camera refused it; returns a line for the log */
     String shot(boolean taken) {
         String log = name(step) + ": " + (taken ? "taken" : "refused");
+        if (step == PP_PLAIN) { step = PP_PLAIN_CHECK; return log; }
         photo = taken;
         step = PP_CHECK;
         return log;
@@ -185,7 +192,7 @@ final class LutTest {
     String answer(int opt) {
         String log = name(step) + ": " + (opt == 0 ? "yes" : "no");
         switch (step) {
-            case ASK_START: if (opt == 0) step = profile ? PP_TRY : TRYING; else { step = ENDED; log = "not started"; } break;
+            case ASK_START: if (opt == 0) step = profile ? PP_OFF : TRYING; else { step = ENDED; log = "not started"; } break;
             case ASK_CHANGED: if (opt == 0) { found = cand; step = RESETTING; } else { cand++; step = TRYING; } break;
             case ASK_BACK:
                 if (opt == 0) step = ARMING;

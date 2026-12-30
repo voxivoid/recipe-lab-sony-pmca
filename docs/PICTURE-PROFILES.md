@@ -205,13 +205,16 @@ persistent.
 - **Gamma rewrites after 2 minutes:** none seen so far. If one turns up, lengthen the loop (both the outer and inner
   `for` count toward the 255 chars).
 - Proven only on **A6000 FW 3.21**. Other CXD90014 bodies have rows from their updaters, switched on for owners to try
-  (their reports, with the probe, confirm each one); the NEX-5R, 5T and 6 are tried only by the developer menu's test (below); the rest are told the profile does not work there yet.
+  (their reports, with the probe, confirm each one); the NEX-5R is on, for photos (below), and the 5T and 6 are tried only by the developer menu's test; the rest are told the profile does not work there yet.
 
 ---
 
 ## The NEX-5R, 5T and 6 (CXD4132)
 
-Read from Sony's updaters (5R 1.03, 5T 1.01, 6 1.03), **not run on a NEX yet**. The image processor has the A6000's register
+Read from Sony's updaters (5R 1.03, 5T 1.01, 6 1.03). **On a NEX-5R 1.03 a photo came out in the profile** (an owner's
+Colour mixer test, 2026-12-30: S-Log3's tones, registers still ours after the photo, the camera's own back after
+`ppback`); **live view did not change**. Nothing has run on a 5T or 6, and on no NEX were video, a power-off or the
+colours checked. The image processor has the A6000's register
 layout at another address: gamma `0xF4015300` (96 words), nine more gamma words at `0xF4015494`, matrix flags at `0xF4015500`,
 matrix `0xF401550C` (9 words). The two setters are the same instructions in all three builds:
 
@@ -225,14 +228,26 @@ matrix `0xF401550C` (9 words). The two setters are the same instructions in all 
   camera, so `rlisp` reads them from the page table in RAM that maps av-cam to where it was found (`nex_mmio`; log line
   `MMU tables …`). No such table, or two that disagree: `REFUSE map`, before any write. The probe prints the address only and
   reads no register on a NEX.
-- **There is a second route.** When a mode byte is set, the camera writes gamma and matrix into a copy of the registers in RAM
-  instead (NEX-5R `0x388074` and `0x293bd8`, pointers set by `0x3880a8`). What uses it is not known; photos may. It is not
-  patched: that copy starts out cleared, so without its writer it would hold a zero gamma. If a report shows a flat live view
-  and a normal photo, this is why.
-- **The rows are off** (`enabled` 0): no boot loop, and a recipe's profile is refused as untested. Only the developer menu's
-  Colour mixer test applies one, through `pptry` (keeps the camera's two tables in `pporig.bin`, then `apply`) and `ppback`
-  (writes them back and frees the setters, so the picture returns at once). If the app is closed with the test's profile on,
-  the next opening puts the picture back; a battery pull does too.
+- **Live view is a second pipeline.** While a mode byte (`ctrl+0x81`) is 9, as in the app's live view, av-cam feeds another
+  block instead (NEX-5R file `0xab154`): the same 96 gamma words packed two to a register, the first one high, at
+  `0xF401C700` (writers: 5R `0x291cb8`, 5T `0x2928f0`, 6 `0x28e1bc`), and the same matrix, 13 bits signed, from `0xF401C308`
+  (5R `0x291a78`). It has no 3D LUT. So a profile shows in photos only, and the app says so once per opening
+  (`IspBodies.liveViewApart`). `pptry` also freezes that gamma writer and writes the profile's gamma there, to find out
+  whether live view can follow (log lines `LIVE …`; `ppback` undoes it); a recipe's profile never does.
+- **The stock matrix comes from live view.** The photo registers held the identity (`1024 0 0 / 0 1024 0 / 0 0 1024`) in the
+  owner's report, which is a blank default and no style's matrix, so the colours of that photo were built on the wrong
+  base. On a NEX the identity is now never a stock: with the app open the matrix is read from live view's block (`STOCK live
+  view`), otherwise the saved stock is used, and the Standard matrix when there is none.
+- **Power-on is guarded.** Live view's block is only touched while the app's live view runs (the file `liveview` next to the
+  profile). Nobody has read the photo registers at power-on on a NEX, and an access to a block with no clock can hang
+  a camera, so the boot loop writes `1` to `regtry` before its first read and `0` after it. A `1` found there stops the loop
+  for good (`REFUSE regs`) until the app applies a profile again.
+- **Only the 5R's row is on.** On the 5T and 6 (`enabled` 0) there is no boot loop, and a recipe's profile is refused as
+  untested. On all three the developer menu's Colour mixer test applies one through `pptry` (keeps the camera's tables in
+  `pporig.bin` and `pplive.bin`, then `apply`) and `ppback` (writes them back and frees the setters, so the picture returns
+  at once). If the app is closed with the test's profile on, the next opening puts the picture back; a battery pull does too.
+- The test takes two photos: a plain one with any profile off (then `plain-check` logs the tables it was made with), and one
+  with the profile on. The two together settle the colours.
 - Reading the report: `profile-try` has `MMU tables`, the camera's own tables, then `RESULT OK` when the registers took ours.
   `profile-check` is taken after the photo: a `GAMMA` line that still starts like the one in `profile-try` means the setters
   stayed frozen. Then the owner's answers, and the photo.
