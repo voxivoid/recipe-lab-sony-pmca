@@ -830,7 +830,7 @@ the legend points down at them. Five values show at once (`EditPage.SHOWN`), a l
 | Fn | the brand list | nothing | nothing |
 | shutter | shoots, the page stays | same | same |
 
-Orange is the cursor, on one thing only, and the dots: a tab or group with a setting off the camera's neutral look
+Orange is the cursor, on one thing only, and the dots: a tab, group or row with a setting off the camera's neutral look
 (`EditPage.changed`, as Studio's `isSet`; `Params.def` is that look). Choices (`Params.isChoice`) are drawn between arrows
 and wrap, numbers on a track and stop at its ends. One step is 1, on the grade and the LUT's strength `Params.LUT_STEP` (5);
 the grade's hue wraps.

@@ -199,8 +199,13 @@ final class EditPage {
     boolean groupChanged(int g, int[] edit) { return off(rowsOf(tab, g, edit), edit); }
 
     private static boolean off(int[] rows, int[] edit) {
-        for (int r : rows) if (r != Params.R_LOOK && r != Params.R_KELVIN && edit[r] != Params.def(r)) return true;   // what EFFECT and the white balance say
+        for (int r : rows) if (r != Params.R_KELVIN && rowChanged(r, edit)) return true;   // a temperature counts where the white balance says so
         return false;
+    }
+
+    /** whether a row that shows is marked as off the neutral look; not EFFECT, which its own row says, nor the quality */
+    static boolean rowChanged(int row, int[] edit) {
+        return row != Params.R_LOOK && row != Params.R_QUAL && edit[row] != Params.def(row);
     }
 
     /** where on its track, 0 to 1, a row's value sits, and its default */

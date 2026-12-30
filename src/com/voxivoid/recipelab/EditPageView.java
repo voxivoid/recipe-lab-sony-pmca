@@ -93,7 +93,9 @@ public class EditPageView extends View {
             boolean on = page.on() == EditPage.ON_VALUE && i == page.item(rows);
             float left = pad + NAME * d, right = w - pad - VALUE * d;
             if (on) { fill.setColor(0x26FFFFFF); r.set(pad - 5 * d, y, w - pad + 4 * d, y + ROW * d); c.drawRoundRect(r, 4 * d, 4 * d, fill); }
-            style(11, on ? ACCENT : DIM, on, Paint.Align.LEFT); c.drawText(EditPage.name(row), pad, baseline(y, ROW), text);
+            style(11, on ? ACCENT : DIM, on, Paint.Align.LEFT); String name = EditPage.name(row);
+            c.drawText(name, pad, baseline(y, ROW), text);
+            if (EditPage.rowChanged(row, rows)) { fill.setColor(ACCENT); c.drawCircle(pad + text.measureText(name) + 5 * d, y + 6 * d, 2 * d, fill); }
             String value = Params.fmt(row, rows[row], rows);
             if (Params.isChoice(row)) {                          // where the tracks are, between arrows
                 float cx = (left + right) / 2, cy = y + ROW * d / 2;

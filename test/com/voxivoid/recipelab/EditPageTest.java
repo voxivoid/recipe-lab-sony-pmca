@@ -285,6 +285,14 @@ class EditPageTest {
         }
     }
 
+    @Test void aRowOffTheNeutralLookIsMarked() {
+        for (int r = 1; r < N; r++) assertFalse(EditPage.rowChanged(r, e), ROW_NAME[r] + " on the factory look");
+        e[R_SAT] = 1; e[R_KELVIN] = 80; e[R_QUAL] = Q_STD; e[R_LOOK] = 3; e[R_STRENGTH] = 50;
+        assertTrue(EditPage.rowChanged(R_SAT, e)); assertTrue(EditPage.rowChanged(R_KELVIN, e), "its row shows only when it is used");
+        assertTrue(EditPage.rowChanged(R_STRENGTH, e)); assertFalse(EditPage.rowChanged(R_CON, e));
+        assertFalse(EditPage.rowChanged(R_QUAL, e), "quality is not part of a look"); assertFalse(EditPage.rowChanged(R_LOOK, e));
+    }
+
     @Test void theMarkSitsWhereTheValueIs() {
         assertEquals(0.5f, EditPage.place(R_MIX0, e)); assertEquals(0.5f, EditPage.defaultPlace(R_MIX0));
         e[R_MIX0] = LutMix.HUE_MAX; assertEquals(1f, EditPage.place(R_MIX0, e));
