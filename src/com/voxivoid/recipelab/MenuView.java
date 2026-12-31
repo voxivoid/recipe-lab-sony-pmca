@@ -386,6 +386,12 @@ public class MenuView extends View {
                     c.drawRect(box, glyph);
                 }
                 return;
+            case DevTools.IC_SELF:                                  // a tick in a box
+                box.set(cx - s, cy - s, cx + s, cy + s);
+                c.drawRect(box, glyph);
+                c.drawLine(cx - s * 0.5f, cy, cx - s * 0.1f, cy + s * 0.45f, glyph);
+                c.drawLine(cx - s * 0.1f, cy + s * 0.45f, cx + s * 0.55f, cy - s * 0.45f, glyph);
+                return;
             case DevTools.IC_CLOCK:                                 // a clock
                 c.drawCircle(cx, cy, s, glyph);
                 c.drawLine(cx, cy, cx, cy - s * 0.6f, glyph);

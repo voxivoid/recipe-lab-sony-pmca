@@ -29,15 +29,15 @@ final class DevTools {
 
     /** the icons the menus draw beside their rows (MenuView draws them: the camera font has no symbol glyphs) */
     static final int IC_BROWSE = 0, IC_NEW = 1, IC_PANEL = 2, IC_LANGUAGE = 3, IC_RESET = 4, IC_ABOUT = 5, IC_DEV = 6,
-            IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13, IC_SYNC = 14, IC_QR = 15, IC_CHART = 16;
+            IC_SNAPSHOT = 7, IC_LOCK = 8, IC_SAMPLES = 9, IC_CLOCK = 10, IC_KEYS = 11, IC_REPORT = 12, IC_TRANSFER = 13, IC_SYNC = 14, IC_QR = 15, IC_CHART = 16, IC_SELF = 17;
     private static final int[] APP_ICONS = { IC_BROWSE, IC_NEW, IC_QR, IC_TRANSFER, IC_SYNC, IC_PANEL, IC_LANGUAGE, IC_RESET, IC_REPORT, IC_ABOUT, IC_DEV };
-    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS, IC_REPORT, IC_CHART };
+    private static final int[] DEV_ICONS = { IC_SNAPSHOT, IC_LOCK, IC_SAMPLES, IC_CLOCK, IC_KEYS, IC_REPORT, IC_CHART, IC_SELF };
 
     /** the icon of each row of a level, in row order */
     static int[] icons(int level) { return (level == LEVEL_APP ? APP_ICONS : DEV_ICONS).clone(); }
 
     /** developer menu rows, in display order */
-    static final int ROW_SNAPSHOT = 0, ROW_LOCKS = 1, ROW_SAMPLES = 2, ROW_SETTLE = 3, ROW_KEYS = 4, ROW_LUT_TEST = 5, ROW_CHART = 6, ROWS = 7;
+    static final int ROW_SNAPSHOT = 0, ROW_LOCKS = 1, ROW_SAMPLES = 2, ROW_SETTLE = 3, ROW_KEYS = 4, ROW_LUT_TEST = 5, ROW_CHART = 6, ROW_SELF = 7, ROWS = 8;
 
     /**
      * Settle delays to pick from, in ms: how long the preview pipeline gets after a recipe is applied before the
@@ -296,6 +296,7 @@ final class DevTools {
             case ROW_KEYS: return Lang.t("dev_key_logger");
             case ROW_LUT_TEST: return Lang.t("dev_lut_test");
             case ROW_CHART: return Lang.t("dev_chart");
+            case ROW_SELF: return SelfTest.title();               // English only: temporary
             default: return "?" + row;
         }
     }
@@ -310,6 +311,7 @@ final class DevTools {
             case ROW_KEYS: return Lang.t("dev_keys_detail");
             case ROW_LUT_TEST: return Lang.t("dev_lut_test_detail");
             case ROW_CHART: return Lang.t("dev_chart_detail");
+            case ROW_SELF: return "Keys, looks, 8 photos and 2 power cycles — MENU stops";
             default: return "";
         }
     }

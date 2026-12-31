@@ -71,6 +71,7 @@ UNITS=(
   src/com/voxivoid/recipelab/EditPage.java
   src/com/voxivoid/recipelab/LutTest.java
   src/com/voxivoid/recipelab/LutChart.java
+  src/com/voxivoid/recipelab/SelfTest.java
   src/com/voxivoid/recipelab/IspBodies.java
   src/com/voxivoid/recipelab/Keys.java
   src/com/voxivoid/recipelab/KeyProbe.java

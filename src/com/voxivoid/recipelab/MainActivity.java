@@ -81,7 +81,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /**
      * the questions the prompt asks: quality change, reset, discard a recipe's edits, a custom recipe's options, delete it
      */
-    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_LUT = 7, P_CHART = 8;
+    private static final int P_QUALITY = 0, P_RESET = 1, P_DISCARD = 2, P_OPTIONS = 3, P_DELETE = 4, P_PP = 5, P_ADD = 6, P_LUT = 7, P_CHART = 8, P_SELF = 9;
     private Runnable afterDiscard;                               // what the discard question goes on to do when answered Discard
     // the name editor, and what its OK does: keep a recipe's edits as a copy and store it, keep the camera's settings, rename
     private KeyboardView keyboard;
@@ -519,6 +519,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (Params.asksPictureProfileOff(cur)) openPrompt(P_PP, Params.PP_DEFAULT);   // every time: no recipe shows while it runs (#90)
         if (chartLeft.there) lutSync(true);                      // also with no camera to preview on: the table is in its memory either way
         resumeLutTest();                                         // a colour mixer test waiting for a cold start picks up here
+        if (lutTest == null) resumeSelf();
     }
 
     /** Sony's camera, and the plain Android one inside it the app drives */
@@ -575,6 +576,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.removeCallbacks(cardFallback);                   // what is held waits for the next opening's answer
         cardOpening++;
         synchronized (held) { cardOpen = false; }
+        pauseSelf();
         stopRun(false);                                          // a run cannot outlive the camera it shoots with
         stopTransfer();                                          // leaving the app stops Transfer to phone: hotspot off, auto power-off back
         closeMenu();
@@ -803,7 +805,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void renderPrompt() {
         Recipes.Recipe r = library.get(recipe);
-        placePrompt(promptKind == P_LUT || promptKind == P_CHART);
+        placePrompt(promptKind == P_LUT || promptKind == P_CHART || promptKind == P_SELF);
         switch (promptKind) {
             case P_RESET: prompt.set(DevTools.resetTitle(), DevTools.resetBody(), DevTools.resetOptions(), promptSel, null); break;
             case P_DISCARD: prompt.set(CustomRecipes.discardTitle(Recipes.displayName(r)), CustomRecipes.discardBody(), CustomRecipes.discardOptions(), promptSel, null); break;
@@ -812,6 +814,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_PP: { String[] q = Params.pictureProfilePrompt(); prompt.set(q[0], q[1], Params.pictureProfileOptions(), promptSel, null); break; }
             case P_ADD: prompt.set(Lang.t("qr_add_title", scanName), scanFound.summary(), CustomRecipes.addOptions(), promptSel, null); break;
             case P_CHART: prompt.set(LutChart.title(), LutChart.body(), LutChart.options(), promptSel, null); break;
+            case P_SELF: if (self != null) prompt.set(SelfTest.title(), self.body(), self.options(), promptSel, null); break;
             case P_LUT: if (lutTest != null) prompt.set(LutTest.title(), lutTest.body(CardLog.DIR + "/" + CardLog.REPORT), lutTest.options(), promptSel, null); break;
             default: {
                 String[] q = Params.qualityPrompt(cur, edit);
@@ -835,6 +838,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int promptOptions() {
         switch (promptKind) {
             case P_OPTIONS: return CustomRecipes.options().length;
+            case P_SELF: return self == null ? 1 : self.options().length;
             case P_LUT: return lutTest == null ? 1 : Math.max(1, lutTest.options().length);
             default: return 2;
         }
@@ -850,6 +854,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (promptKind == P_DISCARD) afterDiscard = null;
                 if (promptKind == P_ADD) closeQr();
                 if (promptKind == P_LUT) { lutTestMenu(); return true; }
+                if (promptKind == P_SELF) { if (self != null) selfAnswered(false); return true; }
                 render(); return true;
         }
         return true;
@@ -873,6 +878,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_DELETE: if (promptSel == 0) deleteCustom(); return;
             case P_LUT: lutTestAnswer(promptSel); return;
             case P_CHART: if (promptSel == 0) runChart(); return;
+            case P_SELF: if (self != null) selfAnswered(promptSel == 0); return;
             case P_PP: if (promptSel == Params.PP_OFF) turnPictureProfileOff(); else showToast(Lang.t("status_pp_kept"), 3000); return;
             default: if (promptSel == 0) writeAll(true); else showToast(Lang.t("status_not_picked"), 2000);   // cancel: recipe stays previewed only
         }
@@ -1055,6 +1061,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case DevTools.ROW_KEYS: closeMenu(); startLogger(); break;
             case DevTools.ROW_LUT_TEST: closeMenu(); startLutTest(); break;
             case DevTools.ROW_CHART: closeMenu(); startChart(); break;
+            case DevTools.ROW_SELF: closeMenu(); startSelf(); break;
         }
     }
 
@@ -1143,7 +1150,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         IspProfiles.Look want = Params.look(edit);
         if (ispKnown && same(want, ispLive)) return;
         if (!now) { handler.postDelayed(ispApplySoon, ISP_SETTLE_MS); return; }
-        if (ispRunning || lutRunning || probeCmd != null || chartBusy) { ispQueued = true; return; }   // the shell runs one command at a time
+        if (ispRunning || lutRunning || probeCmd != null || chartBusy || selfBusy) { ispQueued = true; return; }   // the shell runs one command at a time
         ispApply(want);
     }
 
@@ -1255,7 +1262,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         LutLook want = Params.lut(edit, editCube), have = lutLive != null ? lutLive : LutLook.NONE;
         if (!lutForce && want.equals(have)) { lutUnseen = false; return; }
         if (!now) { handler.postDelayed(lutApplySoon, LUT_SETTLE_MS); return; }
-        if (lutRunning || ispRunning || probeCmd != null || lutTestBusy || chartBusy) { lutQueued = true; return; }   // the shell runs one command at a time
+        if (lutRunning || ispRunning || probeCmd != null || lutTestBusy || chartBusy || selfBusy) { lutQueued = true; return; }   // the shell runs one command at a time
         lutApply(want);
     }
 
@@ -2033,6 +2040,240 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      * the preview itself the call is a no-op, and a HAL that objects to it throws in here rather than out there.
      */
     private void resumePreview() { try { if (camera != null) camera.startPreview(); } catch (Throwable t) {} }
+
+    // ------------------------------------------------------------ self test (developer menu, temporary: docs/RELEASING.md): SelfTest decides, this runs it
+    private SelfTest self;                                      // non-null while it runs or asks
+    private boolean selfKey, selfBusy;                          // a key of its own is going through · its read of the LUT waits or runs
+    private String selfAnswer, selfCmd, selfShown;
+    private int selfPolls, selfResends;
+    private long selfPhotoLength;
+    private java.util.Set<String> selfBefore;
+    private final Runnable selfNext = new Runnable() { public void run() { selfTick(); } };
+    private final Runnable selfOpened = new Runnable() { public void run() { if (self != null && resumed) { self.opened(selfApp); selfTick(); } } };
+    private final Runnable selfPoll = new Runnable() { public void run() { selfRead(); } };
+    private final Runnable selfRelease = new Runnable() { public void run() { cancelCapture(); } };
+    private static final String[] SELF_PREFS = { "customRecipe", "appliedRecipe", "appliedRows", "appliedCube", "wheelGroup" }, SELF_INTS = { "recipe", "baseQuality" };
+
+    private void startSelf() {
+        if (running || lutTest != null || chartRefused()) return;   // it needs what the chart shots need
+        String old = null;
+        try { old = readSmall(new File(CardLog.reportDir(cardRoot()), SelfTest.FILE)); } catch (Throwable t) {}
+        if (old != null && SelfTest.format(old) > SelfTest.FORMAT) { showToast(SelfTest.FILE + " is from a newer app: left alone", 6000); return; }
+        self = new SelfTest(); selfShown = null;
+        selfTick();
+    }
+
+    /** an opening that finds a test under way: after a power cycle it goes on, else it puts the settings back */
+    private void resumeSelf() {
+        String s = null;
+        try { s = readSmall(new File(lutDir(), SelfTest.STATE)); } catch (Throwable t) {}
+        if (s == null || self != null) return;
+        self = SelfTest.parse(s); selfShown = null;
+        if (self == null) { showToast("Self test: its state file cannot be read, left alone", 6000); return; }
+        try { TransferMode.autoPowerOff(this, false); } catch (Throwable t) {}
+        handler.postDelayed(selfOpened, 3000);                   // live view comes up first, and the card is asked about (askCardOpen)
+    }
+
+    private void selfTick() {
+        if (self == null || !resumed) return;
+        int ms;
+        try { ms = self.tick(selfApp); }
+        catch (Throwable t) {
+            log(CardLog.FAIL, "self test: " + t);
+            if (!self.threw(selfApp, t)) { endSelf(); showToast("Self test: putting your settings back failed. Open the app again to retry", 0); return; }
+            ms = SelfTest.POLL_MS;
+        }
+        if (ms == SelfTest.OVER) { endSelf(); return; }
+        if (ms == SelfTest.WAIT) {
+            handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
+            openPrompt(P_SELF, 0);
+            return;
+        }
+        if (!self.step().equals(selfShown)) { selfShown = self.step(); showToast(self.progress(), 0); }
+        handler.postDelayed(selfNext, ms);
+    }
+
+    /** the answer to its question; {@code first} false: the other one, or MENU */
+    private void selfAnswered(boolean first) {
+        boolean start = self.step().equals(SelfTest.START);
+        if (start && (!first || chartRefused())) { endSelf(); return; }   // the dial may have moved under the question
+        if (start) {
+            try { CardLog.replace(CardLog.reportDir(cardRoot()), SelfTest.FILE, SelfTest.header(versionName(), IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' '), CardLog.now())); }
+            catch (Throwable t) { endSelf(); showToast(SelfTest.FILE + ": " + t.getMessage(), 0); return; }
+            try { TransferMode.autoPowerOff(this, false); } catch (Throwable t) {}   // nobody presses a key for minutes
+        } else if (self.waits()) swallowMenuUp = false;          // the release is held off with the other keys
+        self.answered(selfApp);
+        selfTick();
+    }
+
+    /** the only way out with the app open */
+    private void endSelf() {
+        self = null; selfBusy = false;
+        handler.removeCallbacks(selfNext); handler.removeCallbacks(selfPoll);
+        try { TransferMode.autoPowerOff(this, true); } catch (Throwable t) {}
+        handler.removeCallbacks(hideToast); toast.setVisibility(View.GONE);
+        render();
+    }
+
+    /** leaving the app: the state file says where the test was; what it is in the middle of ends here */
+    private void pauseSelf() {
+        if (self == null) return;
+        handler.removeCallbacks(selfNext); handler.removeCallbacks(selfPoll); handler.removeCallbacks(selfRelease); handler.removeCallbacks(selfOpened);
+        for (int i = 0; selfBusy && selfCmd != null && i < 20; i++) {   // the shell drops a command sent while another runs
+            try { if (IspProfiles.resultLine(readSmall(new File(lutDir(), "log"))) != null) break; Thread.sleep(100); } catch (Throwable t) { break; }
+        }
+        cancelCapture();
+        self = null; selfBusy = false;
+        try { TransferMode.autoPowerOff(this, true); } catch (Throwable t) {}
+    }
+
+    /** lutread: sent once the shell is free, then its log read until it answers */
+    private void selfRead() {
+        if (self == null) return;
+        if (selfCmd == null) {
+            if (lutRunning || ispRunning || probeCmd != null) { handler.postDelayed(selfPoll, ISP_POLL_MS); return; }
+            selfCmd = IspProfiles.command(getApplicationInfo().nativeLibraryDir + "/librlisp.so", "lutread", lutDir().getPath());
+            try {
+                if (selfCmd == null) throw new IllegalStateException("command too long");
+                writeBody(lutDir());
+                FileOutputStream o = new FileOutputStream(new File(lutDir(), "lut.bin"));
+                try { o.write(selfLook.delta()); } finally { o.close(); }
+                new File(lutDir(), "log").delete();
+                NativeShell.exec(selfCmd);
+            } catch (Throwable t) { selfGot(String.valueOf(t)); return; }
+            handler.postDelayed(selfPoll, ISP_POLL_MS);
+            return;
+        }
+        String text = null;
+        try { text = readSmall(new File(lutDir(), "log")); } catch (Throwable t) {}
+        ++selfPolls;
+        if (IspProfiles.resend(text, selfPolls, selfResends)) {
+            selfResends++; selfPolls = 0;
+            try { NativeShell.exec(selfCmd); } catch (Throwable t) {}
+            handler.postDelayed(selfPoll, ISP_POLL_MS); return;
+        }
+        if (IspProfiles.keepWaiting(text, selfPolls)) { handler.postDelayed(selfPoll, ISP_POLL_MS); return; }
+        String line = IspProfiles.resultLine(text);
+        selfGot(line == null ? "no answer" : line);
+    }
+
+    private LutLook selfLook;
+    private void selfGot(String answer) {
+        selfAnswer = answer; selfBusy = false;
+        if (lutQueued) { lutQueued = false; lutSync(true); }
+        if (ispQueued) { ispQueued = false; ispSync(true); }
+    }
+
+    private final SelfTest.App selfApp = new SelfTest.App() {
+        public void key(int scan) {
+            long now = SystemClock.uptimeMillis();
+            selfKey = true;
+            try {
+                dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, 0, 0, 0, 0, scan));
+                dispatchKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, 0, 0, 0, 0, scan));
+            } finally { selfKey = false; }
+        }
+        public void home() {
+            if (promptOpen) closePrompt();
+            afterDiscard = null;
+            closeName(); closeMenu();
+            overlay = OV_FULL; line = LINE_RECIPE; actionSel = 0; page.home();
+            recipe = Recipes.FACTORY; stageRecipe();
+            render();
+        }
+        public EditPage page() { return page; }
+        public int line() { return line; }
+        public int[] edit() { return edit; }
+        public LutLook.Cube editCube() { return editCube; }
+        public int[] stored() { return cur; }
+        public LutLook.Cube storedCube() { return curCube; }
+        public int[] actions() { return MainActivity.this.actions(); }
+        public int action() { return actionSel; }
+        public boolean edited() { return MainActivity.this.edited(); }
+        public boolean asking() { return promptOpen; }
+        public int answer() { return promptSel; }
+        public boolean asksQuality() { return promptOpen && promptKind == P_QUALITY; }
+        public String naming() { return nameOpen ? nameEntry.value() : null; }
+        public Recipes.Recipe custom(String name) {
+            reloadCustoms();
+            int i = library.indexOfCustom(name);
+            return i < 0 ? null : library.get(i);
+        }
+        public String keep(String name, int[] rows, LutLook.Cube cube) {
+            try { CustomRecipes.keep(recipeStore(), cardDir, CustomRecipes.recipe(name, rows, cube), madeOn(), null); return null; }
+            catch (Throwable t) { return String.valueOf(t); }
+        }
+        public String delete(String name) {
+            int i = library.indexOfCustom(name);
+            if (i < 0) return null;
+            try { CustomRecipes.forget(recipeStore(), cardDir, library.entry(i).file); reloadCustoms(); return null; }
+            catch (Throwable t) { return String.valueOf(t); }
+        }
+        public void stage(int[] rows, LutLook.Cube cube) {
+            System.arraycopy(rows, 0, edit, 0, N); editCube = cube;
+            applyPreview(); render();
+        }
+        public void apply() { writeAll(true); ispSync(true); lutSync(true); }
+        public void askReset() { MainActivity.this.askReset(); }
+        public boolean ready() { return resumed && camera != null && previewOk && cardRoot() != null && !CardGuard.blocked(); }
+        public boolean busy() { return lutRunning || ispRunning || lutQueued || ispQueued || probeCmd != null || selfBusy; }
+        public boolean lutTaken() { return !lutForce && !lutUnseen && Params.lut(edit, editCube).equals(lutLive != null ? lutLive : LutLook.NONE); }
+        public void lutAgain() { lutForce = true; lutSync(true); }
+        public void read(LutLook look) {
+            selfLook = look; selfAnswer = null; selfCmd = null; selfPolls = 0; selfResends = 0; selfBusy = true;
+            selfRead();
+        }
+        public String readAnswer() { return selfAnswer; }
+        public void shoot(String what) {
+            selfBefore = photos(new File(cardRoot(), "DCIM")); selfPhotoLength = -1;
+            MainActivity.this.shoot(what);
+            handler.postDelayed(selfRelease, DevTools.SHUTTER_MS);   // the shutter key's release
+        }
+        public String photo() {
+            long length = 0; String jpg = null;
+            for (String p : QrScan.added(selfBefore, photos(new File(cardRoot(), "DCIM")))) {
+                length += new File(p).length();
+                if (p.toUpperCase(java.util.Locale.US).endsWith(".JPG")) jpg = p;
+            }
+            if (jpg == null || length <= 0 || length != selfPhotoLength) { selfPhotoLength = length; return null; }   // still being written
+            handler.removeCallbacks(selfRelease); cancelCapture(); resumePreview();
+            String root = String.valueOf(cardRoot());
+            return jpg.startsWith(root + "/") ? jpg.substring(root.length() + 1) : jpg;
+        }
+        public String bootId() { return MainActivity.bootId(); }
+        public void report(String line) {
+            log(CardLog.INFO, "self test: " + line);
+            try { CardLog.append(CardLog.reportDir(cardRoot()), SelfTest.FILE, line + "\n"); } catch (Throwable t) { log(CardLog.FAIL, SelfTest.FILE + ": " + t); }
+        }
+        public boolean save(String state) {
+            File f = new File(lutDir(), SelfTest.STATE), to = new File(lutDir(), SelfTest.STATE + ".new");
+            if (state == null) return f.delete() || !f.exists();
+            try {
+                lutDir().mkdirs();
+                FileOutputStream o = new FileOutputStream(to);
+                try { o.write(state.getBytes("UTF-8")); o.getFD().sync(); } finally { o.close(); }
+                return to.renameTo(f) || (f.delete() && to.renameTo(f));   // FAT may refuse to replace
+            } catch (Throwable t) { log(CardLog.FAIL, "self test state: " + t); return false; }
+        }
+        public Map<String, String> memory() {
+            Map<String, String> m = new java.util.LinkedHashMap<String, String>();
+            for (String k : SELF_PREFS) if (prefs.getString(k, null) != null) m.put(k, prefs.getString(k, null));
+            for (String k : SELF_INTS) if (prefs.contains(k)) m.put(k, String.valueOf(prefs.getInt(k, 0)));
+            return m;
+        }
+        public void remember(Map<String, String> m) {
+            SharedPreferences.Editor e = prefs.edit();
+            for (String k : SELF_PREFS) if (m.containsKey(k)) e.putString(k, m.get(k)); else e.remove(k);
+            for (String k : SELF_INTS) if (m.containsKey(k)) e.putInt(k, Integer.parseInt(m.get(k))); else e.remove(k);
+            e.commit();
+            wheelGroup = Favorites.wheelGroup(prefs.getString("wheelGroup", null));
+            int i = library.indexOfCustom(prefs.getString("customRecipe", null));
+            recipe = i >= 0 ? i : prefs.getInt("recipe", 0);
+            if (!library.valid(recipe)) recipe = 0;
+            overlay = DevTools.restoredPanel(prefs.getInt("panel", OV_FULL));
+            showRecipe(); applyPreview(); render();
+        }
+    };
 
     // ------------------------------------------------------------ recipe QR codes: Share, and Read Recipe QR Code
     /** a custom recipe's options → Share: its code full screen, for a phone or another camera to read */
@@ -3041,6 +3282,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** handle keys before any focusable view (a scrolling one would otherwise eat LEFT/RIGHT) */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (self != null && !selfKey && !self.asks()) {          // the self test presses the keys: a person's do nothing but stop it
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && isMenu(e.getScanCode())) { self.stop(selfApp); showToast(self.progress(), 0); }
+            return true;
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN) return onKeyDown(e.getKeyCode(), e);
         if (e.getAction() == KeyEvent.ACTION_UP) return onKeyUp(e.getKeyCode(), e);
         return super.dispatchKeyEvent(e);
