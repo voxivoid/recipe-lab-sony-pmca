@@ -71,8 +71,8 @@ final class KeyProbe {
         } catch (Throwable t) { return null; }
     }
 
-    /** the shortcut key the legend may name, from {@link #has} */
-    static Keys.Caps caps() { return new Keys.Caps(has(Keys.K_FN)); }
+    /** the shortcut key and rotary layout the legend / picker may name, from {@link #has} and {@code model.name} */
+    static Keys.Caps caps() { return new Keys.Caps(has(Keys.K_FN), Keys.singleRotaryModel(prop("model.name"))); }
 
     private static Integer statusField(int scan, String field) {
         try {

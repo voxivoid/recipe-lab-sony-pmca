@@ -198,6 +198,8 @@ final class TextKo {
         { "menu_new_detail", "카메라의 현재 설정을 사용자 레시피로 저장" },
         { "menu_panel", "패널 표시" },
         { "menu_panel_detail", "라이브 화면 위에 남길 내용" },
+        { "menu_picker", "표시 스타일" },
+        { "menu_picker_detail", "패널 보기 / Fuji Roll" },
         { "menu_language", "언어 / Language" },
         { "menu_language_detail", "메뉴와 메시지 — 자동은 카메라를 따릅니다" },
         { "isp_update_fw", "픽처 프로필에는 카메라 펌웨어 %1$s 이(가) 필요합니다 — 카메라를 업데이트하세요" },

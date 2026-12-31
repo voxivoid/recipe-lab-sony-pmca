@@ -198,6 +198,8 @@ final class TextIt {
         { "menu_new_detail", "Salva le impostazioni attuali come ricetta personalizzata" },
         { "menu_panel", "Visibilità pannello" },
         { "menu_panel_detail", "Cosa resta sopra l'immagine live" },
+        { "menu_picker", "Stile selettore" },
+        { "menu_picker_detail", "Pannello classico o doppio rullo Fuji traslucido" },
         { "menu_language", "Lingua (Language)" },
         { "menu_language_detail", "Menu e messaggi — Auto segue la fotocamera" },
         { "isp_update_fw", "I profili immagine richiedono il firmware %1$s — aggiorna la fotocamera per usarli" },

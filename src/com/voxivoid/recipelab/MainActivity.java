@@ -192,7 +192,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final TextView[] actionBtn = new TextView[4];
     private int browserCol = COL_RECIPES;                 // browser: Params.COL_GROUPS or COL_RECIPES
     private int browserGroup = 0;                     // browser: the group the brand column is on — Favorites.ALL, .GROUP, .CUSTOM or a brand
+    private int pickerStyle = DevTools.PICKER_CLASSIC; // DevTools.PICKER_CLASSIC or DevTools.PICKER_FUJI
+    private int fujiCat = FujiRoll.CAT_FUJI;          // Fuji dual-roll: active category on outer right roll (0..6)
     private int wheelGroup = Favorites.ALL;          // the group the wheel loops through: where the last recipe was picked (issue #155)
+    private boolean fujiRollActive() { return pickerStyle == DevTools.PICKER_FUJI; }
     private int lastChip = 0;                         // chip to return to when leaving the recipe line
     private final int[] cur = new int[N], edit = new int[N];
     private boolean previewOk = false;
@@ -213,6 +216,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         wheelGroup = Favorites.wheelGroup(prefs.getString("wheelGroup", null));
         settleIdx = DevTools.clampSettle(prefs.getInt("settle", DevTools.SETTLE_DEFAULT));
         overlay = DevTools.restoredPanel(prefs.getInt("panel", OV_FULL));
+        pickerStyle = DevTools.parsePickerStyle(prefs.getString("pickerStyle", null));
+        fujiCat = FujiRoll.openingCategory(favs, recipe, library, FujiRoll.CAT_FUJI);
+        if (fujiRollActive()) overlay = OV_BROWSER;
         langChoice = Lang.parseChoice(prefs.getString("language", null));
         String savedLook = prefs.getString("ispLook", null);
         ispStored = Params.lookFrom(savedLook);
@@ -933,7 +939,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             for (int i = 0; i < n; i++) {
                 labels[i] = app ? DevTools.appLabel(i) : DevTools.rowLabel(i, snapshotTaken, settleIdx);
                 details[i] = app ? DevTools.appDetail(i) : DevTools.rowDetail(i, snapshotTaken);
-                values[i] = app ? DevTools.appValue(i, overlay, langChoice) : DevTools.rowValue(i, settleIdx);
+                values[i] = app ? DevTools.appValue(i, overlay, langChoice, pickerStyle) : DevTools.rowValue(i, settleIdx);
             }
             if (app) faces[DevTools.APP_LANG] = UiFont.of(this, Lang.choiceScript(langChoice));   // 简体中文 in its own font, whatever the menu's
             boolean value = values[menuSel] != null && !(app && menuSel == DevTools.APP_LANG);   // that row's value opens a page
@@ -1003,6 +1009,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 case DevTools.APP_TRANSFER: openTransfer(false); break;
                 case DevTools.APP_SYNC: openTransfer(true); break;
                 case DevTools.APP_PANEL: stepMenuValue(+1); break;
+                case DevTools.APP_PICKER: stepMenuValue(+1); break;
                 case DevTools.APP_LANG: openLanguages(); break;
                 case DevTools.APP_RESET: closeMenu(); askReset(); break;
                 case DevTools.APP_REPORT: closeMenu(); saveReport(); break;
@@ -1024,7 +1031,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** left / right on a row that has a value: change it in place, the menu stays open; false when the row has none */
     private boolean stepMenuValue(int dir) {
         if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PANEL) stepPanel(dir);
-        else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
+        else if (menuLevel == DevTools.LEVEL_APP && menuSel == DevTools.APP_PICKER) {
+            pickerStyle = DevTools.nextPickerStyle(pickerStyle, dir);
+            prefs.edit().putString("pickerStyle", DevTools.pickerStyleKey(pickerStyle)).commit();
+            if (fujiRollActive()) {
+                fujiCat = FujiRoll.openingCategory(favs, recipe, library, fujiCat);
+                overlay = OV_BROWSER;
+            } else {
+                overlay = DevTools.restoredPanel(prefs.getInt("panel", OV_FULL));
+            }
+        } else if (menuLevel == DevTools.LEVEL_DEV && menuSel == DevTools.ROW_SETTLE) {
             settleIdx = DevTools.nextSettle(settleIdx, dir);
             prefs.edit().putInt("settle", settleIdx).commit();
         } else return false;
@@ -1923,11 +1939,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         boolean on = Favorites.toggle(favs, recipe);
         saveFavorites();
         showToast(Favorites.toggleMessage(Recipes.displayName(library.get(recipe)), on), 2500);
-        if (overlay == OV_BROWSER && browserGroup == Favorites.GROUP && !on) {
-            // unmarked inside the Favorites list: the highlight moves to a neighbour, or back to the brand column when the list is empty
-            int next = Favorites.afterRemoval(favs, pos);
-            if (next < 0) browserCol = COL_GROUPS;
-            else { recipe = next; showRecipe(); applyPreview(); }
+        if (overlay == OV_BROWSER && !on) {
+            if (fujiRollActive() && fujiCat == FujiRoll.CAT_FAV) {
+                int next = Favorites.afterRemoval(favs, pos);
+                if (next >= 0) { recipe = next; showRecipe(); applyPreview(); }
+            } else if (!fujiRollActive() && browserGroup == Favorites.GROUP) {
+                // unmarked inside the Favorites list: the highlight moves to a neighbour, or back to the brand column when the list is empty
+                int next = Favorites.afterRemoval(favs, pos);
+                if (next < 0) browserCol = COL_GROUPS;
+                else { recipe = next; showRecipe(); applyPreview(); }
+            }
         }
         render();
     }
@@ -2227,7 +2248,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         picker.setVisibility(overlay == OV_BROWSER ? View.VISIBLE : View.GONE);
         sponsor.setText(DevTools.sponsorLine());                     // the README's ask, small, over the live view
         sponsor.setVisibility(overlay == OV_FULL ? View.VISIBLE : View.GONE);   // Full only; No keys, Label and Hidden hide it
-        if (overlay == OV_BROWSER) { panel.setVisibility(View.GONE); mini.setVisibility(View.GONE); picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null); return; }
+        if (overlay == OV_BROWSER) {
+            panel.setVisibility(View.GONE); mini.setVisibility(View.GONE);
+            if (fujiRollActive()) picker.setFuji(recipe, fujiCat, !dirty, favs, library, cardDir != null);
+            else picker.set(recipe, browserCol, browserGroup, favs, library, cardDir != null);
+            return;
+        }
         if (panelUp(overlay)) {
             panel.setVisibility(View.VISIBLE); mini.setVisibility(View.GONE);
             name.setText(Recipes.displayName(r));
@@ -2331,12 +2357,28 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         render();
     }
 
+    private void nextFujiCat(int dir) {
+        fujiCat = FujiRoll.nextCategory(fujiCat, dir);
+        int land = FujiRoll.landing(fujiCat, favs, library);
+        if (land >= 0) { recipe = land; showRecipe(); previewLater(); }
+        if (fujiCat == FujiRoll.CAT_CUSTOM) reportSkipped();
+        render();
+    }
+
+    private void nextFujiItem(int dir) {
+        int to = FujiRoll.nextIn(fujiCat, recipe, dir, favs, library);
+        if (to < 0) return;
+        recipe = to;
+        showRecipe(); previewLater(); render();
+    }
+
     private void openBrowser(boolean open) {
         if (open) panelBefore = overlay;
         overlay = open ? OV_BROWSER : fullPanel(); row = 0; focus = false;
         browserGroup = Favorites.openingGroup(favs, recipe, library, wheelGroup);
         browserCol = COL_RECIPES;
-        if (open && browserGroup == Favorites.CUSTOM) reportSkipped();
+        if (open && fujiRollActive()) fujiCat = FujiRoll.openingCategory(favs, recipe, library, fujiCat);
+        if (open && ((!fujiRollActive() && browserGroup == Favorites.CUSTOM) || (fujiRollActive() && fujiCat == FujiRoll.CAT_CUSTOM))) reportSkipped();
         render();
     }
 
@@ -2391,7 +2433,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         swallowMenuUp = true;
         if (logging) { stopLogger(); showToast(Lang.t("status_logger_stopped", cardRoot() != null ? CardLog.path(CardLog.KEYS) : DevTools.KEY_LOG), 4000); return; }
         if (running || promptOpen || menuOpen || nameOpen) return;
-        if (overlay == OV_BROWSER) { if (onCustomRow()) openPrompt(P_OPTIONS, CustomRecipes.OPT_DEFAULT); return; }
+        if (overlay == OV_BROWSER) {
+            if (fujiRollActive()) { openMenu(DevTools.LEVEL_APP); return; }
+            if (onCustomRow()) openPrompt(P_OPTIONS, CustomRecipes.OPT_DEFAULT);
+            return;
+        }
         if (menuHoldArms(overlay, focus)) openMenu(DevTools.LEVEL_APP);
     }
 
@@ -2407,13 +2453,40 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         askReset();
     }
 
-    /** trash pressed and released before the hold: close the brand list, or step the panel full → label → hidden → full */
+    /** trash pressed and released before the hold: hide/show Fuji roll, close classic browser, or step the panel */
     private void trashPress() {
         if (running || promptOpen || menuOpen || nameOpen) return;
+        if (fujiRollActive()) {
+            if (overlay == OV_BROWSER) { overlay = OV_HIDDEN; render(); }
+            else if (overlay == OV_HIDDEN) { overlay = OV_BROWSER; render(); }
+            else cycleOverlay();
+            return;
+        }
         if (overlay == OV_BROWSER) openBrowser(false); else cycleOverlay();
     }
 
     private boolean browserKey(int sc) {
+        if (fujiRollActive()) {
+            boolean singleWheel = caps != null && caps.singleRotary;
+            int wDir = Keys.fujiWheelTurn(sc, singleWheel);
+            if (wDir != 0) { nextFujiItem(wDir); return true; }
+            int dDir = Keys.fujiDialTurn(sc, singleWheel);
+            if (dDir != 0) { nextFujiCat(dDir); return true; }
+            switch (sc) {
+                case K_UP: nextFujiItem(-1); return true;
+                case K_DOWN: nextFujiItem(+1); return true;
+                case K_LEFT: nextFujiCat(-1); return true;
+                case K_RIGHT: nextFujiCat(+1); return true;
+                case K_FN: openBrowser(false); return true;
+                case K_MENU: case K_SK1:
+                    if (menuKeyHold.down(0) == Keys.Hold.ARM) handler.postDelayed(menuHold, HOLD_MS);
+                    return true;
+                case K_DELETE: case K_SK2: armTrash(sc); return true;
+                case K_S1: try { camera.autoFocus(null); } catch (Throwable t) { logPreview("autofocus refused: " + t); } return true;
+                case K_S2: shootKey(); return true;
+            }
+            return true;
+        }
         int dir = sc == K_UP ? -1 : sc == K_DOWN ? +1 : turn(sc);
         if (dir != 0) { if (browserCol == COL_GROUPS) nextGroup(dir); else nextInGroup(dir); return true; }
         switch (sc) {
@@ -2451,6 +2524,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void enterUp() {
         handler.removeCallbacks(enterHold);
         if (enter.up() != Keys.Hold.SHORT || menuOpen) return;   // a menu opened while it was held: the release is not a pick
+        if (overlay == OV_BROWSER && fujiRollActive()) {
+            if (FujiRoll.count(fujiCat, favs, library) > 0) pick();
+            return;
+        }
         switch (Params.enterAction(overlay, row, browserCol)) {
             case ENTER_BROWSER_COLUMN: enterRecipeColumn(); break;
             case ENTER_BROWSER_PICK: pickInBrowser(); break;
@@ -2536,7 +2613,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case K_FN: return true;
             case K_MENU: case K_SK1:
                 if (swallowMenuUp) { swallowMenuUp = false; return true; }
-                if (overlay == OV_BROWSER) { openBrowser(false); return true; }   // a short press on a custom recipe's row
+                if (overlay == OV_BROWSER) {
+                    if (fujiRollActive()) leave(); else openBrowser(false);
+                    return true;
+                }
                 leave(); return true;
             case K_S1: try { camera.cancelAutoFocus(); } catch (Throwable t) {} return true;
             case K_S2: cancelCapture(); return true;

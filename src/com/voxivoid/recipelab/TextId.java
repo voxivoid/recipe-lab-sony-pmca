@@ -200,6 +200,8 @@ final class TextId {
         { "menu_new_detail", "Menyimpan pengaturan kamera saat ini sebagai resep kustom" },
         { "menu_panel", "Tampilan panel" },
         { "menu_panel_detail", "Apa yang tetap tampil di atas live view" },
+        { "menu_picker", "Gaya pemilih" },
+        { "menu_picker_detail", "Panel klasik atau gulungan ganda Fuji transparan" },
         { "menu_language", "Bahasa (Language)" },
         { "menu_language_detail", "Menu dan pesan — Otomatis ikut kamera" },
         { "isp_update_fw", "Picture Profile butuh firmware kamera %1$s — perbarui kamera untuk memakainya" },

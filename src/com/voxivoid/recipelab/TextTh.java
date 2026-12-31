@@ -199,6 +199,8 @@ final class TextTh {
         { "menu_new_detail", "บันทึกการตั้งค่าปัจจุบันของกล้อง เป็นสูตรกำหนดเอง" },
         { "menu_panel", "การแสดงแผง" },
         { "menu_panel_detail", "สิ่งที่แสดงทับภาพสด" },
+        { "menu_picker", "รูปแบบแผง" },
+        { "menu_picker_detail", "แผงปกติ / Fuji Roll" },
         { "menu_language", "ภาษา (Language)" },
         { "menu_language_detail", "เมนูและข้อความ — อัตโนมัติ ตามกล้อง" },
         { "isp_update_fw", "โปรไฟล์ภาพ ต้องใช้เฟิร์มแวร์ %1$s — อัปเดตกล้อง เพื่อใช้งาน" },

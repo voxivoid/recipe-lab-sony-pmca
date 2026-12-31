@@ -223,6 +223,8 @@ final class TextEn {
         { "menu_sync_detail", "Exchange custom recipes with Recipe Lab Studio over Wi-Fi" },
         { "menu_panel", "Panel visibility" },
         { "menu_panel_detail", "What stays over the live image" },
+        { "menu_picker", "Picker style" },
+        { "menu_picker_detail", "Classic panel or translucent Fuji dual roll" },
         { "menu_language", "Language" },
         { "menu_language_detail", "Menus and messages — Auto follows the camera" },
         { "isp_update_fw", "Picture profiles need camera firmware %1$s — update the camera to use them" },

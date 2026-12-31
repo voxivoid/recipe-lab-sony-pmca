@@ -199,6 +199,8 @@ final class TextEs {
         { "menu_new_detail", "Guarda los ajustes actuales de la cámara como receta personalizada" },
         { "menu_panel", "Visibilidad del panel" },
         { "menu_panel_detail", "Lo que queda sobre la imagen en directo" },
+        { "menu_picker", "Estilo del selector" },
+        { "menu_picker_detail", "Panel clásico o doble rollo translúcido Fuji" },
         { "menu_language", "Idioma (Language)" },
         { "menu_language_detail", "Menús y mensajes — Auto sigue a la cámara" },
         { "isp_update_fw", "Los perfiles de imagen necesitan el firmware %1$s de la cámara: actualiza la cámara para usarlos" },
