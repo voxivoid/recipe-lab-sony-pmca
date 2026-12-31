@@ -6,7 +6,7 @@ import com.voxivoid.recipelab.transfer.StorageRoot;
 import java.io.File;
 
 /**
- * Transfer to phone's HTTP server (protocol 2) on a desktop, serving a folder laid out like a memory card, as an
+ * Transfer to phone's HTTP server on a desktop, serving a folder laid out like a memory card, as an
  * ILCE-6000. For testing Recipe Lab Studio without a camera; started by tools/transfer-host-server.sh.
  *
  *   java TransferHostServer <card folder> <port>      port 0 picks a free one; the line "PORT n" says which

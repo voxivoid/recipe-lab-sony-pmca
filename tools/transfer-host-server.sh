@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs Transfer to phone's HTTP server (protocol 2) on this machine, serving a folder laid out like a memory card
+# Runs Transfer to phone's HTTP server (its current protocol) on this machine, serving a folder laid out like a memory card
 # (DCIM/100MSDCF/*.ARW and *.JPG, RECIPES/*.YML). For testing Recipe Lab Studio, or its end-to-end tests, without a
 # camera. It answers as an ILCE-6000; the server code is the app's own (src/com/voxivoid/recipelab/transfer/), built
 # here against the bare JDK like tools/test.sh does.
@@ -18,13 +18,14 @@ PORT="${2:-8080}"
 if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin"; else JAVA="$(dirname "$(command -v javac 2>/dev/null || echo /nonexistent/javac)")"; fi
 [ -x "$JAVA/javac" ] || { echo "transfer-host-server.sh: no javac -- set JAVA_HOME to a JDK 17" >&2; exit 1; }
 
-# the camera-free half of transfer/: everything but Hotspot and TransferMode, which need Android
+# the camera-free half of transfer/: everything but Hotspot, HotspotP2p and TransferMode, which need Android
 SOURCES=()
 for f in src/com/voxivoid/recipelab/transfer/*.java; do
-  case "$f" in */Hotspot.java|*/TransferMode.java) ;; *) SOURCES+=("$f") ;; esac
+  case "$f" in */Hotspot.java|*/HotspotP2p.java|*/TransferMode.java) ;; *) SOURCES+=("$f") ;; esac
 done
 
 rm -rf out/transfer-host
 mkdir -p out/transfer-host
-"$JAVA/javac" -encoding UTF-8 --release 8 -Xlint:-options -d out/transfer-host "${SOURCES[@]}" tools/transfer-host/TransferHostServer.java
+# -sourcepath: the few classes outside transfer/ it uses (CardGuard and what that needs), camera-free as well
+"$JAVA/javac" -encoding UTF-8 --release 8 -Xlint:-options -sourcepath src -d out/transfer-host "${SOURCES[@]}" tools/transfer-host/TransferHostServer.java
 exec "$JAVA/java" -cp out/transfer-host TransferHostServer "$CARD" "$PORT"
