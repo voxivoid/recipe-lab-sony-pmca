@@ -241,7 +241,7 @@ class ScreenFitTest {
         "action_hide", "action_exit", "action_exit_hold", "action_edit", "action_done", "action_recipes", "action_close", "action_back",
         "action_move", "action_select", "action_change", "action_cancel", "action_options_hold", "action_type", "action_delete_char",
         "pp_title", "pp_body", "button_turn_off", "button_keep_on", "menu_browse", "menu_browse_detail", "menu_new", "menu_new_detail",
-        "menu_transfer", "menu_transfer_detail", "menu_sync", "menu_sync_detail", "menu_panel", "menu_panel_detail", "menu_language",
+        "menu_transfer", "menu_transfer_detail", "menu_sync", "menu_sync_detail", "menu_panel", "menu_panel_detail", "menu_picker", "menu_picker_detail", "menu_language",
         "menu_language_detail", "isp_range_narrow", "isp_range_middle", "isp_range_wide", "menu_reset",
         "menu_reset_detail", "menu_about", "menu_about_detail", "menu_report", "menu_report_detail", "menu_dev", "menu_dev_detail",
         "panel_full", "panel_no_keys", "panel_label", "panel_hidden", "about_title", "about_version", "about_camera", "about_firmware",
@@ -388,6 +388,7 @@ class ScreenFitTest {
                         labels.add(new String[] { DevTools.appLabel(row), DevTools.appDetail(row) });
                         List<Object[]> values = new ArrayList<Object[]>();
                         if (row == DevTools.APP_PANEL) for (int ov : DevTools.PANELS) values.add(new Object[] { DevTools.panelLabel(ov), lang });
+                        if (row == DevTools.APP_PICKER) for (int st : new int[] { DevTools.PICKER_CLASSIC, DevTools.PICKER_FUJI }) values.add(new Object[] { DevTools.pickerStyleLabel(st), Lang.EN });
                         if (row == DevTools.APP_LANG) for (int c : Lang.CHOICES) values.add(new Object[] { Lang.choiceLabel(c), Lang.choiceScript(c) });
                         for (Object[] v : values) {
                             if (v[0] == null) continue;

@@ -198,6 +198,8 @@ final class TextNl {
         { "menu_new_detail", "Bewaart de huidige camera-instellingen als eigen recept" },
         { "menu_panel", "Paneel tonen" },
         { "menu_panel_detail", "Wat er over het live beeld blijft" },
+        { "menu_picker", "Kiezerstijl" },
+        { "menu_picker_detail", "Klassiek paneel of transparante Fuji-dubbelrol" },
         { "menu_language", "Taal (Language)" },
         { "menu_language_detail", "Menu's en meldingen — Auto volgt de camera" },
         { "isp_update_fw", "Beeldprofielen hebben camerafirmware %1$s nodig — werk de camera bij om ze te gebruiken" },

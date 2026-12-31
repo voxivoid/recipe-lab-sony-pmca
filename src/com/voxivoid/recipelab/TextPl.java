@@ -198,6 +198,8 @@ final class TextPl {
         { "menu_new_detail", "Zapisuje obecne ustawienia aparatu jako własną recepturę" },
         { "menu_panel", "Widok panelu" },
         { "menu_panel_detail", "Co zostaje na obrazie na żywo" },
+        { "menu_picker", "Styl wyboru" },
+        { "menu_picker_detail", "Klasyczny panel lub półprzezroczysta podwójna rolka Fuji" },
         { "menu_language", "Język (Language)" },
         { "menu_language_detail", "Menu i komunikaty — Auto jak w aparacie" },
         { "isp_update_fw", "Profile zdjęcia wymagają firmware %1$s — zaktualizuj aparat, by ich używać" },

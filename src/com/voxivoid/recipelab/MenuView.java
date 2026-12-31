@@ -324,6 +324,12 @@ public class MenuView extends View {
                 c.drawRoundRect(box, 2 * d, 2 * d, glyph);
                 c.drawLine(cx - s * 0.6f, cy + s * 0.35f, cx + s * 0.6f, cy + s * 0.35f, glyph);
                 return;
+            case DevTools.IC_PICKER:                                // two vertical side-by-side film rolls
+                box.set(cx - s * 0.85f, cy - s * 0.85f, cx - s * 0.1f, cy + s * 0.85f);
+                c.drawRoundRect(box, 1.5f * d, 1.5f * d, glyph);
+                box.set(cx + s * 0.1f, cy - s * 0.85f, cx + s * 0.85f, cy + s * 0.85f);
+                c.drawRoundRect(box, 1.5f * d, 1.5f * d, glyph);
+                return;
             case DevTools.IC_LANGUAGE:                              // a globe: ring, meridian, equator
                 c.drawCircle(cx, cy, s, glyph);
                 box.set(cx - s * 0.45f, cy - s, cx + s * 0.45f, cy + s);

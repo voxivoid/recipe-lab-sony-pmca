@@ -198,6 +198,8 @@ final class TextJa {
         { "menu_new_detail", "カメラの現在の設定をカスタムレシピとして保存" },
         { "menu_panel", "パネル表示" },
         { "menu_panel_detail", "ライブ画面に残す内容" },
+        { "menu_picker", "表示スタイル" },
+        { "menu_picker_detail", "クラシックパネル / Fuji Roll" },
         { "menu_language", "言語 / Language" },
         { "menu_language_detail", "メニューとメッセージ——「自動」はカメラに従います" },
         { "isp_update_fw", "ピクチャープロファイルにはカメラのファームウェア %1$s が必要です——カメラをアップデートしてください" },

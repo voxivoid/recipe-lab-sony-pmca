@@ -198,6 +198,8 @@ final class TextDe {
         { "menu_new_detail", "Speichert die aktuellen Kameraeinstellungen als eigenes Rezept" },
         { "menu_panel", "Panel-Anzeige" },
         { "menu_panel_detail", "Was über dem Live-Bild bleibt" },
+        { "menu_picker", "Auswahlstil" },
+        { "menu_picker_detail", "Klassisches Panel oder halbtransparente Fuji-Doppelrolle" },
         { "menu_language", "Sprache (Language)" },
         { "menu_language_detail", "Menüs und Meldungen – Auto folgt der Kamera" },
         { "isp_update_fw", "Bildprofile brauchen Kamera-Firmware %1$s – aktualisiere die Kamera, um sie zu nutzen" },

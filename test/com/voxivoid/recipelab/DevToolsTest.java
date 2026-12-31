@@ -63,7 +63,7 @@ class DevToolsTest {
         assertEquals(DevTools.ROWS, DevTools.rows(DevTools.LEVEL_DEV));
         String[] labels = new String[DevTools.APP_ROWS];
         for (int r = 0; r < DevTools.APP_ROWS; r++) labels[r] = DevTools.appLabel(r);
-        assertEquals(Arrays.asList("Browse recipes", "New recipe", "Read Recipe QR Code", "Transfer to phone", "Sync recipes", "Panel visibility", "Language", "Reset settings", "Save a bug report", "About", "Developer  >"), Arrays.asList(labels));
+        assertEquals(Arrays.asList("Browse recipes", "New recipe", "Read Recipe QR Code", "Transfer to phone", "Sync recipes", "Panel visibility", "Picker style", "Language", "Reset settings", "Save a bug report", "About", "Developer  >"), Arrays.asList(labels));
         assertTrue(DevTools.appDetail(DevTools.APP_NEW).contains("current settings"), "the row says what it keeps");
         assertEquals(DevTools.APP_BROWSE, 0, "the menu opens on Browse, so a body without Fn is one press from the list");
     }
@@ -76,6 +76,7 @@ class DevToolsTest {
             for (int ic : icons) assertTrue(seen.add(ic), "level " + level + " repeats icon " + ic);
         }
         assertEquals(DevTools.IC_NEW, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_NEW]);
+        assertEquals(DevTools.IC_PICKER, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_PICKER]);
         assertEquals(DevTools.IC_LANGUAGE, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_LANG]);
         assertEquals(DevTools.IC_TRANSFER, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_TRANSFER]);
         assertEquals(DevTools.IC_SYNC, DevTools.icons(DevTools.LEVEL_APP)[DevTools.APP_SYNC]);
@@ -88,14 +89,23 @@ class DevToolsTest {
         for (int r = 0; r < DevTools.APP_ROWS; r++) assertFalse(DevTools.appDetail(r).isEmpty(), "row " + r);
     }
 
-    @Test void onlyThePanelAndLanguageRowsHaveAValue() {
+    @Test void onlyThePanelPickerAndLanguageRowsHaveAValue() {
         assertEquals("Full", DevTools.appValue(DevTools.APP_PANEL, Params.OV_FULL, Lang.AUTO));
         assertEquals("No keys", DevTools.appValue(DevTools.APP_PANEL, Params.OV_QUIET, Lang.AUTO));
         assertEquals("Label", DevTools.appValue(DevTools.APP_PANEL, Params.OV_PILL, Lang.AUTO));
         assertEquals("Hidden", DevTools.appValue(DevTools.APP_PANEL, Params.OV_HIDDEN, Lang.AUTO));
+        assertEquals("Classic", DevTools.appValue(DevTools.APP_PICKER, Params.OV_FULL, Lang.AUTO, DevTools.PICKER_CLASSIC));
+        assertEquals("Fuji Roll", DevTools.appValue(DevTools.APP_PICKER, Params.OV_FULL, Lang.AUTO, DevTools.PICKER_FUJI));
+        assertEquals(DevTools.PICKER_CLASSIC, DevTools.parsePickerStyle(null), "defaults to Classic");
+        assertEquals(DevTools.PICKER_CLASSIC, DevTools.parsePickerStyle("classic"));
+        assertEquals(DevTools.PICKER_FUJI, DevTools.parsePickerStyle("fuji"));
+        assertEquals(DevTools.PICKER_FUJI, DevTools.nextPickerStyle(DevTools.PICKER_CLASSIC, +1));
+        assertEquals(DevTools.PICKER_CLASSIC, DevTools.nextPickerStyle(DevTools.PICKER_FUJI, +1));
         for (int r = 0; r < DevTools.APP_ROWS; r++)
-            if (r != DevTools.APP_PANEL && r != DevTools.APP_LANG) assertNull(DevTools.appValue(r, Params.OV_FULL, Lang.AUTO), "row " + r);
+            if (r != DevTools.APP_PANEL && r != DevTools.APP_PICKER && r != DevTools.APP_LANG)
+                assertNull(DevTools.appValue(r, Params.OV_FULL, Lang.AUTO), "row " + r);
         assertFalse(DevTools.appDetail(DevTools.APP_PANEL).contains("left / right"), "the drawn arrows say how to change it");
+        assertFalse(DevTools.appDetail(DevTools.APP_PICKER).contains("left / right"));
         assertFalse(DevTools.appDetail(DevTools.APP_LANG).contains("left / right"));
     }
 

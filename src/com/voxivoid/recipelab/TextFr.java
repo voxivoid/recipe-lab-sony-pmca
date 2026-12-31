@@ -198,6 +198,8 @@ final class TextFr {
         { "menu_new_detail", "Enregistre les réglages actuels de l'appareil comme recette perso" },
         { "menu_panel", "Affichage du panneau" },
         { "menu_panel_detail", "Ce qui reste sur l'image en direct" },
+        { "menu_picker", "Style du sélecteur" },
+        { "menu_picker_detail", "Panneau classique ou double rouleau Fuji translucide" },
         { "menu_language", "Langue (Language)" },
         { "menu_language_detail", "Menus et messages — Auto suit l'appareil" },
         { "isp_update_fw", "Les profils d'image exigent le micrologiciel %1$s — mettez l'appareil à jour pour les utiliser" },

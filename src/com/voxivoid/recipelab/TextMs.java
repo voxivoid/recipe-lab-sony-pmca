@@ -198,6 +198,8 @@ final class TextMs {
         { "menu_new_detail", "Menyimpan tetapan semasa kamera sebagai resipi tersuai" },
         { "menu_panel", "Paparan panel" },
         { "menu_panel_detail", "Apa yang kekal di atas imej langsung" },
+        { "menu_picker", "Gaya pemilih" },
+        { "menu_picker_detail", "Panel klasik atau gulungan berkembar Fuji lut cahaya" },
         { "menu_language", "Bahasa (Language)" },
         { "menu_language_detail", "Menu dan mesej — Auto ikut kamera" },
         { "isp_update_fw", "Profil gambar memerlukan perisian tegar kamera %1$s — kemas kini kamera untuk menggunakannya" },

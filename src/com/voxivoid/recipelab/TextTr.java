@@ -198,6 +198,8 @@ final class TextTr {
         { "menu_new_detail", "Kameranın geçerli ayarlarını özel tarif olarak kaydeder" },
         { "menu_panel", "Panel görünümü" },
         { "menu_panel_detail", "Canlı görüntünün üstünde ne kalır" },
+        { "menu_picker", "Seçici stili" },
+        { "menu_picker_detail", "Klasik panel veya yarı saydam Fuji çift rulo" },
         { "menu_language", "Dil (Language)" },
         { "menu_language_detail", "Menüler ve mesajlar — Otomatik kamerayı izler" },
         { "isp_update_fw", "Resim profilleri için kamera ürün yazılımı %1$s gerekir — kullanmak için kamerayı güncelleyin" },

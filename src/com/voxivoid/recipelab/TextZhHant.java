@@ -201,6 +201,8 @@ final class TextZhHant {
         { "menu_sync_detail", "透過 Wi-Fi 與 Recipe Lab Studio 交換自訂配方" },
         { "menu_panel", "面板顯示" },
         { "menu_panel_detail", "即時畫面上保留的內容" },
+        { "menu_picker", "瀏覽風格" },
+        { "menu_picker_detail", "經典面板或 Fuji Roll" },
         { "menu_language", "語言 / Language" },
         { "menu_language_detail", "選單與提示——「自動」跟隨相機" },
         { "isp_update_fw", "圖片設定檔需要相機韌體 %1$s——請更新相機後使用" },

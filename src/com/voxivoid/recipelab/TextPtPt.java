@@ -199,6 +199,8 @@ final class TextPtPt {
         { "menu_new_detail", "Guarda as definições atuais da câmara como receita personalizada" },
         { "menu_panel", "Visibilidade do painel" },
         { "menu_panel_detail", "O que fica sobre a imagem em direto" },
+        { "menu_picker", "Estilo do seletor" },
+        { "menu_picker_detail", "Painel clássico ou rolo duplo Fuji translúcido" },
         { "menu_language", "Idioma (Language)" },
         { "menu_language_detail", "Menus e mensagens — Auto segue a câmara" },
         { "isp_update_fw", "Os perfis de imagem precisam do firmware %1$s — atualiza a câmara para os usar" },

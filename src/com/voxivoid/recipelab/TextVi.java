@@ -198,6 +198,8 @@ final class TextVi {
         { "menu_new_detail", "Lưu cài đặt hiện tại của máy thành công thức tùy chỉnh" },
         { "menu_panel", "Hiển thị bảng" },
         { "menu_panel_detail", "Những gì hiện trên ảnh trực tiếp" },
+        { "menu_picker", "Kiểu chọn công thức" },
+        { "menu_picker_detail", "Bảng cổ điển hoặc cuộn đôi Fuji trong suốt" },
         { "menu_language", "Ngôn ngữ / Language" },
         { "menu_language_detail", "Menu và thông báo — Tự động theo máy" },
         { "isp_update_fw", "Picture Profile cần firmware máy %1$s — hãy cập nhật máy để dùng" },
