@@ -77,7 +77,7 @@ final class SelfTest {
         void remember(Map<String, String> memory);
     }
 
-    static final String FILE = "SELFTEST.TXT", STATE = "selftest.txt";
+    static final String FILE = "SELFTEST.TXT", STATE = "selftest.txt", STATE_NEW = "selftest.new";   // 8.3: the card takes no longer names
     static final int FORMAT = 1;
     /** what {@link #tick} returns when an answer or a power cycle is waited for, and when the test is over */
     static final int WAIT = -1, OVER = -2;

@@ -233,4 +233,9 @@ class SelfTestTest {
         assertNull(SelfTest.parse(a.state.replace("format: 1", "format: 2"))); assertEquals(2, SelfTest.format("format: 2\n"));
         assertNull(SelfTest.parse(a.state.replace("step: ", "step: x"))); assertNull(SelfTest.parse("")); assertNull(SelfTest.parse(null));
     }
+
+    @Test void theFilesItWritesHaveNamesTheCardTakes() {
+        for (String name : new String[] { SelfTest.FILE, SelfTest.STATE, SelfTest.STATE_NEW })
+            assertTrue(name.matches("(?i)[a-z0-9_-]{1,8}\\.[a-z0-9]{1,3}"), name);
+    }
 }

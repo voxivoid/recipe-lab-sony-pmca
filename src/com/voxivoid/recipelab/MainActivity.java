@@ -2246,7 +2246,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             try { CardLog.append(CardLog.reportDir(cardRoot()), SelfTest.FILE, line + "\n"); } catch (Throwable t) { log(CardLog.FAIL, SelfTest.FILE + ": " + t); }
         }
         public boolean save(String state) {
-            File f = new File(lutDir(), SelfTest.STATE), to = new File(lutDir(), SelfTest.STATE + ".new");
+            File f = new File(lutDir(), SelfTest.STATE), to = new File(lutDir(), SelfTest.STATE_NEW);
             if (state == null) return f.delete() || !f.exists();
             try {
                 lutDir().mkdirs();
