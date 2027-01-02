@@ -329,7 +329,8 @@ older settings, clock and app preferences, while the card still named the look t
 on the card that the camera does not have is not shown as stored.
 
 `LOG.TXT` has a `LUT` line on leaving the app and at power-on: the answer, and what told it. The unit can be read with the app
-open (A6000, 2027-01-02); at power-on is not proven yet.
+open (A6000, 2027-01-02); at power-on with the app closed is not proven yet. The unit
+changes when the camera is switched off, not when the table is written: a battery pulled before that loses the last look.
 
 RAM only, on the bodies and firmware listed in `jni/rlisp/bodies.h` (see [Bodies](#bodies) below; the README's
 Picture profiles section says which have been tried). A picture profile is part of a recipe — Gamma and the nine rows after it on the Profile tab — but its look goes to
