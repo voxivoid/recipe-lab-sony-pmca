@@ -164,6 +164,8 @@ final class SelfTest {
     /** the kernel's boot id when a power cycle was asked for; whether the last one was only a sleep */
     private String boot = "";
     boolean slept;
+    /** the app was left before the camera went out; and the battery came out without that, once already */
+    private boolean left, hasty;
     /** the owner's settings, from before the first change */
     private int[] ownRows;
     private LutLook.Cube ownCube;
@@ -183,7 +185,7 @@ final class SelfTest {
 
     /** the state file */
     String text() {
-        StringBuilder s = new StringBuilder("format: " + FORMAT + "\ntest: " + (names ? "names" : "all") + "\nstep: " + step() + "\nboot: " + boot + "\npassed: " + passed + "\nfailed: " + failed + "\nstopped: " + stopped
+        StringBuilder s = new StringBuilder("format: " + FORMAT + "\ntest: " + (names ? "names" : "all") + "\nstep: " + step() + "\nleft: " + left + "\nhasty: " + hasty + "\nboot: " + boot + "\npassed: " + passed + "\nfailed: " + failed + "\nstopped: " + stopped
                 + "\nmade: " + made + "\nrows: " + Params.rowsText(ownRows) + "\ncube: " + (ownCube == null ? "" : ownCube.text()) + "\n");
         for (Map.Entry<String, String> e : ownMemory.entrySet()) s.append("memory-").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
         return s.toString();
@@ -207,6 +209,7 @@ final class SelfTest {
         String c = kv.get("cube");
         t.ownCube = LutLook.Cube.from(c);
         if (t.ownCube == null && c != null && c.length() > 0) return null;
+        t.left = "true".equals(kv.get("left")); t.hasty = "true".equals(kv.get("hasty"));
         t.stopped = "true".equals(kv.get("stopped"));
         t.boot = or(kv.get("boot")); t.made = or(kv.get("made"));
         try { t.passed = Integer.parseInt(kv.get("passed")); t.failed = Integer.parseInt(kv.get("failed")); } catch (NumberFormatException e) { return null; }
@@ -234,13 +237,22 @@ final class SelfTest {
             a.report("info " + OFF + ": " + (now.equals(boot) ? "the camera slept (same boot)" : "the camera started again"));
             next(a);
         } else if (step().equals(BATTERY)) {
-            if (now.equals(boot)) slept = true; else next(a);
+            if (now.equals(boot)) slept = true;
+            else if (left || hasty) next(a);
+            else {                                               // the camera saved nothing: its old settings are back, not the look
+                a.report("info " + BATTERY + ": the battery came out before the camera was off, so it had saved nothing; once more");
+                hasty = true;
+                go("look all"); a.save(text());
+            }
         } else if (!step().equals(RESTORE) && !step().equals(DONE)) {
             check(a, step(), "the app was left or stopped working here");
             stopped = true;
             go(RESTORE); a.save(text());
         }
     }
+
+    /** the app is being left */
+    void leaving(App a) { if (waits()) { left = true; a.save(text()); } }
 
     /** MENU, or Stop: straight to putting the settings back */
     void stop(App a) {
@@ -287,8 +299,8 @@ final class SelfTest {
     String body() {
         if (step().equals(START)) return startBody();
         if (step().equals(OFF)) return "Turn the camera off, wait 10 seconds, turn it on and open Recipe Lab. Don't move the camera.";
-        if (step().equals(BATTERY)) return (slept ? "It only slept: the battery has to come out. " : "")
-                + "Turn the camera off, take the battery out for 10 seconds, put it back, turn it on, wait 20 seconds" + (names ? "" : ", frame the chart as before") + " and open Recipe Lab.";
+        if (step().equals(BATTERY)) return (slept ? "It only slept: the battery has to come out. " : hasty ? "Last time the battery came out before the camera was off. " : "")
+                + "Turn the camera off with its power switch and wait 10 seconds. Then take the battery out for 10 seconds, put it back, turn it on, wait 20 seconds" + (names ? "" : ", frame the chart as before") + " and open Recipe Lab.";
         return (stopped ? "Stopped. " : "Finished. ") + passed + " passed, " + failed + " failed. Your settings are back. See RECIPLAB/" + FILE
                 + (names && !stopped ? ". The recipe " + KEPT + " stays, for Studio to name the photos by: delete it later." : "");
     }
@@ -301,7 +313,7 @@ final class SelfTest {
     int tick(App a) {
         if (over()) return OVER;
         if (asks()) {
-            if (waits()) { boot = a.bootId(); a.save(text()); }
+            if (waits()) { boot = a.bootId(); left = false; a.save(text()); }
             else if (step().equals(DONE)) a.save(null);
             return WAIT;
         }
@@ -488,6 +500,8 @@ final class SelfTest {
             if (got == null && ++polls < POLLS) return POLL_MS;
             String want = look(name).neutral() ? "LUT READ stock" : "LUT READ mix";
             check(a, s + " in the camera", want.equals(got) ? null : "the helper says " + got);
+            String saved = store ? a.saved(look(name)) : null;
+            if (store) a.report("info " + s + ": the saved table " + (saved == null ? "has it at once" : "does not have it yet: " + saved));
             check(a, s + " in the log", sameLogged(a, name, true));   // what Studio will name the next photo by
             phase = 4;
             return SETTLE_MS;

@@ -318,15 +318,18 @@ misnamed. Any change of it, to or from not known too, is a new line. It joined f
 over (they read the keys they know; Studio's `profile_log_test.dart` runs the released 1.27.0 reader on every vector).
 Studio builds the same text for the hash (`lutFingerprint`), so it must never change: photos already imported keep it.
 `LutOn.now` decides what is on:
-- what the helper last confirmed (`RESULT OK`), kept in the `lut` preferences, which are lost with the camera's RAM as the
-  table is. Any write makes it unsure first (`?`), and `LUT NOTRIGGER` leaves it so;
-- without that, or unsure at power-on: the camera's saved table, Backup unit `0x00030004`, read through the settings
-  store with no root. Equal to the stock table plus the look in `LUT/look.txt`: that look. Equal to the stock table:
-  off. Anything else (the card was swapped, a test's table): not known;
-- when that unit cannot be read: the card's look, unless a test's mark is there.
+- what the helper last confirmed (`RESULT OK`) in this boot, kept in the `lut` preferences with `boot_id`. Any write makes it
+  unsure first (`?`), and `LUT NOTRIGGER` leaves it so;
+- with nothing from this boot: the camera's saved table, Backup unit `0x00030004`, read through the settings store with no
+  root. Equal to the stock table plus the look in `LUT/look.txt`: that look. Equal to the stock table: off. Anything else
+  (the card was swapped, a test's table): not known. Not readable: not known.
 
-`LOG.TXT` says `lut on: ...` on leaving the app and at power-on. That the unit can be read from the app is not yet proven
-on a camera.
+The card's look alone is never trusted. An A6000 whose battery came out while it was on (2027-01-02) came back with its
+older settings, clock and app preferences, while the card still named the look that was gone. `load` checks the same way: a look
+on the card that the camera does not have is not shown as stored.
+
+`LOG.TXT` has a `LUT` line on leaving the app and at power-on: the answer, and what told it. The unit can be read with the app
+open (A6000, 2027-01-02); at power-on is not proven yet.
 
 RAM only, on the bodies and firmware listed in `jni/rlisp/bodies.h` (see [Bodies](#bodies) below; the README's
 Picture profiles section says which have been tried). A picture profile is part of a recipe — Gamma and the nine rows after it on the Profile tab — but its look goes to

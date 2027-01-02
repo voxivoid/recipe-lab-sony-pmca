@@ -611,9 +611,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** what photos taken from here on get: the stored profile, or none where this body cannot run one, and the LUT's look (Studio reads it) */
     private void logLook() {
-        String on = BootReceiver.lut(this, false);
-        log(CardLog.INFO, "lut on: " + (on == null ? "not known" : on));
-        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null, on);
+        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null, BootReceiver.lut(this));
     }
 
     @Override
@@ -654,6 +652,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             LutLook l = LutLook.fromFile(s);
             lutFileNewer = LutLook.newerFile(s);
             lutStored = l != null ? l : LutLook.NONE;
+            if (!lutStored.neutral() && LutOn.OFF.equals(BootReceiver.lut(this))) {   // the card says a look the camera does not have
+                lutLive = LutLook.NONE;                          // a crash while another was browsed to: put back below
+                if (lutConfirmed() == null) lutStored = LutLook.NONE;   // or a battery pull took it, with the other settings of its recipe, or the card is another camera's
+            }
             if (lutLive == null && l != null) lutLive = l;
             if (lutFileNewer) { log(CardLog.FAIL, LutLook.FILE + ": from a newer app, left alone"); showToast(Lang.t("lut_look_newer"), 6000); }
             else if ((l == null && (s != null || oldMixFile().exists())) || lutTestMark().exists()) lutForce = true;   // damaged, or a test build's: what the LUT holds is not known
@@ -1298,8 +1300,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** a write into the LUT is about to start: what it holds is not known until {@link #lutAnswered} */
     private void lutUnsure() {
-        lutKnown = lutOn().getString(LutOn.KEY, null);
-        lutOn().edit().putString(LutOn.KEY, LutOn.UNSURE).commit();
+        lutKnown = lutConfirmed();
+        lutOn().edit().putString(LutOn.KEY, LutOn.kept(bootId(), LutOn.UNSURE)).commit();
     }
 
     /** the helper answered the write of {@code want}: for {@link ProfileLog}, which tells Studio the look photos have */
@@ -1307,10 +1309,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (lutTest != null || chart != null) return;            // theirs is on the way in
         String on = LutOn.after(log, want, lutKnown);
         SharedPreferences.Editor e = lutOn().edit();
-        if (on == null) e.remove(LutOn.KEY); else e.putString(LutOn.KEY, on);
+        if (on == null) e.remove(LutOn.KEY); else e.putString(LutOn.KEY, LutOn.kept(bootId(), on));
         e.commit();
     }
 
+    /** what was confirmed since the camera last started; null for nothing */
+    private String lutConfirmed() { return LutOn.confirmed(lutOn().getString(LutOn.KEY, null), bootId()); }
     private SharedPreferences lutOn() { return getSharedPreferences(LutOn.PREFS, MODE_PRIVATE); }
     private String lutKnown;                                    // what was known before the write now running
 
@@ -1380,7 +1384,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     // ------------------------------------------------------------ colour mixer test (developer menu): LutTest decides, this runs it
     /** the kernel's id for this boot: another one at the next opening means the camera started cold (battery out) */
-    private static String bootId() {
+    static String bootId() {
         try { String s = readSmall(new File("/proc/sys/kernel/random/boot_id")); return s == null ? "" : s.trim(); } catch (Throwable t) { return ""; }
     }
 
@@ -1388,7 +1392,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private File ppOriginal() { return new File(ispDir(), "pporig.bin"); }
 
     /** on the card while the mixer test's photo mix may be in the camera: the LUT outlives the app and a power-off */
-    private File lutTestMark() { return new File(lutDir(), BootReceiver.LUT_TEST_MARK); }
+    private File lutTestMark() { return new File(lutDir(), "testmix"); }
 
     private File lutTestFile() { return new File(lutDir(), LutTest.FILE); }
 
@@ -2159,6 +2163,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             try { if (IspProfiles.resultLine(readSmall(new File(lutDir(), "log"))) != null) break; Thread.sleep(100); } catch (Throwable t) { break; }
         }
         cancelCapture();
+        self.leaving(selfApp);
         self = null; selfBusy = false;
         try { TransferMode.autoPowerOff(this, true); } catch (Throwable t) {}
     }

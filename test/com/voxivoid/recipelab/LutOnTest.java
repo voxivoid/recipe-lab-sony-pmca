@@ -84,37 +84,39 @@ class LutOnTest {
 
     @Test void whatWasConfirmedWinsOverTheCard() {
         String mix = LutOn.fingerprint(MIX);
-        assertEquals(mix, LutOn.now(mix, false, unit(LutLook.NONE), null, false), "the saved copy is from the last power-off");
-        assertEquals(mix, LutOn.now(mix, true, null, GRADE.fileText(), true), "another card");
-        assertEquals("off", LutOn.now("off", false, unit(MIX), MIX.fileText(), false));
+        assertEquals(mix, LutOn.now(mix, unit(LutLook.NONE), null), "the saved copy is from the last power-off");
+        assertEquals("off", LutOn.now("off", unit(MIX), MIX.fileText()));
+        assertNull(LutOn.now("?", unit(MIX), MIX.fileText()), "a write not confirmed");
     }
 
-    @Test void anUnsureWriteIsNotKnownUntilTheCameraSavedItsTable() {
-        assertNull(LutOn.now("?", false, unit(MIX), MIX.fileText(), false));
-        assertEquals(LutOn.fingerprint(MIX), LutOn.now("?", true, unit(MIX), MIX.fileText(), false));
-        assertNull(LutOn.now("?", true, null, MIX.fileText(), false), "and could not be read");
+    /** an A6000 whose battery came out while it was on: older preferences, settings and table, and the new look on the card */
+    @Test void aConfirmationIsOnlyForItsOwnBoot() {
+        String kept = LutOn.kept("boot-1", "off");
+        assertEquals("off", LutOn.confirmed(kept, "boot-1"));
+        assertNull(LutOn.confirmed(kept, "boot-2"));
+        assertNull(LutOn.confirmed(kept, "boot"));
+        assertNull(LutOn.confirmed(LutOn.kept("", "off"), ""), "a boot that cannot be told");
+        assertNull(LutOn.confirmed(null, "boot-1"));
+        assertEquals("off", LutOn.now(null, unit(LutLook.NONE), MIX.fileText()));
     }
 
     @Test void theSavedTableIsComparedWithTheCardsLook() {
-        for (LutLook l : new LutLook[] { MIX, GRADE, CUBE }) assertEquals(LutOn.fingerprint(l), LutOn.now(null, false, unit(l), l.fileText(), false));
-        assertEquals("off", LutOn.now(null, false, unit(LutLook.NONE), null, false));
-        assertEquals("off", LutOn.now(null, false, unit(LutLook.NONE), LutLook.NONE.fileText(), false));
-        assertEquals("off", LutOn.now(null, false, unit(LutLook.NONE), MIX.fileText(), false), "a card from a camera with a look, in one without");
-        assertNull(LutOn.now(null, false, unit(MIX), GRADE.fileText(), false), "another card's look");
-        assertNull(LutOn.now(null, false, unit(MIX), null, false), "a new card");
-        assertNull(LutOn.now(null, false, new byte[1280], null, false), "a body with its own table");
-        assertNull(LutOn.now(null, false, new byte[10], null, false));
-        assertNull(LutOn.now(null, false, unit(MIX), "format: 2\n" + MIX.lines(), false), "a newer app's file");
+        for (LutLook l : new LutLook[] { MIX, GRADE, CUBE }) assertEquals(LutOn.fingerprint(l), LutOn.now(null, unit(l), l.fileText()));
+        assertEquals("off", LutOn.now(null, unit(LutLook.NONE), null));
+        assertEquals("off", LutOn.now(null, unit(LutLook.NONE), LutLook.NONE.fileText()));
+        assertEquals("off", LutOn.now(null, unit(LutLook.NONE), MIX.fileText()), "a card from a camera with a look, in one without");
+        assertNull(LutOn.now(null, unit(MIX), GRADE.fileText()), "another card's look");
+        assertNull(LutOn.now(null, unit(MIX), null), "a new card");
+        assertNull(LutOn.now(null, new byte[1280], null), "a body with its own table");
+        assertNull(LutOn.now(null, new byte[10], null));
+        assertNull(LutOn.now(null, unit(MIX), "format: 2\n" + MIX.lines()), "a newer app's file");
         // a cube at strength 0 changes nothing in the table, yet it is that recipe's look
         LutLook none = new LutLook(null, null, CUBE.cube, 0);
-        assertEquals(LutOn.fingerprint(none), LutOn.now(null, false, unit(LutLook.NONE), none.fileText(), false));
+        assertEquals(LutOn.fingerprint(none), LutOn.now(null, unit(LutLook.NONE), none.fileText()));
     }
 
-    @Test void withNoSavedTableTheCardIsTrustedUnlessATestMayBeOn() {
-        assertEquals(LutOn.fingerprint(MIX), LutOn.now(null, false, null, MIX.fileText(), false));
-        assertEquals("off", LutOn.now(null, true, null, LutLook.NONE.fileText(), false));
-        assertNull(LutOn.now(null, false, null, MIX.fileText(), true));
-        assertNull(LutOn.now(null, false, null, null, false));
-        assertNull(LutOn.now(null, false, null, "format: 1\n" + LutMix.key(0) + ": 900\n", false));
+    @Test void theCardAloneIsNeverTrusted() {
+        assertNull(LutOn.now(null, null, MIX.fileText()));
+        assertNull(LutOn.now(null, null, LutLook.NONE.fileText()));
     }
 }

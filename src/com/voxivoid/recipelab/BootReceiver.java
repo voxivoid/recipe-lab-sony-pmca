@@ -3,7 +3,6 @@ package com.voxivoid.recipelab;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Environment;
 
 import java.io.File;
@@ -14,7 +13,7 @@ import java.io.FileOutputStream;
  * Applies the stored picture profile at boot, so it survives a power cycle. ScalarA's
  * {@code DAConnectionManagerService} sends its own boot-completed event to receivers that register for it, in place of
  * Android's standard {@code BOOT_COMPLETED}. The app keeps the profile as a {@code look.txt} tag on the SD card
- * ({@link #dir}): SharedPreferences live on a ramdisk and are lost at power-off.
+ * ({@link #dir}): SharedPreferences live on a ramdisk that a battery pull rolls back to an older copy.
  *
  * <p>The receiver starts {@link IspProfiles#bootCommand}: apply, then reapply every 2 s for about 2 minutes, which
  * catches the camera's ISP init rewriting gamma 30–60 s after boot. The same loop runs when the app is left
@@ -89,27 +88,27 @@ public class BootReceiver extends BroadcastReceiver {
 
     /** what photos taken from power-on get, for Recipe Lab Studio ({@link ProfileLog}) */
     private static void profile(Context c, File dir, IspProfiles.Look l) {
-        String lut = lut(c, true);
-        logBoot(dir, "lut on: " + (lut == null ? "not known" : lut));
-        ProfileLog.record(Environment.getExternalStorageDirectory(), l, lut);
+        ProfileLog.record(Environment.getExternalStorageDirectory(), l, lut(c));
     }
 
-    /** the look in the camera's 3D LUT ({@link LutOn#now}); null when it cannot be told, never throws */
-    static String lut(Context c, boolean poweredOn) {
+    /** the look in the camera's 3D LUT ({@link LutOn#now}), and a line in the log saying what told it; null when it cannot be told, never throws */
+    static String lut(Context c) {
+        String on = null, by;
         try {
             File d = new File(dir().getParentFile(), "LUT");
+            String confirmed = LutOn.confirmed(c.getSharedPreferences(LutOn.PREFS, Context.MODE_PRIVATE).getString(LutOn.KEY, null), MainActivity.bootId());
             byte[] unit = null;
-            try { unit = NativeBackup.read(LutOn.UNIT); } catch (Throwable t) {}
-            SharedPreferences on = c.getSharedPreferences(LutOn.PREFS, Context.MODE_PRIVATE);
-            String confirmed = on.getString(LutOn.KEY, null);
-            if (poweredOn && unit != null && LutOn.UNSURE.equals(confirmed)) on.edit().remove(LutOn.KEY).commit();   // the saved copy tells from here on
-            boolean test = new File(d, LUT_TEST_MARK).exists() || new File(d, LutChart.MARK).exists();
-            return LutOn.now(confirmed, poweredOn, unit, readSmall(new File(d, LutLook.FILE)), test);
-        } catch (Throwable t) { return null; }
+            by = "confirmed";
+            if (confirmed == null) {
+                by = "the saved table";
+                try { unit = NativeBackup.read(LutOn.UNIT); } catch (Throwable t) { by = "the saved table could not be read: " + t; }
+            }
+            on = LutOn.now(confirmed, unit, readSmall(new File(d, LutLook.FILE)));
+        } catch (Throwable t) { by = String.valueOf(t); }
+        try { CardLog.append(CardLog.dir(Environment.getExternalStorageDirectory()), CardLog.LOG, CardLog.line("LUT", (on == null ? "not known" : on) + "  (" + by + ")")); } catch (Throwable t) {}
+        return on;
     }
 
-    /** in the LUT folder while the mixer test's photo mix may be in the camera */
-    static final String LUT_TEST_MARK = "testmix";
 
     /** one line to boot.log in the profile dir, and to LOG.TXT on the card */
     private static void logBoot(File dir, String msg) {

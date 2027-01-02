@@ -117,7 +117,7 @@ class SelfTestTest {
         SelfTest t = start(a);
         run(t, a); assertEquals(SelfTest.OFF, t.step());
         t = reopen(a);
-        run(t, a); assertEquals(SelfTest.BATTERY, t.step());
+        run(t, a); assertEquals(SelfTest.BATTERY, t.step()); t.leaving(a);
         a.boot = "boot-2";
         if (!a.keepsLut) a.lut = LutLook.NONE;
         t = reopen(a);
@@ -128,7 +128,7 @@ class SelfTestTest {
     private static SelfTest names(Fake a) {
         SelfTest t = new SelfTest();
         assertEquals(SelfTest.WAIT, run(t, a)); t.answered(a, SelfTest.NAMES);
-        run(t, a); assertEquals(SelfTest.BATTERY, t.step());
+        run(t, a); assertEquals(SelfTest.BATTERY, t.step()); t.leaving(a);
         a.boot += "x";
         if (a.bootLog != null) a.log = a.bootLog;
         t = reopen(a);
@@ -219,6 +219,7 @@ class SelfTestTest {
         Fake a = new Fake(); int[] rows = a.cur.clone();
         SelfTest t = names(a);
         assertEquals(java.util.Collections.<String>emptyList(), fails(a));
+        assertEquals(1, a.report.stream().filter(l -> l.equals("info look all: the saved table has it at once")).count());
         String all = LutOn.fingerprint(SelfTest.look("all"));
         assertEquals(java.util.Arrays.asList(all, all, "off"), a.shotLogs);
         assertArrayEquals(rows, a.cur);
@@ -230,6 +231,28 @@ class SelfTestTest {
         names(a);
         assertEquals(2, a.customs.size(), "an owner's own recipe of that name stays");
         assertNull(a.customs.get(SelfTest.KEPT).lut);
+    }
+
+    @Test void aBatteryPulledWhileTheCameraIsOnIsDoneOnceMore() {
+        Fake a = new Fake(); SelfTest t = new SelfTest();
+        run(t, a); t.answered(a, SelfTest.NAMES); run(t, a);
+        a.boot = "boot-2"; a.lut = LutLook.NONE;
+        t = reopen(a); run(t, a);
+        assertEquals(SelfTest.BATTERY, t.step()); assertEquals(2, a.photos);
+        assertTrue(t.body().startsWith("Last time the battery"));
+        a.boot = "boot-3";
+        t = reopen(a); run(t, a);
+        assertEquals(SelfTest.DONE, t.step(), "never a third time");
+        assertEquals(java.util.Collections.<String>emptyList(), fails(a));
+    }
+
+    @Test void aSleepBeforeTheEarlyBatteryPullDoesNotHideIt() {
+        Fake a = new Fake(); SelfTest t = new SelfTest();
+        run(t, a); t.answered(a, SelfTest.NAMES); run(t, a); t.leaving(a);
+        t = reopen(a); assertTrue(t.slept); run(t, a);           // only slept; opened again, and now the battery comes out
+        a.boot = "boot-2"; a.lut = LutLook.NONE;
+        t = reopen(a); run(t, a);
+        assertTrue(t.body().startsWith("Last time the battery"), t.body());
     }
 
     @Test void theShortTestNamesWhatIsWrongWithTheLog() {

@@ -7,9 +7,9 @@ import java.util.Arrays;
  * in its own memory while LUT/look.txt is on a card that may have been swapped. An answer is {@link #OFF} (the camera's
  * own table), a look's {@link #fingerprint}, or null when it cannot be told: a photo is then not named, never misnamed.
  *
- * Two things can tell. What the helper confirmed since the camera's Android started ({@link #after}), which the app
- * keeps in preferences that are lost with the camera's RAM, as the table is. Without that, the camera's own saved copy of
- * the table ({@link #UNIT}), read with no root, compared with the look on the card ({@link #now}).
+ * Two things can tell. What the helper confirmed since the camera last started ({@link #after}), kept in the app's
+ * preferences with that start's id. Without that, the camera's own saved copy of the table ({@link #UNIT}), read with no
+ * root, compared with the look on the card ({@link #now}).
  *
  * Camera-free (tools/test.sh): no android.* import may appear here.
  */
@@ -51,16 +51,23 @@ final class LutOn {
         return line != null && line.startsWith("LUT REFUSE") ? before : UNSURE;   // refused before anything was written
     }
 
+    /** a confirmed value as the preferences keep it: with the boot it was confirmed in */
+    static String kept(String boot, String on) { return boot + " " + on; }
+
+    /** the kept value, null when it is from another boot: a battery pull brings older preferences back, and an older table */
+    static String confirmed(String kept, String boot) {
+        return kept == null || boot.length() == 0 || !kept.startsWith(boot + " ") ? null : kept.substring(boot.length() + 1);
+    }
+
     /**
-     * What the camera holds now. {@code confirmed}: the kept value, null for none since the start. {@code poweredOn}: the
-     * camera was just turned on, so its saved copy is newer than an unsure write. {@code unit}: that copy, null when it
-     * could not be read. {@code file}: LUT/look.txt, null for none. {@code testTable}: a test's mark is on the card.
+     * What the camera holds now. {@code confirmed}: what was in this boot, null for nothing. {@code unit}: the camera's saved
+     * copy, null when it could not be read. {@code file}: LUT/look.txt, null for none; never trusted alone, as it outlives
+     * a battery pull that took the look from the camera.
      */
-    static String now(String confirmed, boolean poweredOn, byte[] unit, String file, boolean testTable) {
-        if (confirmed != null && !confirmed.equals(UNSURE)) return confirmed;
-        if (confirmed != null && (!poweredOn || unit == null)) return null;
+    static String now(String confirmed, byte[] unit, String file) {
+        if (confirmed != null) return confirmed.equals(UNSURE) ? null : confirmed;
+        if (unit == null) return null;
         LutLook l = LutLook.fromFile(file);
-        if (unit == null) return l == null || testTable ? null : fingerprint(l);   // the card's word is all there is
         if (l != null && holds(unit, l)) return fingerprint(l);
         return holds(unit, LutLook.NONE) ? OFF : null;           // another card's look, a test's, or a body with its own table
     }
