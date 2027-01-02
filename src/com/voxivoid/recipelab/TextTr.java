@@ -223,7 +223,7 @@ final class TextTr {
         { "dev_lut_test", "Renk karıştırıcı testi" },
         { "dev_lut_test_detail", "Bu kameranın renk karıştırıcıyı nasıl aldığını bulur — birkaç soru" },
         { "lut_test_title", "Renk karıştırıcı testi" },
-        { "lut_test_intro", "Kamerayı mavi bir nesneye doğrultun ve orada tutun. Uygulama canlı önizlemedeki maviyi birkaç kez değiştirir ve ne gördüğünüzü sorar. Yaklaşık iki dakika sürer; MENU istediğiniz an durdurur." },
+        { "lut_test_intro", "Kamerayı mavi bir nesneye doğrultun ve orada tutun. Uygulama canlı önizlemeyi birkaç kez değiştirir, en fazla üç fotoğraf çeker ve ne gördüğünüzü sorar. Yaklaşık üç dakika sürer; MENU istediğiniz an durdurur." },
         { "lut_test_ask_changed", "Deneme %1$d: Canlı önizlemedeki mavi az önce belirgin şekilde soldu mu? (Mavi kalır.)" },
         { "lut_test_ask_back", "Mavi, baştaki haline döndü mü?" },
         { "lut_test_ask_profile", "Canlı önizleme az önce düşük kontrastlı, düz ve soluk bir hale geldi mi? Yanıtından sonra uygulama bir fotoğraf çeker." },

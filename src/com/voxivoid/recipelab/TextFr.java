@@ -223,7 +223,7 @@ final class TextFr {
         { "dev_lut_test", "Test du mélangeur de couleurs" },
         { "dev_lut_test_detail", "Trouve comment cet appareil accepte le mélangeur — quelques questions" },
         { "lut_test_title", "Test du mélangeur de couleurs" },
-        { "lut_test_intro", "Visez un objet bleu et ne bougez plus. L'appli modifie plusieurs fois le bleu de l'aperçu en direct et demande ce que vous voyez. Environ deux minutes ; MENU arrête à tout moment." },
+        { "lut_test_intro", "Visez un objet bleu et ne bougez plus. L'appli modifie plusieurs fois l'aperçu en direct, prend jusqu'à trois photos et demande ce que vous voyez. Environ trois minutes ; MENU arrête à tout moment." },
         { "lut_test_ask_changed", "Essai %1$d : le bleu de l'aperçu en direct vient-il de devenir nettement moins vif ? (Il reste bleu.)" },
         { "lut_test_ask_back", "Le bleu est-il redevenu comme au début ?" },
         { "lut_test_ask_profile", "L'aperçu en direct vient-il de devenir plat et pâle, avec peu de contraste ? Après votre réponse, l'app prend une photo." },

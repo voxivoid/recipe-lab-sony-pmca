@@ -7,7 +7,7 @@ Which tool (hold MENU, Developer tools, or the app menu for the report):
 
 | The body | Run | It gives |
 |---|---|---|
-| no mixer yet, or a picture profile waiting for a report | **Colour mixer test**, about 2 minutes, one battery pull | the 3D LUT's trigger and whether the look stays; `RECIPLAB/REPORT.TXT` |
+| mixer or picture profile not confirmed | **Colour mixer test**, about 3 minutes, one battery pull | both in one report: the profile in live view and in a photo, the 3D LUT's trigger, whether the mix stays; `RECIPLAB/REPORT.TXT` and the 2 or 3 photos it took |
 | anything went wrong | **Save a bug report** | model, firmware, what the image processor holds; `RECIPLAB/REPORT.TXT` |
 | mixer on, not confirmed | **Self test, Photo names**, about 3 minutes, one battery pull | whether the look is stored, kept and logged; `RECIPLAB/SELFTEST.TXT` |
 | mixer on, colours to be judged | **Self test, Everything**, 8 photos of the chart, two power cycles | the same, every tab walked, and the colours ([below](#everything)) |

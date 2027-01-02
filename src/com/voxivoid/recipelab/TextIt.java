@@ -223,7 +223,7 @@ final class TextIt {
         { "dev_lut_test", "Test mixer colore" },
         { "dev_lut_test_detail", "Scopre come questa fotocamera accetta il mixer colore — poche domande" },
         { "lut_test_title", "Test mixer colore" },
-        { "lut_test_intro", "Inquadra qualcosa di blu e resta fermo lì. L'app cambia alcune volte il blu nell'anteprima live e chiede cosa vedi. Circa due minuti; MENU ferma in qualsiasi momento." },
+        { "lut_test_intro", "Inquadra qualcosa di blu e resta fermo lì. L'app cambia alcune volte l'anteprima live, scatta fino a tre foto e chiede cosa vedi. Circa tre minuti; MENU ferma in qualsiasi momento." },
         { "lut_test_ask_changed", "Prova %1$d: il blu nell'anteprima live è appena diventato chiaramente meno vivido? (Resta blu.)" },
         { "lut_test_ask_back", "Il blu è tornato com'era all'inizio?" },
         { "lut_test_ask_profile", "L'anteprima live è appena diventata piatta e pallida, con poco contrasto? Dopo la risposta l'app scatta una foto." },

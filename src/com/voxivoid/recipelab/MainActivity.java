@@ -595,6 +595,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try { if (camera != null) { load(); editFromCur(); applyPreview(); } } catch (Throwable t) {}
         try {                                                    // the stored profile, not one being tried
             editFromCur();
+            leaveLutTestProfile();
             lutRestore();                                        // the stored mix, not one browsed to; before the profile loop takes the shell
             handler.removeCallbacks(ispApplySoon); handler.removeCallbacks(ispPoll);
             if (probeCmd != null) { handler.removeCallbacks(probePoll); probeCmd = null; writeReport(); }   // a report asked for is not lost
@@ -1403,6 +1404,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void startLutTest() {
         if (lutTest != null) { lutTestStep(); return; }
         if (!previewOk) { showToast(Lang.t("lut_test_no_preview"), 5000); return; }
+        // found out now, not after three minutes: no LUT in AdobeRGB, and Sony's own profile would hide the test's
+        if (LutTest.adobeRgb("LUT REFUSE owner", colorSpace()) && !IspBodies.liveViewApart(ispModel, ispFw)) { showToast(Lang.t("lut_adobergb"), 8000); return; }
+        if (Params.asksPictureProfileOff(cur)) { openPrompt(P_PP, Params.PP_DEFAULT); return; }
         lutTest = new LutTest(); lutTestReported = false;
         lutTest.profile = IspBodies.testsProfile(ispModel, ispFw);   // one sitting, one report for both
         lutTest.photoMixer = IspBodies.liveViewApart(ispModel, ispFw);
@@ -1428,6 +1432,22 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (lutTest.kept()) log(CardLog.LUTTEST, lutTest.opened(bootId()));
         if (!lutTestBusy) lutTestStep();
+    }
+
+    /**
+     * The app is left with the test's profile on: the camera's own picture goes back now, or every photo until the next
+     * opening would be S-Log3. That opening makes sure of it once more ({@link #resumeLutTest}) and ends the test.
+     */
+    private void leaveLutTestProfile() {
+        if (!ppOriginal().exists() && (lutTest == null || lutTest.step != LutTest.PP_TRY)) return;   // on its way in counts too
+        handler.removeCallbacks(lutTestPoll); handler.removeCallbacks(lutTestRetry);
+        lutTest = null; lutTestBusy = false;
+        if (promptOpen && promptKind == P_LUT) closePrompt();
+        try {
+            String cmd = IspProfiles.command(getApplicationInfo().nativeLibraryDir + "/librlisp.so", "ppback", ispDir().getPath());
+            if (cmd != null) NativeShell.exec(cmd);
+            log(CardLog.LUTTEST, "left with the test's profile on: putting the camera's picture back");
+        } catch (Throwable t) { log(CardLog.FAIL, "lut test: " + t); }
     }
 
     /** shows or runs the test's current step */

@@ -223,7 +223,7 @@ final class TextVi {
         { "dev_lut_test", "Kiểm tra bộ trộn màu" },
         { "dev_lut_test_detail", "Tìm cách máy này nhận bộ trộn màu — chỉ vài câu hỏi" },
         { "lut_test_title", "Kiểm tra bộ trộn màu" },
-        { "lut_test_intro", "Hướng máy vào một vật màu xanh dương và giữ nguyên. Ứng dụng sẽ đổi màu xanh trên live view vài lần và hỏi bạn thấy gì. Khoảng hai phút; bấm MENU để dừng bất cứ lúc nào." },
+        { "lut_test_intro", "Hướng máy vào một vật màu xanh dương và giữ nguyên. Ứng dụng sẽ đổi live view vài lần, chụp tối đa ba ảnh và hỏi bạn thấy gì. Khoảng ba phút; bấm MENU để dừng bất cứ lúc nào." },
         { "lut_test_ask_changed", "Lần %1$d: màu xanh trên live view vừa nhạt đi rõ rệt không? (Vẫn là màu xanh.)" },
         { "lut_test_ask_back", "Màu xanh đã trở lại như lúc đầu chưa?" },
         { "lut_test_ask_profile", "Live view vừa trở nên phẳng và nhạt màu, tương phản thấp không? Sau khi bạn trả lời, ứng dụng chụp một ảnh." },

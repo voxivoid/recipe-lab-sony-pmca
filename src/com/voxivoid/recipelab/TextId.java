@@ -225,7 +225,7 @@ final class TextId {
         { "dev_lut_test", "Tes mixer warna" },
         { "dev_lut_test_detail", "Cari tahu cara kamera ini menerima mixer warna — beberapa pertanyaan" },
         { "lut_test_title", "Tes mixer warna" },
-        { "lut_test_intro", "Arahkan kamera ke benda berwarna biru dan tahan di sana. Aplikasi mengubah warna biru di live view beberapa kali dan menanyakan apa yang terlihat. Sekitar dua menit; MENU menghentikannya kapan saja." },
+        { "lut_test_intro", "Arahkan kamera ke benda berwarna biru dan tahan di sana. Aplikasi mengubah live view beberapa kali, mengambil hingga tiga foto, dan menanyakan apa yang terlihat. Sekitar tiga menit; MENU menghentikannya kapan saja." },
         { "lut_test_ask_changed", "Percobaan %1$d: apakah warna biru di live view baru saja jelas memudar? (Tetap biru.)" },
         { "lut_test_ask_back", "Apakah warna birunya sudah kembali seperti semula?" },
         { "lut_test_ask_profile", "Apakah live view baru saja menjadi datar dan pucat, dengan kontras lemah? Setelah Anda menjawab, aplikasi mengambil satu foto." },

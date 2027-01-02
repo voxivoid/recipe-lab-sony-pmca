@@ -223,7 +223,7 @@ final class TextNl {
         { "dev_lut_test", "Kleurmixertest" },
         { "dev_lut_test_detail", "Uitzoeken hoe deze camera de kleurmixer aanneemt — een paar vragen" },
         { "lut_test_title", "Kleurmixertest" },
-        { "lut_test_intro", "Richt de camera op iets blauws en houd hem daar. De app verandert het blauw in het live voorbeeld een paar keer en vraagt wat je ziet. Ongeveer twee minuten; MENU stopt op elk moment." },
+        { "lut_test_intro", "Richt de camera op iets blauws en houd hem daar. De app verandert het live voorbeeld een paar keer, maakt tot drie foto's en vraagt wat je ziet. Ongeveer drie minuten; MENU stopt op elk moment." },
         { "lut_test_ask_changed", "Poging %1$d: werd het blauw in het live voorbeeld net duidelijk minder fel? (Het blijft blauw.)" },
         { "lut_test_ask_back", "Is het blauw weer zoals aan het begin?" },
         { "lut_test_ask_profile", "Werd het live voorbeeld net vlak en bleek, met weinig contrast? Na je antwoord maakt de app één foto." },

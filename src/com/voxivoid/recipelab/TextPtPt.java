@@ -224,7 +224,7 @@ final class TextPtPt {
         { "dev_lut_test", "Teste do misturador de cores" },
         { "dev_lut_test_detail", "Descobre como esta câmara aceita o misturador de cores — algumas perguntas" },
         { "lut_test_title", "Teste do misturador de cores" },
-        { "lut_test_intro", "Aponta a câmara para algo azul e mantém-na aí. A app muda algumas vezes o azul na visualização em direto e pergunta o que vês. Cerca de dois minutos; MENU para a qualquer momento." },
+        { "lut_test_intro", "Aponta a câmara para algo azul e mantém-na aí. A app muda algumas vezes a visualização em direto, tira até três fotos e pergunta o que vês. Cerca de três minutos; MENU para a qualquer momento." },
         { "lut_test_ask_changed", "Tentativa %1$d: o azul na visualização em direto acabou de ficar claramente menos vivo? (Continua azul.)" },
         { "lut_test_ask_back", "O azul voltou a estar como no início?" },
         { "lut_test_ask_profile", "A visualização em direto acabou de ficar plana e pálida, com pouco contraste? Depois da tua resposta, a app tira uma foto." },

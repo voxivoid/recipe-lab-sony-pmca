@@ -70,8 +70,8 @@ final class IspBodies {
      */
     static boolean liveViewApart(String model, String fw) { return row(model, fw) != null && clean(model).startsWith("NEX-"); }
 
-    /** whether the colour mixer test also tries a picture profile: a row waiting for an owner's report, or a body with live view apart */
-    static boolean testsProfile(String model, String fw) { return status(model, fw) == UNTESTED || liveViewApart(model, fw); }
+    /** whether the colour mixer test also tries a picture profile: every body with a row, so one owner's report settles both */
+    static boolean testsProfile(String model, String fw) { return row(model, fw) != null; }
 
     private static String clean(String s) {
         if (s == null) return null;

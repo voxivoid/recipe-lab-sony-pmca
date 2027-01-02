@@ -223,7 +223,7 @@ final class TextPl {
         { "dev_lut_test", "Test miksera kolorów" },
         { "dev_lut_test_detail", "Sprawdź, jak ten aparat przyjmuje mikser kolorów — kilka pytań" },
         { "lut_test_title", "Test miksera kolorów" },
-        { "lut_test_intro", "Skieruj aparat na coś niebieskiego i tak go trzymaj. Aplikacja kilka razy zmieni niebieski w podglądzie na żywo i zapyta, co widzisz. Około dwóch minut; MENU przerywa w każdej chwili." },
+        { "lut_test_intro", "Skieruj aparat na coś niebieskiego i tak go trzymaj. Aplikacja kilka razy zmieni podgląd na żywo, zrobi do trzech zdjęć i zapyta, co widzisz. Około trzech minut; MENU przerywa w każdej chwili." },
         { "lut_test_ask_changed", "Próba %1$d: czy niebieski w podglądzie na żywo właśnie wyraźnie zbladł? (Pozostaje niebieski.)" },
         { "lut_test_ask_back", "Czy niebieski jest znowu taki jak na początku?" },
         { "lut_test_ask_profile", "Czy podgląd na żywo właśnie stał się płaski i blady, z małym kontrastem? Po odpowiedzi aplikacja zrobi jedno zdjęcie." },

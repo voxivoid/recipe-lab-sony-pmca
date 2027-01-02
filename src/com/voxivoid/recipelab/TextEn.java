@@ -250,7 +250,7 @@ final class TextEn {
         { "dev_lut_test", "Colour mixer test" },
         { "dev_lut_test_detail", "Find how this camera takes the colour mixer — a few questions" },
         { "lut_test_title", "Colour mixer test" },
-        { "lut_test_intro", "Point the camera at something blue and keep it there. The app changes the blue in live view a few times and asks what you see. About two minutes; MENU stops it at any time." },
+        { "lut_test_intro", "Point the camera at something blue and keep it there. The app changes live view a few times, takes up to three photos and asks what you see. About three minutes; MENU stops it at any time." },
         { "lut_test_ask_changed", "Try %1$d: did the blue in live view just turn clearly less vivid? (It stays blue.)" },
         { "lut_test_ask_back", "Is the blue back to how it was at the start?" },
         { "lut_test_ask_profile", "Did live view just turn flat and pale, with weak contrast? The app takes one photo after your answer." },

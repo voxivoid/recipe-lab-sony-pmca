@@ -5,7 +5,7 @@ package com.voxivoid.recipelab;
  * what live view shows. MainActivity runs the helper commands and shows the questions; what comes next is decided here.
  * No android.* import may appear in this class (tools/test.sh).
  *
- * <p>On a body whose picture profile still has something to settle ({@code IspBodies.testsProfile}) it starts with a
+ * <p>On a body that can run a picture profile ({@code IspBodies.testsProfile}) it starts with a
  * profile, so one sitting and one report settle both: any profile goes off ({@code rlisp off}), the app takes a plain
  * photo and {@code rlisp status} logs the tables the camera made it with, then S-Log3 with a wide gamut goes on ({@code rlisp pptry}), the owner
  * says whether live view turned flat and pale, the app takes a photo with it on (the owner sends it: a photo may take
@@ -26,7 +26,8 @@ package com.voxivoid.recipelab;
  *     the mixer ({@code LUT/trigger}). A no to "is the blue back?" means it was not the trigger after all (or the owner
  *     misjudged the first answer): the candidate is dropped and the next one is tried.</li>
  * <li>The mix is stored and the camera switched off, its battery out and back: a cold start. The app sees the next
- *     opening by a new kernel boot id, and asks the helper what REF0 holds ({@code lutread}: kept or not) and the owner
+ *     opening by a new kernel boot id, takes the recipe's own profile off again where the test began with one (the
+ *     power-on puts it back, and the blue is judged without it), and asks the helper what REF0 holds ({@code lutread}: kept or not) and the owner
  *     whether the blue is pale (the camera built its LUT from it, or not).</li>
  * <li>A cold start that comes back with the camera's own table (REF0 stock) is asked for once more, the mix stored again:
  *     the battery may have come out while the camera was still saving (an A6300 showed "Recovering…" and kept nothing,
@@ -36,7 +37,8 @@ package com.voxivoid.recipelab;
  * </ol>
  * The step is kept in {@code LUT/test.txt} on the card ({@link #text}, format 1), since a power cycle is part of it.
  * Its {@code retried} line joined format 1 later: a reader that passes over it starts a fresh count, absent means no. So did
- * {@code profile}, {@code photo} and {@code back}, which only the summary reads: absent means that part was not run.
+ * {@code profile}, {@code photo} and {@code back}, which only the summary reads, and {@code photos}, which the last screen
+ * asks the owner for: absent means that part was not run.
  */
 final class LutTest {
     /** the test mix: Aqua and Blue saturation at the minimum, so blue and light blue objects turn clearly less vivid (they stay blue:
@@ -57,12 +59,12 @@ final class LutTest {
             READING = 7, ASK_POWER = 8, RESTORING = 9, POWER_RESTORE = 10, DONE = 11, STOPPING = 12, ENDED = 13,
             PP_TRY = 14, ASK_PP = 15, PP_SHOOT = 16, PP_CHECK = 17, PP_BACK = 18, ASK_PP_BACK = 19,
             PP_OFF = 20, PP_PLAIN = 21, PP_PLAIN_CHECK = 22,
-            MIX_ON = 23, MIX_SHOOT = 24, MIX_CHECK = 25, MIX_BACK = 26, CARD_CHECK = 27;
+            MIX_ON = 23, MIX_SHOOT = 24, MIX_CHECK = 25, MIX_BACK = 26, CARD_CHECK = 27, PP_OFF_AGAIN = 28;
     private static final String[] NAMES = { "ask-start", "trying", "ask-changed", "resetting", "ask-back", "arming", "power",
             "reading", "ask-power", "restoring", "power-restore", "done", "stopping", "ended",
             "profile-try", "ask-profile", "profile-photo", "profile-check", "profile-back", "ask-profile-back",
             "profile-off", "plain-photo", "plain-check",
-            "mixer-on", "mixer-photo", "mixer-check", "mixer-back", "card-check" };
+            "mixer-on", "mixer-photo", "mixer-check", "mixer-back", "card-check", "profile-off-again" };
 
     /** what the app does at a step */
     static final int DO_ASK = 0, DO_RUN = 1, DO_WAIT_POWER = 2, DO_FINISH = 3, DO_SHOOT = 4;
@@ -119,7 +121,7 @@ final class LutTest {
     static IspProfiles.Look look() { return new IspProfiles.Look(IspProfiles.SLOG3, IspProfiles.SGAMUT3_CINE); }
 
     /** whether the running step is the profile's: its files are in the profile's folder, not the mixer's */
-    boolean onProfile() { return step >= PP_TRY && step <= PP_PLAIN_CHECK; }
+    boolean onProfile() { return step >= PP_TRY && step <= PP_PLAIN_CHECK || step == PP_OFF_AGAIN; }
 
     /** whether the running step works in the app's own storage instead of the mixer's folder on the card */
     boolean offCard() { return step >= MIX_ON && step <= MIX_BACK; }
@@ -136,7 +138,7 @@ final class LutTest {
     int todo() {
         switch (step) {
             case TRYING: case RESETTING: case ARMING: case READING: case RESTORING: case STOPPING:
-            case PP_TRY: case PP_CHECK: case PP_BACK: case PP_OFF: case PP_PLAIN_CHECK:
+            case PP_TRY: case PP_CHECK: case PP_BACK: case PP_OFF: case PP_PLAIN_CHECK: case PP_OFF_AGAIN:
             case MIX_ON: case MIX_CHECK: case MIX_BACK: case CARD_CHECK: return DO_RUN;
             case PP_SHOOT: case PP_PLAIN: case MIX_SHOOT: return DO_SHOOT;
             case POWER: case POWER_RESTORE: return DO_WAIT_POWER;
@@ -153,7 +155,7 @@ final class LutTest {
             case READING: case MIX_CHECK: return "lutread";
             case CARD_CHECK: return "ping";
             case PP_TRY: return "pptry";
-            case PP_OFF: return "off";
+            case PP_OFF: case PP_OFF_AGAIN: return "off";
             case PP_CHECK: case PP_PLAIN_CHECK: return "status";
             case PP_BACK: return "ppback";
             case STOPPING: return undo >= 0 ? "luttry" : "lutmix";
@@ -206,6 +208,7 @@ final class LutTest {
                 else { pp = l; step = PP_BACK; }                 // refused, or written halfway: put back whatever there is
                 break;
             case PP_OFF: step = PP_PLAIN; break;
+            case PP_OFF_AGAIN: step = READING; break;
             case PP_PLAIN_CHECK: step = PP_TRY; break;
             case PP_CHECK: step = PP_BACK; break;
             case PP_BACK: step = stopping ? ENDED : pp.equals("shown") ? ASK_PP_BACK : mixer(); break;
@@ -256,7 +259,7 @@ final class LutTest {
     String opened(String bootNow) {
         slept = boot.length() > 0 && boot.equals(bootNow);
         if (slept) return name(step) + ": same boot id, the camera only slept";
-        step = step == POWER ? READING : DONE;
+        step = step != POWER ? DONE : profile ? PP_OFF_AGAIN : READING;   // the power-on put the recipe's own profile back
         return name(step) + ": cold start";
     }
 
@@ -321,7 +324,7 @@ final class LutTest {
     String text() {
         return "format: " + FORMAT + "\nstep: " + name(step) + "\ncand: " + cand + "\nfound: " + found + "\nboot: " + boot
                 + "\nkept: " + kept + "\nshown: " + (shown ? "yes" : "no") + "\nretried: " + (retried ? "yes" : "no") + "\n"
-                + (pp.length() > 0 ? "profile: " + pp + "\nphoto: " + (photo ? "yes" : "no") + "\nback: " + (ppBack ? "yes" : "no") + "\n" : "");
+                + (pp.length() > 0 ? "profile: " + pp + "\nphoto: " + (photo ? "yes" : "no") + "\nback: " + (ppBack ? "yes" : "no") + "\nphotos: " + photos + "\n" : "");
     }
 
     /** a test.txt's format, 1 when it has none (the first) */
@@ -345,6 +348,8 @@ final class LutTest {
         t.shown = "yes".equals(field(text, "shown"));
         t.retried = "yes".equals(field(text, "retried"));
         t.pp = orEmpty(field(text, "profile"));
+        t.profile = t.pp.length() > 0;                           // the recipe's own stays off until the end
+        try { t.photos = Integer.parseInt(field(text, "photos")); } catch (RuntimeException e) {}   // a file from before the line: none
         t.photo = "yes".equals(field(text, "photo"));
         t.ppBack = "yes".equals(field(text, "back"));
         return t;

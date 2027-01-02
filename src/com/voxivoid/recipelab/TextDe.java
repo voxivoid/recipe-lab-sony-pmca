@@ -223,7 +223,7 @@ final class TextDe {
         { "dev_lut_test", "Farbmischer-Test" },
         { "dev_lut_test_detail", "Herausfinden, wie diese Kamera den Farbmischer annimmt – ein paar Fragen" },
         { "lut_test_title", "Farbmischer-Test" },
-        { "lut_test_intro", "Richte die Kamera auf etwas Blaues und halte sie dort. Die App ändert das Blau in der Live-Vorschau ein paar Mal und fragt, was du siehst. Etwa zwei Minuten; MENU stoppt jederzeit." },
+        { "lut_test_intro", "Richte die Kamera auf etwas Blaues und halte sie dort. Die App ändert die Live-Vorschau ein paar Mal, macht bis zu drei Fotos und fragt, was du siehst. Etwa drei Minuten; MENU stoppt jederzeit." },
         { "lut_test_ask_changed", "Versuch %1$d: Ist das Blau in der Live-Vorschau gerade deutlich blasser geworden? (Es bleibt blau.)" },
         { "lut_test_ask_back", "Ist das Blau wieder so wie am Anfang?" },
         { "lut_test_ask_profile", "Ist die Live-Vorschau gerade flau und blass geworden, mit wenig Kontrast? Nach deiner Antwort macht die App ein Foto." },

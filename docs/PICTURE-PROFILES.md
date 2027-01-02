@@ -247,10 +247,10 @@ matrix `0xF401550C` (9 words). The two setters are the same instructions in all 
   a camera, so the boot loop writes `1` to `regtry` before its first read and `0` after it. A `1` found there stops the loop
   for good (`REFUSE regs`) until the app applies a profile again.
 - **Only the 5R's row is on.** On the 5T and 6 (`enabled` 0) there is no boot loop, and a recipe's profile is refused as
-  untested. On all three the developer menu's Colour mixer test applies one through `pptry` (keeps the camera's tables in
+  untested. On every body with a row the developer menu's Colour mixer test applies one through `pptry` (keeps the camera's tables in
   `pporig.bin` and `pplive.bin`, then `apply`) and `ppback` (writes them back and frees the setters, so the picture returns
-  at once). If the app is closed with the test's profile on, the next opening puts the picture back; a battery pull does too.
-- The test takes three photos: a plain one with any profile off (then `plain-check` logs the tables it was made with), and one
+  at once). If the app is left with the test's profile on, `ppback` runs as it closes and once more at the next opening, which ends the test; a battery pull does too.
+- On a NEX the test takes three photos, elsewhere the first two: a plain one with any profile off (then `plain-check` logs the tables it was made with), and one
   with the profile on, which together settle the colours; the third is the colour mixer's
   ([A6000_3D_LUT.md](A6000_3D_LUT.md#the-lut-test-developer-menu)).
 - Reading the report: `profile-try` has `MMU tables`, the camera's own tables, then `RESULT OK` when the registers took ours.

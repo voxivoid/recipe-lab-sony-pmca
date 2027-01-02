@@ -283,6 +283,31 @@ class LutTestTest {
         assertTrue(t.summary().startsWith("profile shown  ·  photo taken  ·  picture back yes  ·  trigger none"), t.summary());
     }
 
+    @Test void thePhotosAreAskedForAfterTheColdStart() {
+        LutTest t = profileTest();
+        t.result("OK"); t.answer(YES); t.shot(true); t.result("STATUS on"); t.result("OFF"); t.answer(YES);
+        t.result("LUT TRIGGERED"); t.answer(YES); t.result("LUT TRIGGERED"); t.answer(YES); t.result("OK");
+        assertEquals(LutTest.POWER, t.step);
+        t.boot = "aaaa";
+        LutTest back = LutTest.parse(t.text());
+        assertTrue(back.profile, "the recipe's own profile stays off");
+        assertEquals(2, back.photos);
+        back.opened("bbbb");
+        assertEquals("off", back.op(), "the power-on put the recipe's own profile back");
+        assertTrue(back.onProfile()); assertEquals(LutTest.DO_RUN, back.todo());
+        back.result("OFF");
+        assertEquals("lutread", back.op()); assertFalse(back.onProfile());
+        back.result("LUT READ mix"); back.answer(YES); back.result("OK");
+        assertEquals(LutTest.DONE, back.step);
+        assertTrue(back.body("R").endsWith(Lang.t("lut_test_photo", 2)), back.body("R"));
+        assertTrue(back.summary().startsWith("profile shown  ·  photo taken  ·  picture back yes  ·  trigger 0"), back.summary());
+
+        LutTest old = LutTest.parse(t.text().replace("photos: 2\n", ""));   // written before the line joined format 1
+        assertNotNull(old);
+        assertEquals(0, old.photos);
+        assertFalse(LutTest.parse(waiting(0).text()).profile);
+    }
+
     @Test void aProfileNotSeenIsStillPhotographedAndUndone() {
         LutTest t = profileTest();
         t.result("OK"); t.answer(NO);

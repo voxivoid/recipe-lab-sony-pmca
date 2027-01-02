@@ -223,7 +223,7 @@ final class TextMs {
         { "dev_lut_test", "Ujian pengadun warna" },
         { "dev_lut_test_detail", "Cari cara kamera ini menerima pengadun warna — beberapa soalan" },
         { "lut_test_title", "Ujian pengadun warna" },
-        { "lut_test_intro", "Halakan kamera ke sesuatu yang berwarna biru dan kekalkan di situ. Aplikasi menukar warna biru dalam pratonton langsung beberapa kali dan bertanya apa yang anda lihat. Kira-kira dua minit; MENU menghentikannya pada bila-bila masa." },
+        { "lut_test_intro", "Halakan kamera ke sesuatu yang berwarna biru dan kekalkan di situ. Aplikasi menukar pratonton langsung beberapa kali, mengambil hingga tiga foto dan bertanya apa yang anda lihat. Kira-kira tiga minit; MENU menghentikannya pada bila-bila masa." },
         { "lut_test_ask_changed", "Cubaan %1$d: adakah warna biru dalam pratonton langsung baru sahaja pudar dengan jelas? (Ia kekal biru.)" },
         { "lut_test_ask_back", "Adakah warna biru sudah kembali seperti pada mulanya?" },
         { "lut_test_ask_profile", "Adakah pratonton langsung baru sahaja menjadi rata dan pucat, dengan kontras lemah? Selepas jawapan anda, aplikasi mengambil satu foto." },
