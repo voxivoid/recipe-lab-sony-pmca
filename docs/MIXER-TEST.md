@@ -13,7 +13,7 @@ Which tool (hold MENU, Developer tools, or the app menu for the report):
 | mixer on, colours to be judged | **Self test, Everything**, 8 photos of the chart, two power cycles | the same, every tab walked, and the colours ([below](#everything)) |
 | colours off everywhere | **Colour chart shots** | the body's own [colour model](A6000_3D_LUT.md#the-colour-model); `RECIPLAB/CHART.TXT` |
 
-Proved so far: the A6000 3.21 passed both self tests (2027-01-02). The A6300, A6500 and A7 II passed the Colour mixer test only.
+Proved so far: the A6000 3.21 passed both self tests and the Colour mixer test with its picture profile part (2027-01-02). The A6300, A6500 and A7 II passed the Colour mixer test only.
 
 MENU stops a self test. Leaving the app or a crash in the middle: open Recipe Lab again, it puts your settings back. On a body
 without the mixer the looks' checks fail with the helper's reason, and the rest is still tested.
