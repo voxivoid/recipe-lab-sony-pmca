@@ -59,7 +59,12 @@ class SelfTestTest {
         public void lutAgain() { again++; }
         public void read(LutLook look) { answered = lut.neutral() ? "LUT READ stock" : lut.equals(look) ? "LUT READ mix" : "LUT READ other"; }
         public String readAnswer() { return answered; }
-        public void shoot(String what) { photos++; }
+        String log = "", bootLog, table;                         // what PROFILES.TXT says; what power-on writes into it; why the saved table is not read
+        boolean logs = true;
+        List<String> shotLogs = new ArrayList<String>();
+        public String logged(boolean now) { if (now && logs) log = LutOn.fingerprint(lut); return log; }
+        public String saved(LutLook look) { return table != null ? table : lut.equals(look) ? null : "another"; }
+        public void shoot(String what) { photos++; shotLogs.add(log); }
         public String photo() { return camera ? "DCIM/100MSDCF/DSC0000" + photos + ".JPG" : null; }
         public String bootId() { return boot; }
         public void report(String l) { report.add(l); }
@@ -101,7 +106,7 @@ class SelfTestTest {
     private static SelfTest start(Fake a) {
         SelfTest t = new SelfTest();
         assertEquals(SelfTest.WAIT, run(t, a));
-        t.answered(a);
+        t.answered(a, SelfTest.EVERYTHING);
         return t;
     }
     /** the app opened again: everything in memory is gone but what the state file says */
@@ -115,6 +120,17 @@ class SelfTestTest {
         run(t, a); assertEquals(SelfTest.BATTERY, t.step());
         a.boot = "boot-2";
         if (!a.keepsLut) a.lut = LutLook.NONE;
+        t = reopen(a);
+        run(t, a); assertEquals(SelfTest.DONE, t.step());
+        return t;
+    }
+    /** the short test, its battery pull included */
+    private static SelfTest names(Fake a) {
+        SelfTest t = new SelfTest();
+        assertEquals(SelfTest.WAIT, run(t, a)); t.answered(a, SelfTest.NAMES);
+        run(t, a); assertEquals(SelfTest.BATTERY, t.step());
+        a.boot += "x";
+        if (a.bootLog != null) a.log = a.bootLog;
         t = reopen(a);
         run(t, a); assertEquals(SelfTest.DONE, t.step());
         return t;
@@ -190,13 +206,39 @@ class SelfTestTest {
             Fake a = new Fake(); int[] rows = a.cur.clone(); Map<String, String> memory = a.memory();
             SelfTest t = start(a);
             for (int i = 0; i < ticks && t.tick(a) >= 0; i++) { }
-            if (t.waits()) t.answered(a); else if (crash) t = reopen(a); else t.stop(a);
+            if (t.waits()) t.answered(a, SelfTest.EVERYTHING); else if (crash) t = reopen(a); else t.stop(a);
             run(t, a);
             assertEquals(SelfTest.DONE, t.step());
             assertArrayEquals(rows, a.cur, "after " + ticks); assertEquals(memory, a.memory); assertTrue(a.customs.isEmpty());
             assertTrue(t.body().startsWith("Stopped"), t.body());
-            t.answered(a); assertEquals(SelfTest.OVER, t.tick(a));
+            t.answered(a, SelfTest.EVERYTHING); assertEquals(SelfTest.OVER, t.tick(a));
         }
+    }
+
+    @Test void theShortTestTakesThreePhotosAndChecksTheLogBeforeEach() {
+        Fake a = new Fake(); int[] rows = a.cur.clone();
+        SelfTest t = names(a);
+        assertEquals(java.util.Collections.<String>emptyList(), fails(a));
+        String all = LutOn.fingerprint(SelfTest.look("all"));
+        assertEquals(java.util.Arrays.asList(all, all, "off"), a.shotLogs);
+        assertArrayEquals(rows, a.cur);
+        assertEquals(SelfTest.look("all"), a.customs.get(SelfTest.KEPT).lut, "left for Studio");
+        assertTrue(t.body().contains(SelfTest.KEPT));
+        names(a);
+        assertEquals(1, a.customs.size(), "a second run keeps one recipe");
+        a.customs.put(SelfTest.KEPT, CustomRecipes.recipe(SelfTest.KEPT, rows, null));
+        names(a);
+        assertEquals(2, a.customs.size(), "an owner's own recipe of that name stays");
+        assertNull(a.customs.get(SelfTest.KEPT).lut);
+    }
+
+    @Test void theShortTestNamesWhatIsWrongWithTheLog() {
+        Fake a = new Fake(); a.bootLog = ""; names(a);
+        assertEquals(java.util.Arrays.asList("FAIL after-battery in the log at power-on: PROFILES.TXT says nothing, not " + LutOn.fingerprint(SelfTest.look("all"))), fails(a));
+        a = new Fake(); a.table = "could not be read: x"; names(a);
+        assertEquals(java.util.Arrays.asList("FAIL after-battery in the camera's saved table: could not be read: x"), fails(a));
+        a = new Fake(); a.logs = false; names(a);
+        assertEquals(4, fails(a).size(), fails(a).toString());
     }
 
     @Test void aSleepIsNotTheBatteryOut() {

@@ -15,7 +15,7 @@ the camera by itself, the phone by itself with this computer as its camera, then
 4. Mode M, fixed ISO, single shooting, no self-timer, Picture Profile off. 1/30 s or slower, so the screen's refresh does not
    band. Expose so the white squares are just not clipped. Battery charged, a card with space for 8 photos.
 
-**Run**: hold MENU, Developer tools, Self test, Start. Keep off the keys. MENU stops it.
+**Run**: hold MENU, Developer tools, Self test, Everything. Keep off the keys. MENU stops it.
 
 1. It walks the tabs, discards, saves a recipe, stores five looks and takes five photos.
 2. It asks: camera off, 10 seconds, on, open Recipe Lab. It takes a photo by itself.
@@ -23,6 +23,11 @@ the camera by itself, the phone by itself with this computer as its camera, then
 4. It takes two more photos, with a reset between them, puts your settings back and says how many checks passed.
 
 Leaving the app or a crash in the middle: open Recipe Lab again, it puts your settings back.
+
+**The short one**, about 3 minutes, any subject with colour: pick **Photo names** instead. Three photos and one battery pull; it
+checks that `PROFILES.TXT` says the right 3D LUT look before each (what Studio names a photo by), at power-on too, and that
+the app can read the camera's saved table. It leaves the recipe "Photo test" on the card: sync it, import the three photos,
+and Studio names the first two "Photo test" and not the third. Then delete the recipe.
 
 **Judge**: card in the computer (or USB, Mass Storage), then `python3 tools/selftest-check.py <card>`. It needs Pillow. If anything
 failed, keep `RECIPLAB/SELFTEST.TXT`, `RECIPLAB/LOGS/LOG.TXT` and the photos.

@@ -65,6 +65,10 @@ final class SelfTest {
         /** asks the helper what the 3D LUT holds against {@code look}; its answer, null while it runs */
         void read(LutLook look);
         String readAnswer();
+        /** the look PROFILES.TXT last says the 3D LUT holds ({@link LutOn}), "" for none; {@code now}: brought up to date first */
+        String logged(boolean now);
+        /** whether the camera's saved table is the one with {@code look}; null when it is, else what was read */
+        String saved(LutLook look);
         /** the shutter; then the new JPEG's path from the card's root, null while there is none yet, "" when none came */
         void shoot(String what);
         String photo();
@@ -86,11 +90,16 @@ final class SelfTest {
     // ------------------------------------------------------------ the steps
     /** a tab to walk is "tab <tab> <group>", a look "look <name>" */
     static final String START = "start", DISCARD = "discard", SAVE_NEW = "save-new", FILE_LUT = "file-lut", OFF = "power-off", AFTER_OFF = "after-off",
-            BATTERY = "battery", AFTER_BATTERY = "after-battery", RESET = "reset", RESTORE = "restore", DONE = "done";
+            BATTERY = "battery", AFTER_BATTERY = "after-battery", RESET = "reset", KEEP = "keep-recipe", RESTORE = "restore", DONE = "done";
 
-    static List<String> steps() {
+    /** {@code names}: only what tells whether Studio can name a photo by its look */
+    static List<String> steps(boolean names) {
         List<String> s = new ArrayList<String>();
         s.add(START);
+        if (names) {
+            s.add(KEEP); s.add("look all"); s.add(BATTERY); s.add(AFTER_BATTERY); s.add("look plain-again"); s.add(RESTORE); s.add(DONE);
+            return s;
+        }
         for (int t = 0; t < EditPage.TABS; t++) {
             int groups = t == EditPage.MIXER ? LutMix.BANDS : t == EditPage.GRADING ? EditPage.GROUP_BLEND + 1 : 1;
             for (int g = 0; g < groups; g++) s.add("tab " + t + " " + g);
@@ -145,7 +154,10 @@ final class SelfTest {
     static LutLook look(String name) { return Params.lut(rows(name), cube(name)); }
 
     // ------------------------------------------------------------ the state
-    private final List<String> steps = steps();
+    private boolean names;
+    private List<String> steps = steps(false);
+    /** the recipe the short test leaves on the card, with the look of its photos, for Studio to name them by */
+    static final String KEPT = "Photo test";
     private int at;
     private int phase, tries, polls;
     int passed, failed;
@@ -171,7 +183,7 @@ final class SelfTest {
 
     /** the state file */
     String text() {
-        StringBuilder s = new StringBuilder("format: " + FORMAT + "\nstep: " + step() + "\nboot: " + boot + "\npassed: " + passed + "\nfailed: " + failed + "\nstopped: " + stopped
+        StringBuilder s = new StringBuilder("format: " + FORMAT + "\ntest: " + (names ? "names" : "all") + "\nstep: " + step() + "\nboot: " + boot + "\npassed: " + passed + "\nfailed: " + failed + "\nstopped: " + stopped
                 + "\nmade: " + made + "\nrows: " + Params.rowsText(ownRows) + "\ncube: " + (ownCube == null ? "" : ownCube.text()) + "\n");
         for (Map.Entry<String, String> e : ownMemory.entrySet()) s.append("memory-").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
         return s.toString();
@@ -188,6 +200,7 @@ final class SelfTest {
         if (text == null || format(text) != FORMAT) return null;
         Map<String, String> kv = fields(text);
         SelfTest t = new SelfTest();
+        t.names = "names".equals(kv.get("test")); t.steps = steps(t.names);
         t.at = t.steps.indexOf(kv.get("step"));
         t.ownRows = Params.rowsFrom(kv.get("rows"));
         if (t.at < 0 || t.ownRows == null) return null;
@@ -238,9 +251,10 @@ final class SelfTest {
         go(RESTORE); a.save(text());
     }
 
-    /** the answer to the question on screen, always its first option */
-    void answered(App a) {
+    /** the answer to the question on screen: at the start, which test; else its only option */
+    void answered(App a, int option) {
         if (step().equals(START)) {
+            names = option == NAMES; steps = steps(names);
             ownRows = a.stored().clone(); ownCube = a.storedCube(); ownMemory = new LinkedHashMap<String, String>(a.memory());
             if (!a.save(text())) { a.report("FAIL start: the card took no state file"); at = -1; return; }   // no way back, no test
             next(a);
@@ -266,17 +280,20 @@ final class SelfTest {
     // ------------------------------------------------------------ on screen (English only: temporary)
     static String title() { return "Self test"; }
     static String startBody() {
-        return "Colour chart filling the frame, tripod, mode M, fixed ISO, single shooting, manual focus. It presses keys, stores test looks, "
-                + "takes 8 photos and asks for two power cycles. Your settings go back at the end. MENU stops it.";
+        return "Photo names: 3 photos of anything colourful, one battery pull, about 3 minutes.\n"
+                + "Everything: colour chart filling the frame, tripod, mode M, fixed ISO, 8 photos, two power cycles.\n"
+                + "Single shooting, manual focus. Your settings go back at the end. MENU stops it.";
     }
     String body() {
         if (step().equals(START)) return startBody();
         if (step().equals(OFF)) return "Turn the camera off, wait 10 seconds, turn it on and open Recipe Lab. Don't move the camera.";
         if (step().equals(BATTERY)) return (slept ? "It only slept: the battery has to come out. " : "")
-                + "Turn the camera off, take the battery out for 10 seconds, put it back, frame the chart as before and open Recipe Lab.";
-        return (stopped ? "Stopped. " : "Finished. ") + passed + " passed, " + failed + " failed. Your settings are back. See RECIPLAB/" + FILE;
+                + "Turn the camera off, take the battery out for 10 seconds, put it back, turn it on, wait 20 seconds" + (names ? "" : ", frame the chart as before") + " and open Recipe Lab.";
+        return (stopped ? "Stopped. " : "Finished. ") + passed + " passed, " + failed + " failed. Your settings are back. See RECIPLAB/" + FILE
+                + (names && !stopped ? ". The recipe " + KEPT + " stays, for Studio to name the photos by: delete it later." : "");
     }
-    String[] options() { return step().equals(START) ? new String[] { "Start", "Cancel" } : waits() ? new String[] { "Stop the test" } : new String[] { "OK" }; }
+    static final int NAMES = 0, EVERYTHING = 1;
+    String[] options() { return step().equals(START) ? new String[] { "Photo names", "Everything", "Cancel" } : waits() ? new String[] { "Stop the test" } : new String[] { "OK" }; }
     String progress() { return "Self test " + number() + " / " + count() + "  ·  " + step() + "   —   MENU stops"; }
 
     // ------------------------------------------------------------ the work
@@ -296,6 +313,7 @@ final class SelfTest {
         if (s.startsWith("tab ")) { String[] p = s.split(" "); return ui(a, walk(a, Integer.parseInt(p[1]), Integer.parseInt(p[2]))); }
         if (s.equals(DISCARD)) return ui(a, discard(a));
         if (s.equals(SAVE_NEW)) return ui(a, saveNew(a));
+        if (s.equals(KEEP)) return ui(a, keepRecipe(a));
         if (s.equals(FILE_LUT)) return ui(a, fileLut(a));
         if (s.startsWith("look ")) return look(a, s.substring(5), true);
         if (s.equals(AFTER_OFF) || s.equals(AFTER_BATTERY)) return look(a, "all", false);
@@ -419,6 +437,23 @@ final class SelfTest {
         return deleteMade(a);
     }
 
+    private static String keepRecipe(App a) {
+        String name = KEPT;
+        for (int i = 2; a.custom(name) != null; i++) {
+            if (look("all").equals(a.custom(name).lut)) return null;   // from an earlier run
+            name = KEPT + " " + i;
+        }
+        String no = a.keep(name, rows("all"), cube("all"));
+        if (no != null) return no;
+        return a.custom(name) == null ? "the recipe is not on the card" : null;
+    }
+
+    /** PROFILES.TXT says {@code name}'s look; null, or what it says */
+    private static String sameLogged(App a, String name, boolean now) {
+        String want = LutOn.fingerprint(look(name)), got = a.logged(now);
+        return want.equals(got) ? null : "PROFILES.TXT says " + (got.length() == 0 ? "nothing" : got) + ", not " + want;
+    }
+
     private String deleteMade(App a) {
         if (made.length() == 0) return null;
         String no = a.custom(made) == null ? null : a.delete(made);
@@ -433,7 +468,11 @@ final class SelfTest {
         String s = step();
         if (phase == 0) {
             if (store) { begin(a, name); a.apply(); }
-            else check(a, s + " stored", sameStored(a, name));
+            else {
+                check(a, s + " stored", sameStored(a, name));
+                check(a, s + " in the log at power-on", sameLogged(a, name, false));   // before anything here brings it up to date
+                check(a, s + " in the camera's saved table", a.saved(look(name)));
+            }
             phase = store ? 1 : 2; polls = 0; tries = 0;
             return POLL_MS;
         }
@@ -449,6 +488,7 @@ final class SelfTest {
             if (got == null && ++polls < POLLS) return POLL_MS;
             String want = look(name).neutral() ? "LUT READ stock" : "LUT READ mix";
             check(a, s + " in the camera", want.equals(got) ? null : "the helper says " + got);
+            check(a, s + " in the log", sameLogged(a, name, true));   // what Studio will name the next photo by
             phase = 4;
             return SETTLE_MS;
         }

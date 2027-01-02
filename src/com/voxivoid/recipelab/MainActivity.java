@@ -602,14 +602,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (ispStored != null && BootReceiver.startLoop(this, ispStored)) { ispRunning = false; ispQueued = false; }
             else { ispRunning = false; ispSync(true); }
         } catch (Throwable t) {}
-        // what photos taken from here on get: the stored profile, or none where this body cannot run one, and the LUT's look (Studio reads it)
-        String lutNow = BootReceiver.lut(this, false);
-        log(CardLog.INFO, "lut on: " + (lutNow == null ? "not known" : lutNow));
-        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null, lutNow);
+        logLook();
         try { if (camera != null) camera.stopPreview(); } catch (Throwable t) {}
         try { if (cameraEx != null) cameraEx.getClass().getMethod("release").invoke(cameraEx); } catch (Throwable t) {}
         cameraEx = null; camera = null;
         deleteScanPhotos();                                      // with the camera let go, as the camera's delete needs
+    }
+
+    /** what photos taken from here on get: the stored profile, or none where this body cannot run one, and the LUT's look (Studio reads it) */
+    private void logLook() {
+        String on = BootReceiver.lut(this, false);
+        log(CardLog.INFO, "lut on: " + (on == null ? "not known" : on));
+        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null, on);
     }
 
     @Override
@@ -856,7 +860,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (promptKind == P_DISCARD) afterDiscard = null;
                 if (promptKind == P_ADD) closeQr();
                 if (promptKind == P_LUT) { lutTestMenu(); return true; }
-                if (promptKind == P_SELF) { if (self != null) selfAnswered(false); return true; }
+                if (promptKind == P_SELF) { if (self != null) selfAnswered(-1); return true; }
                 render(); return true;
         }
         return true;
@@ -880,7 +884,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case P_DELETE: if (promptSel == 0) deleteCustom(); return;
             case P_LUT: lutTestAnswer(promptSel); return;
             case P_CHART: if (promptSel == 0) runChart(); return;
-            case P_SELF: if (self != null) selfAnswered(promptSel == 0); return;
+            case P_SELF: if (self != null) selfAnswered(promptSel); return;
             case P_PP: if (promptSel == Params.PP_OFF) turnPictureProfileOff(); else showToast(Lang.t("status_pp_kept"), 3000); return;
             default: if (promptSel == 0) writeAll(true); else showToast(Lang.t("status_not_picked"), 2000);   // cancel: recipe stays previewed only
         }
@@ -1597,6 +1601,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /** what stops the run before it starts, said on screen; false when nothing does */
     private boolean chartRefused() {
+        if (shotsRefused()) return true;
+        String unfit = LutChart.unfit(flatParams());
+        if (unfit != null) { showToast(Lang.t("chart_unfit", unfit), 0); return true; }
+        return false;
+    }
+
+    /** the same, whatever the exposure is set to */
+    private boolean shotsRefused() {
         if (chartLeft.there) { showToast(Lang.t("chart_restoring"), 0); chartLeft.tries = 0; lutForce = true; lutSync(true); return true; }   // the last run's table first
         String why = camera == null || !previewOk ? "no live view" : cardRoot() == null ? "no memory card" : CardGuard.blocked() ? "this card takes no new files"
                 : Params.asksPictureProfileOff(cur) ? "a Picture Profile is on in the camera's menu" : null;
@@ -1604,8 +1616,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String old = null;
         try { old = readSmall(new File(CardLog.reportDir(cardRoot()), LutChart.FILE)); } catch (Throwable t) {}
         if (old != null && LutChart.format(old) > LutChart.FORMAT) { showToast(Lang.t("chart_newer", LutChart.FILE), 6000); return true; }   // left alone
-        String unfit = LutChart.unfit(flatParams());
-        if (unfit != null) { showToast(Lang.t("chart_unfit", unfit), 0); return true; }
         return false;
     }
 
@@ -2081,7 +2091,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final String[] SELF_PREFS = { "customRecipe", "appliedRecipe", "appliedRows", "appliedCube", "wheelGroup" }, SELF_INTS = { "recipe", "baseQuality" };
 
     private void startSelf() {
-        if (running || lutTest != null || chartRefused()) return;   // it needs what the chart shots need
+        if (running || lutTest != null || shotsRefused()) return;
         String old = null;
         try { old = readSmall(new File(CardLog.reportDir(cardRoot()), SelfTest.FILE)); } catch (Throwable t) {}
         if (old != null && SelfTest.format(old) > SelfTest.FORMAT) { showToast(SelfTest.FILE + " is from a newer app: left alone", 6000); return; }
@@ -2119,16 +2129,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         handler.postDelayed(selfNext, ms);
     }
 
-    /** the answer to its question; {@code first} false: the other one, or MENU */
-    private void selfAnswered(boolean first) {
+    /** the option picked at its question; -1: MENU */
+    private void selfAnswered(int option) {
         boolean start = self.step().equals(SelfTest.START);
-        if (start && (!first || chartRefused())) { endSelf(); return; }   // the dial may have moved under the question
+        if (start && (option == SelfTest.NAMES ? shotsRefused() : option != SelfTest.EVERYTHING || chartRefused())) { endSelf(); return; }   // the dial may have moved under the question
         if (start) {
             try { CardLog.replace(CardLog.reportDir(cardRoot()), SelfTest.FILE, SelfTest.header(versionName(), IspBodies.bodyFile(ispModel, ispFw).trim().replace('\n', ' '), CardLog.now())); }
             catch (Throwable t) { endSelf(); showToast(SelfTest.FILE + ": " + t.getMessage(), 0); return; }
             try { TransferMode.autoPowerOff(this, false); } catch (Throwable t) {}   // nobody presses a key for minutes
         } else if (self.waits()) swallowMenuUp = false;          // the release is held off with the other keys
-        self.answered(selfApp);
+        self.answered(selfApp, option);
         selfTick();
     }
 
@@ -2250,6 +2260,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             selfRead();
         }
         public String readAnswer() { return selfAnswer; }
+        public String logged(boolean now) {
+            if (now) logLook();
+            String last = null;
+            try { last = ProfileLog.last(readSmall(ProfileLog.file(cardRoot()))); } catch (Throwable t) { return "ERR " + t; }
+            int at = last == null ? -1 : last.lastIndexOf(" lut=");
+            return at < 0 ? "" : last.substring(at + 5);
+        }
+        public String saved(LutLook look) {
+            try {
+                byte[] unit = NativeBackup.read(LutOn.UNIT);
+                return LutOn.holds(unit, look) ? null : LutOn.holds(unit, LutLook.NONE) ? "it is the camera's own" : "another table, " + unit.length + " bytes";
+            } catch (Throwable t) { return "could not be read: " + t; }
+        }
         public void shoot(String what) {
             selfBefore = photos(new File(cardRoot(), "DCIM")); selfPhotoLength = -1;
             MainActivity.this.shoot(what);
