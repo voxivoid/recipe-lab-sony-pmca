@@ -384,6 +384,7 @@ Columns: **key** · **English** · **where on the camera** · **room** (see the 
 | `dev_keys_detail` | Show every key's scan code — hold MENU to leave | Developer menu detail | menu detail | 'scan code' = hardware key code. |
 | `dev_lut_test` | Colour mixer test | Developer menu row | menu title | 'Colour mixer': the settings that change the hue, saturation and brightness of eight colours. |
 | `dev_lut_test_detail` | Find how this camera takes the colour mixer — a few questions | Developer menu detail | menu detail |  |
+| `lut_adobergb` | The colour mixer does not work in AdobeRGB. … | Toast after a change to the mixer, and the last screen of the colour mixer test | long toast | AdobeRGB and sRGB stay as written. 'Color Space' is the camera menu's item: use the name Sony's menu has in this language. |
 | `lut_test_title` | Colour mixer test | Title over every question of the test | one line | Same as dev_lut_test. |
 | `lut_test_intro` | Point the camera at something blue and keep it there. The app changes the blue in live view a few times and asks what you see. About two minutes; MENU stops it at any time. | Colour mixer test question (first) | strip at the bottom of live view; ≤ 1/3 of the screen high | MENU = key. |
 | `lut_test_ask_changed` | Try %1$d: did the blue in live view just turn clearly less vivid? (It stays blue.) | Colour mixer test question | strip at the bottom of live view; ≤ 1/3 of the screen high | %1$d number of the try. The blue fades but never turns grey. |

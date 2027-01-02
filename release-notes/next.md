@@ -12,6 +12,8 @@ New
 - On other cameras, the NEX-5R, 5T and 6 and the RX100 III, IV and V included, none of this shows yet. A new Colour mixer test (hold MENU, Developer tools) finds out how your camera can take it, by asking you a few questions while it changes the blue in live view. On the NEX-5R and 6 (firmware 1.03) and the NEX-5T (firmware 1.01) live view cannot show the mixer, so there the test takes three photos instead: a plain one, one with a picture profile and one with paler blues.
 - NEX-5R (firmware 1.03): picture profiles now work in photos: one owner's came out in S-Log2 and S-Log3. While the app is open, live view shows the profile's tones too, but not its colours. After you leave the app, live view has its normal look and photos keep the profile. Not checked yet: recorded video, and whether the profile comes back after turning the camera off and on.
 
+- The colour mixer, grading and LUT do not work with the camera's Color Space set to AdobeRGB. The app now says so and asks you to set sRGB. Not tried on a camera yet.
+
 Fixed
 - NEX-5R: Save a bug report (hold MENU) no longer restarts the camera. Very likely the same on the NEX-5T and 6, not tried there yet.
 - Reset to factory settings now takes the recipe list back to All, so scrolling no longer jumps back to the folder you were in. Not tried on a camera yet.

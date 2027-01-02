@@ -244,6 +244,7 @@ final class TextId {
         { "lut_test_stopped", "Tes mixer warna dihentikan" },
         { "lut_test_newer", "Ada tes mixer warna dari Recipe Lab yang lebih baru sedang menunggu — perbarui aplikasi" },
         { "lut_test_no_preview", "Tanpa live view — tes mixer warna butuh kamera" },
+        { "lut_adobergb", "Pencampur warna tidak berfungsi di AdobeRGB. Di menu kamera, setel Ruang Warna ke sRGB, lalu buka Recipe Lab lagi. Jika masih gagal, matikan kamera dan lepas baterai selama 10 detik." },
         { "dev_chart", "Foto bagan warna" },
         { "dev_chart_detail", "Sembilan foto uji bagan warna, otomatis — MENU berhenti" },
         { "chart_intro", "Penuhi bingkai dengan bagan, kamera di tripod, fokus manual sedikit buram. Atur mode M, ISO tetap, dan kecepatan rana yang tidak membuat putih terbakar. Aplikasi mengambil %1$d foto sendiri, sekitar dua menit. MENU berhenti dan mengembalikan warna." },

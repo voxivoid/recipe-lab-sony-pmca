@@ -393,4 +393,18 @@ class LutTestTest {
             assertTrue(t.options().length > 0, LutTest.name(s));
         }
     }
+
+    @Test void adobeRgbExplainsAnOwnerRefusalAndNothingElse() {
+        assertTrue(LutTest.adobeRgb("LUT REFUSE owner", "expanded"));
+        assertTrue(LutTest.adobeRgb("LUT REFUSE owner state", "expanded"));
+        assertFalse(LutTest.adobeRgb("LUT REFUSE owner", "standard"));
+        assertFalse(LutTest.adobeRgb("LUT REFUSE owner", null));
+        assertFalse(LutTest.adobeRgb("LUT REFUSE ref0", "expanded"));
+        assertFalse(LutTest.adobeRgb(null, "expanded"));
+        LutTest t = new LutTest();
+        t.step = LutTest.DONE;
+        t.error = "LUT REFUSE owner";
+        t.adobeRgb = true;
+        assertEquals(Lang.t("lut_adobergb"), t.body("R"));
+    }
 }

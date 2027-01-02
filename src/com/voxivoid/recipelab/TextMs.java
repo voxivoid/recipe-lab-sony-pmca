@@ -242,6 +242,7 @@ final class TextMs {
         { "lut_test_stopped", "Ujian pengadun warna dihentikan" },
         { "lut_test_newer", "Ujian pengadun warna daripada Recipe Lab yang lebih baharu sedang menunggu — kemas kini aplikasi" },
         { "lut_test_no_preview", "Tiada pratonton langsung — ujian pengadun warna memerlukan kamera" },
+        { "lut_adobergb", "Pengadun warna tidak berfungsi dalam AdobeRGB. Dalam menu kamera, tetapkan Ruang Warna kepada sRGB, kemudian buka Recipe Lab semula. Jika masih gagal, matikan kamera dan keluarkan bateri selama 10 saat." },
         { "dev_chart", "Foto carta warna" },
         { "dev_chart_detail", "Sembilan foto ujian carta warna, automatik — MENU berhenti" },
         { "chart_intro", "Penuhkan bingkai dengan carta, kamera pada tripod, fokus manual sedikit kabur. Tetapkan mod M, ISO tetap dan kelajuan pengatup yang tidak membakar warna putih. Aplikasi mengambil %1$d foto sendiri, kira-kira dua minit. MENU berhenti dan memulihkan warna." },

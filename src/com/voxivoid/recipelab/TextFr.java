@@ -242,6 +242,7 @@ final class TextFr {
         { "lut_test_stopped", "Test du mélangeur de couleurs arrêté" },
         { "lut_test_newer", "Un test du mélangeur de couleurs d'un Recipe Lab plus récent est en attente — mettez l'appli à jour" },
         { "lut_test_no_preview", "Pas d'aperçu en direct — le test du mélangeur de couleurs a besoin de l'appareil" },
+        { "lut_adobergb", "Le mélangeur de couleurs ne fonctionne pas en AdobeRGB. Dans le menu de l'appareil, réglez l'espace colorimétrique sur sRGB, puis rouvrez Recipe Lab. Si cela échoue encore, éteignez l'appareil et retirez la batterie 10 secondes." },
         { "dev_chart", "Photos de la mire de couleurs" },
         { "dev_chart_detail", "Neuf photos test d'une mire de couleurs, toutes seules — MENU arrête" },
         { "chart_intro", "Remplissez l'image avec la mire, appareil sur trépied, mise au point manuelle un peu floue. Réglez le mode M, un ISO fixe et une vitesse où aucun blanc n'est brûlé. L'appli prend %1$d photos toute seule, en deux minutes environ. MENU arrête et remet les couleurs." },

@@ -242,6 +242,7 @@ final class TextVi {
         { "lut_test_stopped", "Đã dừng kiểm tra bộ trộn màu" },
         { "lut_test_newer", "Có bài kiểm tra bộ trộn màu từ Recipe Lab mới hơn đang chờ — hãy cập nhật ứng dụng" },
         { "lut_test_no_preview", "Không có live view — kiểm tra bộ trộn màu cần máy ảnh" },
+        { "lut_adobergb", "Bộ trộn màu không hoạt động với AdobeRGB. Trong menu máy ảnh, đặt Không gian màu thành sRGB rồi mở lại Recipe Lab. Nếu vẫn lỗi, tắt máy và tháo pin 10 giây." },
         { "dev_chart", "Chụp bảng màu" },
         { "dev_chart_detail", "Tự chụp chín ảnh thử của bảng màu — MENU để dừng" },
         { "chart_intro", "Để bảng màu đầy khung hình, máy trên chân máy, lấy nét tay hơi mờ. Đặt chế độ M, ISO cố định và tốc độ màn trập sao cho màu trắng không bị cháy. Ứng dụng tự chụp %1$d ảnh trong khoảng hai phút. MENU để dừng và trả lại màu." },

@@ -242,6 +242,7 @@ final class TextTr {
         { "lut_test_stopped", "Renk karıştırıcı testi durduruldu" },
         { "lut_test_newer", "Daha yeni bir Recipe Lab sürümünün renk karıştırıcı testi bekliyor — uygulamayı güncelleyin" },
         { "lut_test_no_preview", "Canlı önizleme yok — renk karıştırıcı testi kamerayı gerektirir" },
+        { "lut_adobergb", "Renk karıştırıcı AdobeRGB'de çalışmaz. Kamera menüsünden Renk Uzayını sRGB yapın ve Recipe Lab'i yeniden açın. Yine olmazsa kamerayı kapatıp pili 10 saniye çıkarın." },
         { "dev_chart", "Renk kartı çekimleri" },
         { "dev_chart_detail", "Renk kartının dokuz test fotoğrafı, kendiliğinden — MENU durdurur" },
         { "chart_intro", "Kareyi renk kartıyla doldurun, kamera tripodda, elle netleme hafif bulanık olsun. M modunu, sabit bir ISO'yu ve beyazların patlamadığı bir enstantaneyi ayarlayın. Uygulama yaklaşık iki dakikada %1$d fotoğrafı kendisi çeker. MENU durdurur ve renkleri geri getirir." },

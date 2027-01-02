@@ -242,6 +242,7 @@ final class TextIt {
         { "lut_test_stopped", "Test mixer colore fermato" },
         { "lut_test_newer", "C'è in attesa un test mixer colore di un Recipe Lab più recente — aggiorna l'app" },
         { "lut_test_no_preview", "Nessuna anteprima live — il test mixer colore richiede la fotocamera" },
+        { "lut_adobergb", "Il mixer colore non funziona in AdobeRGB. Nel menu della fotocamera imposta lo Spazio colore su sRGB e riapri Recipe Lab. Se non funziona ancora, spegni la fotocamera e togli la batteria per 10 secondi." },
         { "dev_chart", "Foto della tabella colori" },
         { "dev_chart_detail", "Nove foto di prova di una tabella colori, da sola — MENU ferma" },
         { "chart_intro", "Riempi l'inquadratura con la tabella, fotocamera su treppiede, fuoco manuale un po' sfocato. Imposta il modo M, un ISO fisso e un tempo che non bruci nessun bianco. L'app scatta %1$d foto da sola, in circa due minuti. MENU ferma e rimette i colori." },

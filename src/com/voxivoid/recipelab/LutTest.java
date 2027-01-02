@@ -97,6 +97,16 @@ final class LutTest {
     private boolean stopping;
     /** why the test ended early: the helper's answer, or "" */
     String error = "";
+    /** it ended because the camera is in AdobeRGB: the last screen says how to fix that instead */
+    boolean adobeRgb;
+
+    /**
+     * Whether the helper's {@code line} is a refusal that the camera's Color Space explains: in AdobeRGB ("expanded") it
+     * builds its pictures from another table, so no owner of ours is found (an A6000, and an A6300's report, 2027-01-02).
+     */
+    static boolean adobeRgb(String line, String colorSpace) {
+        return line != null && line.startsWith("LUT REFUSE owner") && "expanded".equals(colorSpace);
+    }
 
     /** a test left with the profile on (the app was closed): only puts the camera's picture back */
     static LutTest undoProfile() {
@@ -290,7 +300,7 @@ final class LutTest {
             case POWER: return (slept ? Lang.t("lut_test_slept") + " " : retried ? Lang.t("lut_test_again") + " " : "") + Lang.t("lut_test_power");
             case ASK_POWER: return Lang.t("lut_test_ask_power");
             case POWER_RESTORE: return (slept ? Lang.t("lut_test_slept") + " " : "") + Lang.t("lut_test_power_restore");
-            case DONE: return (error.length() > 0 ? Lang.t("lut_test_failed", error) + " " : "") + Lang.t("lut_test_done", reportPath)
+            case DONE: return adobeRgb ? Lang.t("lut_adobergb") : (error.length() > 0 ? Lang.t("lut_test_failed", error) + " " : "") + Lang.t("lut_test_done", reportPath)
                     + (photos > 0 ? " " + Lang.t("lut_test_photo", photos) : "");
             default: return Lang.t("lut_test_working");
         }

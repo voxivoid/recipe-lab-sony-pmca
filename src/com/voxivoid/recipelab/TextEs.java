@@ -243,6 +243,7 @@ final class TextEs {
         { "lut_test_stopped", "Prueba del mezclador de color detenida" },
         { "lut_test_newer", "Hay pendiente una prueba del mezclador de color de un Recipe Lab más reciente — actualiza la app" },
         { "lut_test_no_preview", "Sin vista en directo: la prueba del mezclador de color necesita la cámara" },
+        { "lut_adobergb", "El mezclador de color no funciona en AdobeRGB. En el menú de la cámara pon el Espacio de color en sRGB y vuelve a abrir Recipe Lab. Si sigue fallando, apaga la cámara y quita la batería 10 segundos." },
         { "dev_chart", "Fotos de la carta de color" },
         { "dev_chart_detail", "Nueve fotos de prueba de una carta de color, sola — MENU detiene" },
         { "chart_intro", "Llena el encuadre con la carta, cámara en trípode, enfoque manual algo borroso. Pon el modo M, un ISO fijo y una velocidad con la que ningún blanco se queme. La app hace %1$d fotos sola, en unos dos minutos. MENU detiene y devuelve los colores." },

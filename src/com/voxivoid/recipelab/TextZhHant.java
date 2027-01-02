@@ -245,6 +245,7 @@ final class TextZhHant {
         { "lut_test_stopped", "調色器測試已停止" },
         { "lut_test_newer", "有一個來自較新版 Recipe Lab 的調色器測試在等待 — 請更新應用程式" },
         { "lut_test_no_preview", "沒有即時取景 — 調色器測試需要相機" },
+        { "lut_adobergb", "色彩混合器無法在 AdobeRGB 下使用。請在相機選單中將色彩空間設為 sRGB，然後重新開啟 Recipe Lab。如果仍然不行，請關機並取出電池 10 秒。" },
         { "dev_chart", "色卡拍攝" },
         { "dev_chart_detail", "自動拍攝九張色卡測試照片 — 按 MENU 停止" },
         { "chart_intro", "讓色卡充滿畫面，相機放在三腳架上，手動對焦並略微虛焦。設為 M 模式、固定 ISO，以及白色不會過曝的快門速度。應用程式會在約兩分鐘內自動拍攝 %1$d 張照片。按 MENU 停止並恢復色彩。" },

@@ -1340,9 +1340,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             lutLive = chartAnswered(chartLeft.answer(text)) ? lutRunningLook : lutBefore;
         } else if (r != IspProfiles.R_OK) {
             lutLive = lutBefore;                                 // the picture did not take it: tried again at the next step
-            if (lutRunningLook.neutral() && line != null && line.startsWith("LUT REFUSE")) lutLive = lutRunningLook;   // Reset on a body the mixer never touched: nothing to undo
+            boolean adobe = LutTest.adobeRgb(line, colorSpace());
+            // Reset on a body the mixer never touched: nothing to undo. In AdobeRGB a mix written in sRGB is still there
+            if (lutRunningLook.neutral() && line != null && line.startsWith("LUT REFUSE")
+                    && !(adobe && lutBefore != null && !lutBefore.neutral())) lutLive = lutRunningLook;
             else if (!"LUT NOTRIGGER".equals(line)) {             // that one: live view not running, or a body that shows it after a power cycle
-                showToast(r == IspProfiles.R_PENDING ? Lang.t("isp_no_root") : Lang.t("isp_error", String.valueOf(line)), 5000);
+                showToast(r == IspProfiles.R_PENDING ? Lang.t("isp_no_root") : adobe ? Lang.t("lut_adobergb")
+                        : Lang.t("isp_error", String.valueOf(line)), adobe ? 8000 : 5000);
                 lutLive = lutRunningLook;
             }
         }
@@ -1568,6 +1572,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (lutTest == null) return;
         String line = IspProfiles.resultLine(text);
         if (lutTest.step == LutTest.PP_BACK && line != null) ppOriginal().delete();   // answered: not asked again at the next opening
+        lutTest.adobeRgb = LutTest.adobeRgb(line, colorSpace());
         log(CardLog.LUTTEST, lutTest.result(line) + "  ·  " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         lutTestStep();
     }
@@ -1601,6 +1606,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutLive = LutLook.NONE; lutForce = true;                 // whatever is in there, the stored look goes over it
     }
 
+    /** the camera menu's Color Space as its parameters give it: "standard" (sRGB) or "expanded" (AdobeRGB); null when not told */
+    private String colorSpace() { try { return camera == null ? null : camera.getParameters().get("color-space"); } catch (Throwable t) { return null; } }
     private String flatParams() { try { return camera == null ? null : camera.getParameters().flatten(); } catch (Throwable t) { return null; } }
 
     /** what stops the run before it starts, said on screen; false when nothing does */

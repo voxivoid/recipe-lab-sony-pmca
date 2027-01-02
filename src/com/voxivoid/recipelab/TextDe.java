@@ -242,6 +242,7 @@ final class TextDe {
         { "lut_test_stopped", "Farbmischer-Test gestoppt" },
         { "lut_test_newer", "Ein Farbmischer-Test von einem neueren Recipe Lab wartet – aktualisiere die App" },
         { "lut_test_no_preview", "Keine Live-Vorschau – der Farbmischer-Test braucht die Kamera" },
+        { "lut_adobergb", "Der Farbmischer funktioniert nicht mit AdobeRGB. Stelle im Kameramenü den Farbraum auf sRGB und öffne Recipe Lab erneut. Geht es dann noch nicht, schalte die Kamera aus und nimm den Akku 10 Sekunden heraus." },
         { "dev_chart", "Farbtafel-Aufnahmen" },
         { "dev_chart_detail", "Neun Testfotos einer Farbtafel, automatisch – MENU stoppt" },
         { "chart_intro", "Die Farbtafel soll das Bild füllen, Kamera auf dem Stativ, manueller Fokus leicht unscharf. Stelle Modus M, eine feste ISO und eine Belichtungszeit ein, bei der kein Weiß ausbrennt. Die App macht %1$d Fotos von selbst, in etwa zwei Minuten. MENU stoppt und stellt die Farben wieder her." },

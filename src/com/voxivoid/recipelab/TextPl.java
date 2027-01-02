@@ -242,6 +242,7 @@ final class TextPl {
         { "lut_test_stopped", "Test miksera kolorów przerwany" },
         { "lut_test_newer", "Czeka test miksera kolorów z nowszej wersji Recipe Lab — zaktualizuj aplikację" },
         { "lut_test_no_preview", "Brak podglądu na żywo — test miksera kolorów wymaga aparatu" },
+        { "lut_adobergb", "Mikser kolorów nie działa w AdobeRGB. W menu aparatu ustaw Przestrzeń barw na sRGB i otwórz Recipe Lab ponownie. Jeśli nadal nie działa, wyłącz aparat i wyjmij akumulator na 10 sekund." },
         { "dev_chart", "Zdjęcia tablicy barw" },
         { "dev_chart_detail", "Dziewięć zdjęć testowych tablicy barw, samoczynnie — MENU przerywa" },
         { "chart_intro", "Wypełnij kadr tablicą barw, aparat na statywie, ręczna ostrość lekko nieostra. Ustaw tryb M, stałe ISO i czas migawki, przy którym biel nie jest prześwietlona. Aplikacja sama zrobi %1$d zdjęć w około dwie minuty. MENU przerywa i przywraca kolory." },

@@ -269,6 +269,7 @@ final class TextEn {
         { "lut_test_stopped", "Colour mixer test stopped" },
         { "lut_test_newer", "A colour mixer test from a newer Recipe Lab is waiting — update the app" },
         { "lut_test_no_preview", "No live view — the colour mixer test needs the camera" },
+        { "lut_adobergb", "The colour mixer does not work in AdobeRGB. In the camera's menu set Color Space to sRGB, then open Recipe Lab again. If it still fails, turn the camera off and take the battery out for 10 seconds." },
         { "dev_chart", "Colour chart shots" },
         { "dev_chart_detail", "Nine test photos of a colour chart, by itself — MENU stops" },
         { "chart_intro", "Fill the frame with the chart, camera on a tripod, manual focus slightly blurred. Set mode M, a fixed ISO and a shutter speed at which no white is blown out. The app takes %1$d photos by itself, in about two minutes. MENU stops and puts the colours back." },

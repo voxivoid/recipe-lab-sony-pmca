@@ -242,6 +242,7 @@ final class TextNl {
         { "lut_test_stopped", "Kleurmixertest gestopt" },
         { "lut_test_newer", "Er wacht een kleurmixertest van een nieuwere Recipe Lab — werk de app bij" },
         { "lut_test_no_preview", "Geen live voorbeeld — de kleurmixertest heeft de camera nodig" },
+        { "lut_adobergb", "De kleurenmixer werkt niet in AdobeRGB. Zet in het cameramenu de Kleurruimte op sRGB en open Recipe Lab opnieuw. Lukt het dan nog niet, zet de camera uit en haal de accu er 10 seconden uit." },
         { "dev_chart", "Kleurenkaartfoto's" },
         { "dev_chart_detail", "Negen testfoto's van een kleurenkaart, vanzelf — MENU stopt" },
         { "chart_intro", "Vul het beeld met de kleurenkaart, camera op statief, handmatige scherpstelling iets onscherp. Kies stand M, een vaste ISO en een sluitertijd waarbij geen wit uitbijt. De app maakt vanzelf %1$d foto's, in ongeveer twee minuten. MENU stopt en zet de kleuren terug." },
