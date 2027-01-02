@@ -602,8 +602,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (ispStored != null && BootReceiver.startLoop(this, ispStored)) { ispRunning = false; ispQueued = false; }
             else { ispRunning = false; ispSync(true); }
         } catch (Throwable t) {}
-        // what photos taken from here on get: the stored profile, or none where this body cannot run one (Studio reads it)
-        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null);
+        // what photos taken from here on get: the stored profile, or none where this body cannot run one, and the LUT's look (Studio reads it)
+        String lutNow = BootReceiver.lut(this, false);
+        log(CardLog.INFO, "lut on: " + (lutNow == null ? "not known" : lutNow));
+        ProfileLog.record(cardRoot(), IspBodies.refusal(ispModel, ispFw) == null ? ispStored : null, lutNow);
         try { if (camera != null) camera.stopPreview(); } catch (Throwable t) {}
         try { if (cameraEx != null) cameraEx.getClass().getMethod("release").invoke(cameraEx); } catch (Throwable t) {}
         cameraEx = null; camera = null;
@@ -1278,6 +1280,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             FileOutputStream o = new FileOutputStream(new File(dir, "lut.bin"));
             try { o.write(want.delta()); } finally { o.close(); }
             log.delete();
+            lutUnsure();
             NativeShell.exec(cmd);
         } catch (Throwable t) {
             log(CardLog.FAIL, "lut: " + t);
@@ -1288,6 +1291,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         lutRunning = true; lutRunningLook = want; lutBefore = lutLive; lutLive = want; lutPolls = 0; lutResends = 0; lutCmd = cmd;
         handler.postDelayed(lutPoll, ISP_POLL_MS);
     }
+
+    /** a write into the LUT is about to start: what it holds is not known until {@link #lutAnswered} */
+    private void lutUnsure() {
+        lutKnown = lutOn().getString(LutOn.KEY, null);
+        lutOn().edit().putString(LutOn.KEY, LutOn.UNSURE).commit();
+    }
+
+    /** the helper answered the write of {@code want}: for {@link ProfileLog}, which tells Studio the look photos have */
+    private void lutAnswered(String log, LutLook want) {
+        if (lutTest != null || chart != null) return;            // theirs is on the way in
+        String on = LutOn.after(log, want, lutKnown);
+        SharedPreferences.Editor e = lutOn().edit();
+        if (on == null) e.remove(LutOn.KEY); else e.putString(LutOn.KEY, on);
+        e.commit();
+    }
+
+    private SharedPreferences lutOn() { return getSharedPreferences(LutOn.PREFS, MODE_PRIVATE); }
+    private String lutKnown;                                    // what was known before the write now running
 
     private void lutCheck() {
         String text = null;
@@ -1301,6 +1322,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (IspProfiles.keepWaiting(text, lutPolls)) { handler.postDelayed(lutPoll, ISP_POLL_MS); return; }
         lutRunning = false;
+        lutAnswered(text, lutRunningLook);
         String line = IspProfiles.resultLine(text);
         lutUnseen = "LUT NOTRIGGER".equals(line);
         if (r == IspProfiles.R_OK || lutUnseen) lutTestMark().delete();   // both: the table is written
@@ -1346,6 +1368,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (IspProfiles.resultLine(text) != null) break;
             try { Thread.sleep(100); } catch (InterruptedException e) { break; }
         }
+        lutAnswered(text, lutRunningLook);
         int r = IspProfiles.result(text);
         log(r == IspProfiles.R_OK ? CardLog.INFO : CardLog.FAIL, "lut on leaving " + lutRunningLook + ": " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
         if (r != IspProfiles.R_OK && !"LUT NOTRIGGER".equals(IspProfiles.resultLine(text))) lutLive = lutBefore;
@@ -1361,7 +1384,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private File ppOriginal() { return new File(ispDir(), "pporig.bin"); }
 
     /** on the card while the mixer test's photo mix may be in the camera: the LUT outlives the app and a power-off */
-    private File lutTestMark() { return new File(lutDir(), "testmix"); }
+    private File lutTestMark() { return new File(lutDir(), BootReceiver.LUT_TEST_MARK); }
 
     private File lutTestFile() { return new File(lutDir(), LutTest.FILE); }
 
@@ -1509,6 +1532,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 try { m.write("format: 1\n".getBytes("US-ASCII")); } finally { m.close(); }
             }
             log.delete();
+            if (!t.onProfile()) lutUnsure();
             NativeShell.exec(cmd);
         } catch (Throwable x) {
             log(CardLog.LUTTEST, t.result("ERR " + x));
@@ -1637,6 +1661,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             FileOutputStream o = new FileOutputStream(table);
             try { o.write(clear ? LutLook.NONE.delta() : LutChart.table(chart.shot)); } finally { o.close(); }
             log.delete();
+            lutUnsure();
             NativeShell.exec(cmd);
         } catch (Throwable t) { chart.stop(String.valueOf(t.getMessage())); endChart(false); return; }
         chartBusy = true; chartPolls = 0; chartResends = 0; chartCmd = cmd;
@@ -1754,6 +1779,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (!lutRunning) break;
             String text = chartWait(lutCmd, until);
             lutRunning = false;
+            lutAnswered(text, lutRunningLook);
             log(CardLog.CHART, "on leaving: " + (text == null ? "no log" : text.trim().replace('\n', ' ')));
             if (chartLeft.answer(text) != LutChart.Leftover.GONE) { lutLive = LutLook.NONE; continue; }
             if (!chartMarkFile().delete() && chartMarkFile().exists()) log(CardLog.FAIL, LutChart.MARK + " could not be deleted");

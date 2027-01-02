@@ -3,6 +3,7 @@ package com.voxivoid.recipelab;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Environment;
 
 import java.io.File;
@@ -48,15 +49,15 @@ public class BootReceiver extends BroadcastReceiver {
         appSeen = true;
         try {
             String lookText = readSmall(new File(dir, "look.txt"));
-            if (lookText == null) { logBoot(dir, "no look.txt"); profile(null); return; }
-            if (Params.retiredLook(lookText.trim())) { new File(dir, "look.txt").delete(); logBoot(dir, "retired profile, removed"); profile(null); return; }
+            if (lookText == null) { logBoot(dir, "no look.txt"); profile(c, dir, null); return; }
+            if (Params.retiredLook(lookText.trim())) { new File(dir, "look.txt").delete(); logBoot(dir, "retired profile, removed"); profile(c, dir, null); return; }
             String model = KeyProbe.prop("model.name"), fw = KeyProbe.firmware();
-            if (!IspBodies.bootAllowed(model, fw)) { logBoot(dir, "not on this body: " + IspBodies.bodyFile(model, fw).trim().replace('\n', ' ')); profile(null); return; }
+            if (!IspBodies.bootAllowed(model, fw)) { logBoot(dir, "not on this body: " + IspBodies.bodyFile(model, fw).trim().replace('\n', ' ')); profile(c, dir, null); return; }
             IspProfiles.Look look = Params.lookFrom(lookText.trim());
-            if (look == null) { logBoot(dir, "look parse failed: " + lookText.trim()); profile(null); return; }
+            if (look == null) { logBoot(dir, "look parse failed: " + lookText.trim()); profile(c, dir, null); return; }
             boolean sent = startLoop(c, look);
             logBoot(dir, sent ? "sent: " + look : "not sent: " + look);
-            profile(sent ? look : null);
+            profile(c, dir, sent ? look : null);
         } catch (Throwable t) {
             logBoot(dir, "onReceive crashed: " + t);
         }
@@ -87,7 +88,28 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     /** what photos taken from power-on get, for Recipe Lab Studio ({@link ProfileLog}) */
-    private static void profile(IspProfiles.Look l) { ProfileLog.record(Environment.getExternalStorageDirectory(), l); }
+    private static void profile(Context c, File dir, IspProfiles.Look l) {
+        String lut = lut(c, true);
+        logBoot(dir, "lut on: " + (lut == null ? "not known" : lut));
+        ProfileLog.record(Environment.getExternalStorageDirectory(), l, lut);
+    }
+
+    /** the look in the camera's 3D LUT ({@link LutOn#now}); null when it cannot be told, never throws */
+    static String lut(Context c, boolean poweredOn) {
+        try {
+            File d = new File(dir().getParentFile(), "LUT");
+            byte[] unit = null;
+            try { unit = NativeBackup.read(LutOn.UNIT); } catch (Throwable t) {}
+            SharedPreferences on = c.getSharedPreferences(LutOn.PREFS, Context.MODE_PRIVATE);
+            String confirmed = on.getString(LutOn.KEY, null);
+            if (poweredOn && unit != null && LutOn.UNSURE.equals(confirmed)) on.edit().remove(LutOn.KEY).commit();   // the saved copy tells from here on
+            boolean test = new File(d, LUT_TEST_MARK).exists() || new File(d, LutChart.MARK).exists();
+            return LutOn.now(confirmed, poweredOn, unit, readSmall(new File(d, LutLook.FILE)), test);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** in the LUT folder while the mixer test's photo mix may be in the camera */
+    static final String LUT_TEST_MARK = "testmix";
 
     /** one line to boot.log in the profile dir, and to LOG.TXT on the card */
     private static void logBoot(File dir, String msg) {
@@ -102,9 +124,9 @@ public class BootReceiver extends BroadcastReceiver {
     private static String readSmall(File f) {
         if (!f.exists()) return null;
         try {
-            byte[] b = new byte[(int) Math.min(f.length(), 1024)];
+            byte[] b = new byte[(int) Math.min(f.length(), CustomRecipes.MAX_BYTES)];   // a look.txt with a cube is over 2 KB
             FileInputStream in = new FileInputStream(f);
-            try { int n = in.read(b); return n > 0 ? new String(b, 0, n) : null; }
+            try { int n = in.read(b); return n > 0 ? new String(b, 0, n, "UTF-8") : null; }
             finally { in.close(); }
         } catch (Throwable t) { return null; }
     }

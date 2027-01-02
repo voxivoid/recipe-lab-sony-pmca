@@ -31,7 +31,9 @@ import java.util.Locale;
  * ({@code PRIVATE/AVCHD/BDMV/STREAM/00002.MTS}, numbered apart from both). Both were added to format 1 as keys older
  * readers pass over (Studio before them reads a line's keys it knows). A clock set back (an A6000 that lost its date) makes
  * file times useless for this; the numbers never go back. A line from before {@code clip} places no clip, and a file
- * whose last line has none gets a new line, so the clips from then on are placed. The rest of a line is the keys and
+ * whose last line has none gets a new line, so the clips from then on are placed. {@code lut}, last on a line and added the
+ * same way, is the look in the camera's 3D LUT (colour mixer, tone points, grading, .cube) as {@link LutOn} tells it:
+ * {@code off}, its fingerprint ({@code lut=3f9a0c5d1e77b204}), or left out when it is not known. The rest of a line is the keys and
  * values of {@link RecipeFormatV3} (format 3 recipe files), so a newer curve or colour mode needs no change here. A line is added only when the profile changes, or the card's numbers start over (then the file starts again): on leaving the app (the stored one, or off
  * where this body cannot run one) and at power-on ({@link BootReceiver}). Each is appended and closed on its own; past
  * {@link #MAX_BYTES} the file is rewritten with its last {@link #KEEP} lines. A file in a newer format is left alone.
@@ -60,6 +62,9 @@ final class ProfileLog {
         return s.toString();
     }
 
+    /** {@link #entry(IspProfiles.Look)}, then {@code lut=}; without it when null */
+    static String entry(IspProfiles.Look l, String lut) { return entry(l) + (lut == null ? "" : " lut=" + lut); }
+
     /** a photo's {@link Dcf#numbers} as a line's {@code after}: {@code 100-8117}; {@code none} for no photo */
     static String after(int[] n) { return n == null ? "none" : String.format(Locale.US, "%03d-%04d", n[0], n[1]); }
 
@@ -75,10 +80,13 @@ final class ProfileLog {
     /** {@code when}, two spaces, {@code after=}, {@code clip=} (left out when null), the entry: a line without {@code avchd} */
     static String line(String when, String after, String clip, IspProfiles.Look l) { return line(when, after, clip, null, l); }
 
-    /** {@code when}, two spaces, {@code after=}, {@code clip=} and {@code avchd=} (each left out when null), the entry */
-    static String line(String when, String after, String clip, String avchd, IspProfiles.Look l) {
+    /** {@code when}, two spaces, {@code after=}, {@code clip=} and {@code avchd=} (each left out when null), the entry: a line without {@code lut} */
+    static String line(String when, String after, String clip, String avchd, IspProfiles.Look l) { return line(when, after, clip, avchd, l, null); }
+
+    /** the same with {@code lut=} at its end ({@link LutOn}; left out when null, not known) */
+    static String line(String when, String after, String clip, String avchd, IspProfiles.Look l, String lut) {
         return when + "  after=" + after + (clip == null ? "" : " clip=" + clip) + (avchd == null ? "" : " avchd=" + avchd)
-                + " " + entry(l) + "\n";
+                + " " + entry(l, lut) + "\n";
     }
 
     /** the number of the newest clip in {@code PRIVATE/M4ROOT/CLIP} under a card root ({@code C0004.MP4}: 4); -1 for none */
@@ -141,7 +149,7 @@ final class ProfileLog {
     }
 
     /**
-     * the profile of the last line, without its time, {@code after}, {@code clip} and {@code avchd}; null for none, or a
+     * the profile of the last line, and its {@code lut}, without its time, {@code after}, {@code clip} and {@code avchd}; null for none, or a
      * last line without {@code after} (from a build before it: Studio cannot place it, so it covers no photo and a new
      * line is due)
      */
@@ -213,8 +221,14 @@ final class ProfileLog {
      * a last line without the key get a new line even for the same profile: Studio places a clip only by a line with
      * its number below it.
      */
-    static String[] update(String old, String when, String after, String clip, String avchd, IspProfiles.Look l) {
-        String line = line(when, after, clip, avchd, l);
+    static String[] update(String old, String when, String after, String clip, String avchd, IspProfiles.Look l) { return update(old, when, after, clip, avchd, l, null); }
+
+    /**
+     * The same with the 3D LUT's look {@code lut}. Any difference from the last line's is a new line, to or from not
+     * known too: the last line would go on claiming its look for the photos to come.
+     */
+    static String[] update(String old, String when, String after, String clip, String avchd, IspProfiles.Look l, String lut) {
+        String line = line(when, after, clip, avchd, l, lut);
         if (old == null || old.isEmpty()) return new String[] { "w", HEAD + line };
         int f = format(old);
         if (f != FORMAT) return f > FORMAT || f < 0 ? null : new String[] { "w", HEAD + line };   // no format line: not ours
@@ -224,7 +238,7 @@ final class ProfileLog {
         }
         String wasClip = lastClip(old);
         boolean clipDue = due(clip, wasClip) || due(avchd, lastAvchd(old));
-        if (!clipDue && entry(l).equals(last(old))) return null;
+        if (!clipDue && entry(l, lut).equals(last(old))) return null;
         if (old.length() + line.length() <= MAX_BYTES) return new String[] { "a", old.endsWith("\n") ? line : "\n" + line };
         List<String> e = entries(old);
         StringBuilder s = new StringBuilder(HEAD);
@@ -237,21 +251,23 @@ final class ProfileLog {
         return now != null && (was == null || (!was.equals("none") && (now.equals("none") || now.compareTo(was) < 0)));
     }
 
-    /** brings the card's file to {@code l} for the photos after the newest one now; best-effort, never throws */
-    static void record(File cardRoot, IspProfiles.Look l) {
+    static void record(File cardRoot, IspProfiles.Look l) { record(cardRoot, l, null); }
+
+    /** brings the card's file to {@code l} and {@code lut} for the photos after the newest one now; best-effort, never throws */
+    static void record(File cardRoot, IspProfiles.Look l, String lut) {
         try {
             if (cardRoot == null) return;
-            record(cardRoot, CardLog.now(), after(newest(cardRoot)), clip(newestClip(cardRoot)), avchd(newestAvchd(cardRoot)), l);
+            record(cardRoot, CardLog.now(), after(newest(cardRoot)), clip(newestClip(cardRoot)), avchd(newestAvchd(cardRoot)), l, lut);
         } catch (Throwable ignored) {}
     }
 
-    static void record(File cardRoot, String when, String after, IspProfiles.Look l) { record(cardRoot, when, after, null, null, l); }
+    static void record(File cardRoot, String when, String after, IspProfiles.Look l) { record(cardRoot, when, after, null, null, l, null); }
 
-    static void record(File cardRoot, String when, String after, String clip, String avchd, IspProfiles.Look l) {
+    static void record(File cardRoot, String when, String after, String clip, String avchd, IspProfiles.Look l, String lut) {
         try {
             File f = file(cardRoot);
             if (f == null) return;
-            String[] u = update(read(f), when, after, clip, avchd, l);
+            String[] u = update(read(f), when, after, clip, avchd, l, lut);
             if (u == null) return;
             f.getParentFile().mkdirs();
             FileOutputStream o = new FileOutputStream(f, u[0].equals("a"));

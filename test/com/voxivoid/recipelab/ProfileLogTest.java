@@ -47,6 +47,16 @@ class ProfileLogTest {
                     ProfileLog.clip(second == 0 ? -1 : second / 7), ProfileLog.avchd(second == 0 ? -1 : second / 14), l));
             second += 7;
         }
+        // and with the 3D LUT's look: known off, then looks as the recipe's link and its file hold them
+        s.append("off\t").append(ProfileLog.line("2026-11-26 15:00:00", "102-8300", "0040", "00020", null, "off"));
+        byte[] film = LutLookGoldenTest.film();
+        LutLook[] luts = { LutOnTest.MIX, LutOnTest.GRADE, LutLook.ofMix(LutLookGoldenTest.TONE), LutOnTest.CUBE,
+                new LutLook(LutLookGoldenTest.MIX, LutLookGoldenTest.GRADE, new LutLook.Cube(film, "LUT"), 100), new LutLook(null, null, LutOnTest.CUBE.cube, 0) };
+        for (int i = 0; i < luts.length; i++) {
+            IspProfiles.Look l = i % 2 == 0 ? null : SLOG3;
+            String link = RecipeShare.encode(new Recipes.Recipe(Recipes.CUSTOM, "Log", 1, 0, 0, 0, Params.WB_AUTO, 0, 0, 0, 0, 0, Recipes.DRO_OFF, 0, l, luts[i]));
+            s.append(link.substring(link.indexOf('#') + 1)).append('\t').append(ProfileLog.line("2026-11-26 15:00:0" + (i + 1), "102-830" + (i + 1), "0041", "00021", l, LutOn.fingerprint(luts[i])));
+        }
         return s.toString();
     }
 
@@ -69,6 +79,30 @@ class ProfileLogTest {
         assertEquals("gamma=cine4 color-mode=bt2020 black-level=-15 black-gamma=+7 black-gamma-range=wide knee=95 knee-slope=-5"
                 + " color-saturation=+7 color-phase=-7 s-curve=+3", ProfileLog.entry(l));
         assertEquals(ProfileLog.entry(new IspProfiles.Look(2, 2, 0, 0, 0, IspProfiles.KNEE_OFF, 3, 0, 0, 0)), ProfileLog.entry(SLOG3));
+    }
+
+    @Test void aLineEndsWithTheLutsLookAndAnyChangeOfItIsANewLine() {
+        String when = "2026-11-26 15:00:00", a = "0123456789abcdef";
+        assertEquals("2026-11-26 15:00:00  after=100-8117 clip=0004 avchd=none gamma=off lut=off\n", ProfileLog.line(when, "100-8117", "0004", "none", null, "off"));
+        assertEquals(ProfileLog.entry(SLOG3) + " lut=" + a, ProfileLog.entry(SLOG3, a));
+        assertEquals(ProfileLog.entry(SLOG3), ProfileLog.entry(SLOG3, null));
+        String[] states = { null, "off", a, "fedcba9876543210" };
+        for (String was : states) for (String now : states) {
+            String f = ProfileLog.HEAD + ProfileLog.line(when, "100-8117", "0004", "none", SLOG3, was);
+            assertEquals(ProfileLog.entry(SLOG3, was), ProfileLog.last(f));
+            String[] u = ProfileLog.update(f, when, "100-8120", "0004", "none", SLOG3, now);
+            if (was == now) assertNull(u); else assertArrayEquals(new String[] { "a", ProfileLog.line(when, "100-8120", "0004", "none", SLOG3, now) }, u, was + " to " + now);
+        }
+    }
+
+    @Test void recordSaysTheLutsLook(@TempDir File card) throws Exception {
+        ProfileLog.record(card, null, "off");
+        ProfileLog.record(card, null, "off");
+        ProfileLog.record(card, SLOG3, "0123456789abcdef");
+        List<String> e = ProfileLog.entries(new String(Files.readAllBytes(ProfileLog.file(card).toPath()), StandardCharsets.UTF_8));
+        assertEquals(2, e.size());
+        assertTrue(e.get(0).endsWith(" gamma=off lut=off"), e.get(0));
+        assertTrue(e.get(1).endsWith(" s-curve=0 lut=0123456789abcdef"), e.get(1));
     }
 
     @Test void aNewFileGetsTheHeadThenTheLine() {

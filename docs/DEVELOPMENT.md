@@ -62,6 +62,7 @@ src/com/voxivoid/recipelab/
                                line format and roll-over — no Android, covered by test/
   ProfileLog.java              RECIPLAB/PROFILES.TXT: which picture profile the camera held after which photo, for Recipe Lab
                                Studio — no Android, covered by test/
+  LutOn.java                   which look the 3D LUT holds, for PROFILES.TXT: confirmed, or told from the camera's saved table
   LutLook.java                 what a recipe puts in the camera's 3D LUT: the .cube look, the mixer, the grade, composed into the
                                table the root helper adds; its lines in a recipe file and in LUT/look.txt — no Android,
                                covered by test/. LutMix.java the mixer and tone step, LutGrade.java the grading step,
@@ -308,6 +309,24 @@ curve or colour mode needs no new `format` (Studio takes a line it cannot read a
 how a line is laid out does. Until the camera app next writes a line after the numbers start over, Studio
 sees the card's newest photo below the log's lines and takes them as from before it: those photos are unknown, never
 given an older profile.
+
+**Which 3D LUT look a photo was taken with.** A photo does not record it either, so since protocol 8 a line ends with
+`lut=`: `off` for the camera's own table, or the look's fingerprint (`LutOn.fingerprint`, 16 hex digits: the start of the
+SHA-256 of its mixer, grading and cube values, the cube as a share link rounds it, its name left out). It is left out
+when the app cannot tell, and Studio then names no recipe that has a mixer, grading or LUT: a photo unnamed, never
+misnamed. Any change of it, to or from not known too, is a new line. It joined format 1 as a key older Studio builds pass
+over (they read the keys they know; Studio's `profile_log_test.dart` runs the released 1.27.0 reader on every vector).
+Studio builds the same text for the hash (`lutFingerprint`), so it must never change: photos already imported keep it.
+`LutOn.now` decides what is on:
+- what the helper last confirmed (`RESULT OK`), kept in the `lut` preferences, which are lost with the camera's RAM as the
+  table is. Any write makes it unsure first (`?`), and `LUT NOTRIGGER` leaves it so;
+- without that, or unsure at power-on: the camera's saved table, Backup unit `0x00030004`, read through the settings
+  store with no root. Equal to the stock table plus the look in `LUT/look.txt`: that look. Equal to the stock table:
+  off. Anything else (the card was swapped, a test's table): not known;
+- when that unit cannot be read: the card's look, unless a test's mark is there.
+
+`LOG.TXT` says `lut on: ...` on leaving the app and at power-on. That the unit can be read from the app is not yet proven
+on a camera.
 
 RAM only, on the bodies and firmware listed in `jni/rlisp/bodies.h` (see [Bodies](#bodies) below; the README's
 Picture profiles section says which have been tried). A picture profile is part of a recipe — Gamma and the nine rows after it on the Profile tab — but its look goes to
