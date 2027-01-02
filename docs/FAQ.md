@@ -107,13 +107,15 @@ the app does anything extra behind it. Nothing else differentiates them — Reci
 
 ## Can it use LUTs, like JPEG.CAM does?
 
-No, and not by accident. Recipe Lab never processes an image — it picks camera settings and gets out of the way,
-which is why the look survives with the app closed and why it applies to video too. The A6000's settings store has no
-LUT, no tone curve and no gamma to write, so there is nothing to point a LUT at.
+Yes, on the bodies with the colour mixer ([list](../README.md#colour-mixer-and-grading)), and not in the same way. Import a `.cube`
+file into a recipe in Recipe Lab Studio and sync the recipe. The app writes the look into a small colour table the camera
+itself uses, so it shows in live view, photos and video, also with the app closed.
 
-Applying a LUT would mean the app taking the picture itself and re-processing the file, which is a different kind of
-tool — [JPEG.CAM](https://www.jpeg.cam) does exactly that, and is worth a look if that is what you want. It cannot be
-real time, and it cannot touch video.
+That table is coarse: it follows a soft film look well and a strong or detailed LUT less well. Studio says how close it
+gets. On other bodies the app has no way to use a LUT yet.
+
+[JPEG.CAM](https://www.jpeg.cam) works differently: it takes the picture itself and re-processes the file. That can
+follow a LUT more closely, but not in real time, and not for video.
 
 ## What about grain, halation, bloom, or light leaks?
 

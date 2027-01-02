@@ -331,7 +331,7 @@ Go **down** from the recipe's name to the tabs. They have the names and the orde
 ## Colour mixer and grading
 
 **The mixer works on** the A6000 (firmware 3.21), and in owners' tests on the A6300 (2.01), A6500 (1.06) and A7 II (4.01).
-The new pages, grading and LUTs have not been tried on a camera yet.
+Grading and LUTs have been tried on the A6000 only.
 
 They are tabs of a recipe's settings — see [How to use](#how-to-use). Both have a line of colours or ranges between the
 tabs and the values:

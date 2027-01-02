@@ -6,20 +6,14 @@ The version is not a decision any more — it is computed from the commit messag
 A release is a **tag on `main`**. There is no release branch and nothing gets merged: the
 workflow ships whatever is on `main` when you run it. Releasing is a decision about *timing*.
 
-## Before the mixer release
+## With a new recipe format or protocol
 
-Temporary section: delete it with what it lists. The mixer's test tools must not ship. On `feat/mixer`, before its PR:
+When the camera app writes something a released Recipe Lab Studio or the site cannot read, release in this order:
 
-- **Self test, remove**: `SelfTest.java`, `SelfTestTest.java` and its line in `tools/test.sh`; in `DevTools` `ROW_SELF` and
-  `IC_SELF` (icon in `MenuView`); in `MainActivity` the self test section, `P_SELF`, `selfBusy` in `ispSync` and `lutSync`,
-  and the `self` lines in `onResume`, `onPause` and `dispatchKeyEvent`; `tools/selftest-check.py`; `docs/MIXER-TEST.md`; its row in
-  `DEVELOPMENT.md`. `grep -rniE "self.?test|selfBusy|P_SELF"` finds what is left.
-- **Decide**: Colour chart shots (`LutChart`, `tools/lut-chart.py`, which `selftest-check.py` uses: remove that first). It measured
-  the colour model; keep it only if another body has to be measured.
-- **Keep**: Colour mixer test (`LutTest`), while the release notes ask owners of other bodies to run it, and
-  `tools/transfer-host-server.sh`.
-- Take "Not tried on a camera yet" out of `release-notes/next.md` for what [the test](MIXER-TEST.md) proved.
-- Studio has a list of its own in its `docs/RELEASING.md`.
+1. recipelab.io, so links with the new format open;
+2. Recipe Lab Studio, live in both stores: the released one refuses a newer protocol;
+3. this app;
+4. recipelab.io again, with this release's recipes and texts (`pnpm sync`).
 
 ## The button
 

@@ -296,7 +296,7 @@ final class DevTools {
             case ROW_KEYS: return Lang.t("dev_key_logger");
             case ROW_LUT_TEST: return Lang.t("dev_lut_test");
             case ROW_CHART: return Lang.t("dev_chart");
-            case ROW_SELF: return SelfTest.title();               // English only: temporary
+            case ROW_SELF: return SelfTest.title();               // English only
             default: return "?" + row;
         }
     }

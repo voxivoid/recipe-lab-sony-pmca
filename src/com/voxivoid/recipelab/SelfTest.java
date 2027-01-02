@@ -8,8 +8,9 @@ import java.util.Map;
 /**
  * The self test (developer menu): goes through the recipe settings with the app's own keys, stores five looks and takes a
  * photo of each, has the camera switched off and its battery taken out, resets, and puts the owner's settings back.
- * Temporary: it goes before the release that brings the mixer (docs/RELEASING.md, "Before the mixer release"). That is why
- * its words are English only, as the key logger's are.
+ * For a body nobody has confirmed the mixer on, and for changes to the keys, the store or the 3D LUT (docs/MIXER-TEST.md).
+ * Where the helper refuses the 3D LUT, those checks fail with its reason in the report. Its words are English only, as the
+ * key logger's are.
  *
  * This class decides what comes next and what counts as passed; {@link App} is what it needs of the running app, so a test
  * can stand in for the camera. {@link #tick} does one bounded piece of work and says when to call again.
@@ -289,7 +290,7 @@ final class SelfTest {
         return "format: " + FORMAT + "\n# Recipe Lab self test " + version + "  ·  " + body + "  ·  " + when + "\n# next: python3 tools/selftest-check.py <card>\n";
     }
 
-    // ------------------------------------------------------------ on screen (English only: temporary)
+    // ------------------------------------------------------------ on screen (English only)
     static String title() { return "Self test"; }
     static String startBody() {
         return "Photo names: 3 photos of anything colourful, one battery pull, about 3 minutes.\n"

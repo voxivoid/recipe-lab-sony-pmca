@@ -8,7 +8,7 @@ has no look. What the colour model (LutModel.java) says its colours become under
 the photos after the power cycles with the one before them, and the last with the first. The chart is found in the first photo
 (tools/lut-chart.py). Exit code 0: everything passed.
 
-Temporary, like the self test: docs/RELEASING.md, "Before the mixer release". Needs Pillow.
+How to take them: docs/MIXER-TEST.md. Needs Pillow.
 """
 import base64
 import importlib.util

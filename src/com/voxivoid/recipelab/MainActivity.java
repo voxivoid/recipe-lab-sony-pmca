@@ -2088,7 +2088,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
      */
     private void resumePreview() { try { if (camera != null) camera.startPreview(); } catch (Throwable t) {} }
 
-    // ------------------------------------------------------------ self test (developer menu, temporary: docs/RELEASING.md): SelfTest decides, this runs it
+    // ------------------------------------------------------------ self test (developer menu): SelfTest decides, this runs it
     private SelfTest self;                                      // non-null while it runs or asks
     private boolean selfKey, selfBusy;                          // a key of its own is going through · its read of the LUT waits or runs
     private String selfAnswer, selfCmd, selfShown;
